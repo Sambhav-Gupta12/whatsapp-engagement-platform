@@ -1,5 +1,9 @@
 import { createServer } from 'node:http';
 import { createApp } from './app.ts';
+import { GeminiJsonClient } from './ai/client.ts';
+import { createAiContextRepository } from './ai/context.ts';
+import { AiService } from './ai/service.ts';
+import { createKnowledgeRepository } from './knowledge/repository.ts';
 import { createSupabaseStaffAuthenticator } from './auth/supabase.ts';
 import { readEnvironment } from './config/env.ts';
 import { createCustomerRepository } from './customers/repository.ts';
@@ -39,6 +43,29 @@ const crmRepository =
   env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
     ? createCrmRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
     : undefined;
+const knowledgeRepository =
+  env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
+    ? createKnowledgeRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
+    : undefined;
+const aiContextRepository =
+  env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
+    ? createAiContextRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
+    : undefined;
+const aiService =
+  env.GEMINI_API_KEY &&
+  env.GEMINI_MODEL &&
+  aiContextRepository &&
+  knowledgeRepository
+    ? new AiService(
+        new GeminiJsonClient(
+          env.GEMINI_MODEL,
+          env.GEMINI_API_KEY,
+          env.GEMINI_TIMEOUT_MS,
+        ),
+        aiContextRepository,
+        knowledgeRepository,
+      )
+    : undefined;
 const whatsappClient =
   env.WHATSAPP_MODE === 'live'
     ? new GraphWhatsAppClient(
@@ -54,6 +81,8 @@ const server = createServer(
     customerRepository,
     conversationRepository,
     crmRepository,
+    knowledgeRepository,
+    aiService,
     campaigns: {
       repository: campaignRepository,
       phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID,

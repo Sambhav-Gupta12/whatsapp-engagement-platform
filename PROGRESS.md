@@ -111,4 +111,22 @@ No remaining Phase 0 blockers.
 ### Pending
 
 - Live Supabase Auth/PostgREST and Meta integration remain unverified without a running Supabase stack and authorized Meta test configuration. Confirm assignment scope, lead lifecycle, and follow-up business timing with the business before live use.
-- Phase 6 is the next phase; work stopped after Phase 5.
+- At Phase 5 completion, Phase 6 was next.
+
+## Phase 6 — Implemented (2026-12-13)
+
+- Added the official `@google/genai` SDK behind an isolated, mockable JSON client. Model and timeout are configured through `GEMINI_MODEL` and `GEMINI_TIMEOUT_MS`; a server-only `GEMINI_API_KEY` enables protected AI routes. The client requests JSON schema output, bounds response size and request time, disables SDK retries, and maps rate limits, timeouts, malformed responses, and provider failures to stable errors.
+- Added staff-triggered intent classification, grounded reply drafts, conversation summaries, structured customer-information extraction, and lead qualification suggestions. English, Hindi, and Hinglish are supported. The service uses recent persisted conversation context, treats customer text as untrusted data, validates every output with Zod, checks message and article evidence IDs, and requires verified article citations for factual drafts. Unsupported URLs and numeric claims are rejected. Drafts are labelled as automated and require human review.
+- Added an admin-only knowledge module with draft create and edit, explicit verification, archive, version checks, and verified-only retrieval. Editing a verified article revokes verification. Added a versioned SQL migration and documentation in `docs/ai.md`.
+- Gemini has no database-write or WhatsApp-send capability. AI qualification results are advisory and checked against deterministic evidence and lead-state rules; no AI recommendation is executed in Phase 6.
+
+### Verification
+
+- `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`, and `npm run build` passed in `backend`. Vitest passed 64 tests across eight files. Mock cases covered English, Hindi, Hinglish, prompt-injection content handling, missing knowledge, unsupported citations and claims, structured outputs, provider timeouts and rate limits, authorization, and knowledge management routes.
+- `npm run test:phase6` passed from the repository root. It applied Phases 1–6 migrations in disposable embedded PostgreSQL and verified admin-only article management, verification, edit invalidation, stale-version rejection, and archive behavior.
+- No live Gemini API request or WhatsApp customer message was sent.
+
+### Pending
+
+- Live Gemini, Supabase Auth/PostgREST, and Meta integration remain unverified. Confirm business knowledge ownership, AI data-processing authorization, and the selected model before production use. Citation checks and human review remain necessary because they do not prove every generated sentence is correct.
+- Phase 7 is the next phase; work stopped after Phase 6.

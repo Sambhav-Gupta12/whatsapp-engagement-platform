@@ -95,8 +95,32 @@ const envSchema = z
       .min(0)
       .max(720)
       .default(24),
+    GEMINI_API_KEY: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().min(1).optional(),
+    ),
+    GEMINI_MODEL: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z
+        .string()
+        .regex(/^[A-Za-z0-9._/-]+$/)
+        .optional(),
+    ),
+    GEMINI_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(1000)
+      .max(60000)
+      .default(12000),
   })
   .superRefine((env, context) => {
+    if (env.GEMINI_API_KEY && !env.GEMINI_MODEL) {
+      context.addIssue({
+        code: 'custom',
+        path: ['GEMINI_MODEL'],
+        message: 'Required when Gemini is configured',
+      });
+    }
     if (env.WHATSAPP_MODE === 'live') {
       for (const field of [
         'WHATSAPP_PHONE_NUMBER_ID',

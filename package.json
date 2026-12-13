@@ -1,7 +1,8 @@
 {
   "scripts": {
     "test:phase4": "node supabase/tests/run-phase4.mjs",
-    "test:phase5": "node supabase/tests/run-phase5.mjs"
+    "test:phase5": "node supabase/tests/run-phase5.mjs",
+    "test:phase6": "node supabase/tests/run-phase6.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.4.3",
