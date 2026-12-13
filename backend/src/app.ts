@@ -5,6 +5,9 @@ import helmet from 'helmet';
 import type { StaffAuthenticator } from './auth/staff.ts';
 import { createAiRoutes } from './ai/routes.ts';
 import type { AiService } from './ai/service.ts';
+import { createEngagementRoutes } from './engagement/routes.ts';
+import type { EngagementRepository } from './engagement/repository.ts';
+import type { EngagementService } from './engagement/service.ts';
 import { createKnowledgeRoutes } from './knowledge/routes.ts';
 import type { KnowledgeRepository } from './knowledge/repository.ts';
 import type { CustomerRepository } from './customers/repository.ts';
@@ -31,6 +34,8 @@ interface AppOptions {
   crmRepository?: CrmRepository;
   knowledgeRepository?: KnowledgeRepository;
   aiService?: AiService;
+  engagementRepository?: EngagementRepository;
+  engagementService?: EngagementService;
   campaigns?: {
     repository?: CampaignRepository;
     phoneNumberId?: string;
@@ -59,6 +64,8 @@ export function createApp({
   crmRepository,
   knowledgeRepository,
   aiService,
+  engagementRepository,
+  engagementService,
   campaigns,
   whatsapp,
 }: AppOptions) {
@@ -114,6 +121,14 @@ export function createApp({
     createKnowledgeRoutes(authenticateStaff, knowledgeRepository),
   );
   app.use('/api/v1', createAiRoutes(authenticateStaff, aiService));
+  app.use(
+    '/api/v1',
+    createEngagementRoutes(
+      authenticateStaff,
+      engagementRepository,
+      engagementService,
+    ),
+  );
   app.use(
     '/api/v1',
     createCampaignRoutes({

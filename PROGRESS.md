@@ -130,3 +130,22 @@ No remaining Phase 0 blockers.
 
 - Live Gemini, Supabase Auth/PostgREST, and Meta integration remain unverified. Confirm business knowledge ownership, AI data-processing authorization, and the selected model before production use. Citation checks and human review remain necessary because they do not prove every generated sentence is correct.
 - Phase 7 is the next phase; work stopped after Phase 6.
+
+## Phase 7 — Implemented (2026-12-13)
+
+- Added a customer memory module for explicit interests, preferences, requirements, budgets, commitments, requested follow-up times, relevant interactions, and conversation summaries. Memories retain source message references, and response generation receives only recent messages and relevant memory items. Extended Gemini extraction and classification for these engagement cases, while keeping confidence advisory and customer content untrusted.
+- Added protected engagement APIs to process the latest inbound message, refresh memory, and inspect decision reasons and source-backed memories. The next-best-action engine produces reply, clarification, follow-up, human handoff, or no action. Deterministic policy checks handle consent, opt-outs, customer mode, human takeover, complaints, sensitive requests, unsupported queries, frequency caps, cooldowns, and missing or conflicting knowledge. Reply and clarification text remains a staff-reviewed draft; the model does not send messages or write to the database.
+- Added versioned PostgreSQL records for idempotent decisions and source-backed memory. Decision application locks the conversation and rejects stale versions or a changed latest inbound message. Human handoff writes a concise summary and switches automation to human mode. Explicit future customer times create unique follow-up jobs using an approved utility template. New customer messages, opt-outs, human takeover, and terminal lead states cancel pending engagement follow-ups.
+- Extended the separate worker with leased follow-up jobs, atomic claims, bounded exponential retries, permanent failure state, duplicate-resistant send reservations, and no automatic resend after ambiguous Meta results. Dispatch rechecks effective consent, customer and conversation state, template approval and business account, newer replies, cooldown, per-customer daily cap, and shared UTC-day cap. Approved utility templates are used even outside the 24-hour service window. Added optional campaign relevance topics and suppression of irrelevant recipients and unresolved complaints, including preview counts.
+- Added `docs/engagement.md`, Phase 7 environment settings, and updated `CONTEXT.md`. Mock mode remains restricted to test customers; live engagement has its own explicit enable flag.
+
+### Verification
+
+- `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`, and `npm run build` passed in `backend`. Vitest passed 82 tests across 10 files, including a complete mocked Gemini-to-WhatsApp follow-up journey, authorization, multilingual clarification, handoff, opt-out, cooldown, source-backed memory, and uncertain sends.
+- `npm run test:phase7` passed from the repository root after applying Phases 1–7 to disposable embedded PostgreSQL. It verified handoff idempotency, no-consent human handoff, follow-up scheduling and send reservation, template sending outside the service window, cancellation after a customer reply or human takeover, late opt-out suppression, lease recovery, per-customer cap, retry backoff, permanent failure tracking, and irrelevant campaign preview and dispatch suppression.
+- No real Gemini request or WhatsApp customer message was sent.
+
+### Pending
+
+- Live Supabase Auth/PostgREST, Gemini, and Meta integration remain unverified without a running service stack and authorized test configuration. Before live use, verify the selected utility template and its parameters, customer contact timezone and hours, consent evidence, business knowledge, provider limits, and handoff ownership.
+- Phase 8 is next; work stopped after Phase 7.

@@ -3,6 +3,8 @@ import { createApp } from './app.ts';
 import { GeminiJsonClient } from './ai/client.ts';
 import { createAiContextRepository } from './ai/context.ts';
 import { AiService } from './ai/service.ts';
+import { createEngagementRepository } from './engagement/repository.ts';
+import { EngagementService } from './engagement/service.ts';
 import { createKnowledgeRepository } from './knowledge/repository.ts';
 import { createSupabaseStaffAuthenticator } from './auth/supabase.ts';
 import { readEnvironment } from './config/env.ts';
@@ -66,6 +68,21 @@ const aiService =
         knowledgeRepository,
       )
     : undefined;
+const engagementRepository =
+  env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
+    ? createEngagementRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
+    : undefined;
+const engagementService =
+  engagementRepository && aiService
+    ? new EngagementService(engagementRepository, aiService, {
+        mode: env.WHATSAPP_MODE,
+        followUpTemplateId: env.ENGAGEMENT_FOLLOW_UP_TEMPLATE_ID,
+        cooldownHours: env.CAMPAIGN_CUSTOMER_COOLDOWN_HOURS,
+        dailyLimit: env.ENGAGEMENT_CUSTOMER_DAILY_CAP,
+        liveEnabled: env.ENGAGEMENT_LIVE_SEND_ENABLED === 'true',
+        businessAccountId: env.WHATSAPP_BUSINESS_ACCOUNT_ID,
+      })
+    : undefined;
 const whatsappClient =
   env.WHATSAPP_MODE === 'live'
     ? new GraphWhatsAppClient(
@@ -83,6 +100,8 @@ const server = createServer(
     crmRepository,
     knowledgeRepository,
     aiService,
+    engagementRepository,
+    engagementService,
     campaigns: {
       repository: campaignRepository,
       phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID,

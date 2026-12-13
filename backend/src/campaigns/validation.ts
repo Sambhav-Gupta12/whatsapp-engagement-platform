@@ -10,6 +10,14 @@ export const campaignInput = z.strictObject({
       z.enum(['display_name', 'phone_e164']),
     )
     .default({}),
+  relevanceTopic: z
+    .string()
+    .trim()
+    .min(2)
+    .max(80)
+    .regex(/^[\p{L}\p{N} _-]+$/u)
+    .nullable()
+    .optional(),
 });
 
 export const campaignSchedule = z.strictObject({

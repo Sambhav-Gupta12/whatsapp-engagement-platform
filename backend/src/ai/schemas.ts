@@ -8,6 +8,11 @@ export const intentOutput = z.strictObject({
     'product',
     'availability',
     'support',
+    'complaint',
+    'human_request',
+    'follow_up',
+    'sensitive',
+    'unsupported',
     'purchase',
     'greeting',
     'other',
@@ -33,7 +38,17 @@ export const extractionOutput = z.strictObject({
   items: z
     .array(
       z.strictObject({
-        kind: z.enum(['preference', 'commitment', 'contact_detail', 'other']),
+        kind: z.enum([
+          'preference',
+          'commitment',
+          'contact_detail',
+          'interest',
+          'requirement',
+          'budget',
+          'follow_up_time',
+          'interaction',
+          'other',
+        ]),
         value: z.string().trim().min(1).max(500),
         sourceMessageId: messageId,
       }),
@@ -80,7 +95,17 @@ export const providerSchemas = {
       items: schema({
         kind: {
           type: 'string',
-          enum: ['preference', 'commitment', 'contact_detail', 'other'],
+          enum: [
+            'preference',
+            'commitment',
+            'contact_detail',
+            'interest',
+            'requirement',
+            'budget',
+            'follow_up_time',
+            'interaction',
+            'other',
+          ],
         },
         value: { type: 'string' },
         sourceMessageId: { type: 'string' },

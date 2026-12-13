@@ -95,6 +95,17 @@ const envSchema = z
       .min(0)
       .max(720)
       .default(24),
+    ENGAGEMENT_FOLLOW_UP_TEMPLATE_ID: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.uuid().optional(),
+    ),
+    ENGAGEMENT_LIVE_SEND_ENABLED: z.enum(['true', 'false']).default('false'),
+    ENGAGEMENT_CUSTOMER_DAILY_CAP: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .default(3),
     GEMINI_API_KEY: z.preprocess(
       (value) => (value === '' ? undefined : value),
       z.string().min(1).optional(),

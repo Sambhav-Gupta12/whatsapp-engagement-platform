@@ -67,7 +67,7 @@ export class AiContextRepository {
         .select('id,direction,body,created_at')
         .eq(field, id)
         .order('created_at', { ascending: false })
-        .limit(20),
+        .limit(8),
     );
     const parsed = messageRow.array().safeParse(rows);
     if (!parsed.success)
@@ -78,7 +78,7 @@ export class AiContextRepository {
       .map((row) => ({
         id: row.id,
         direction: row.direction,
-        body: row.body!.slice(0, 1500),
+        body: row.body!.slice(0, 600),
         createdAt: row.created_at,
       }));
   }

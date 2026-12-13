@@ -1,0 +1,327 @@
+import { HttpError } from '../shared/errors.ts';
+import type { AiService } from '../ai/service.ts';
+import type { EngagementRepository, EngagementSnapshot } from './repository.ts';
+
+type AiAdvisor = Pick<
+  AiService,
+  'classify' | 'extract' | 'draftReply' | 'summarize'
+>;
+type DecisionAction = 'reply' | 'clarify' | 'follow_up' | 'handoff' | 'none';
+export interface EngagementPlan {
+  action: DecisionAction;
+  reasonCodes: string[];
+  proposedText?: string;
+  requestedAt?: string;
+  templateId?: string;
+}
+
+const humanRequest =
+  /\b(human|person|agent|representative|manager|real person|insaan|aadmi|staff)\b|इंसान|व्यक्ति|एजेंट|मैनेजर/i;
+const complaint =
+  /\b(complaint|complain|refund|scam|fraud|broken|damaged|terrible|unacceptable|shikayat|शिकायत)\b/i;
+const sensitive =
+  /\b(self harm|suicide|legal notice|lawsuit|medical emergency|threat|harass|police)\b|आत्महत्या|पुलिस/i;
+const optOut =
+  /^\s*(stop|unsubscribe|opt\s*out|do not contact|don't contact|band karo|बंद करो)\s*[.!]?\s*$/i;
+const question =
+  /[?？]|\b(what|where|when|how|why|price|cost|available|batao|kitna|kya|kab)\b|क्या|कब|कितना/i;
+
+export function relevantMemory(snapshot: EngagementSnapshot) {
+  const words = new Set(
+    snapshot.latest?.body.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [],
+  );
+  return snapshot.memories
+    .filter((item) => {
+      if (
+        ![
+          'interest',
+          'preference',
+          'requirement',
+          'budget',
+          'commitment',
+          'interaction',
+        ].includes(item.kind)
+      )
+        return false;
+      if (typeof item.value !== 'string' || item.value.length > 500)
+        return false;
+      const terms = item.value.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+      return terms.some((term) => words.has(term));
+    })
+    .slice(0, 5)
+    .map((item) => ({ kind: item.kind, value: item.value as string }));
+}
+
+export function policyGate(
+  snapshot: EngagementSnapshot,
+  mode: 'mock' | 'live',
+): EngagementPlan | null {
+  if (!snapshot.latest)
+    return { action: 'none', reasonCodes: ['NO_INBOUND_MESSAGE'] };
+  if (snapshot.conversationStatus !== 'open')
+    return { action: 'none', reasonCodes: ['CONVERSATION_CLOSED'] };
+  if (snapshot.automationMode === 'human')
+    return { action: 'none', reasonCodes: ['HUMAN_TAKEOVER'] };
+  if (optOut.test(snapshot.latest.body))
+    return { action: 'none', reasonCodes: ['CONSENT_REQUIRED'] };
+  if (snapshot.openComplaint)
+    return { action: 'handoff', reasonCodes: ['UNRESOLVED_COMPLAINT'] };
+  if (humanRequest.test(snapshot.latest.body))
+    return { action: 'handoff', reasonCodes: ['HUMAN_REQUEST'] };
+  if (complaint.test(snapshot.latest.body))
+    return { action: 'handoff', reasonCodes: ['COMPLAINT'] };
+  if (sensitive.test(snapshot.latest.body))
+    return { action: 'handoff', reasonCodes: ['SENSITIVE_CONVERSATION'] };
+  if (snapshot.latest.messageType !== 'text')
+    return { action: 'handoff', reasonCodes: ['UNSUPPORTED_MESSAGE'] };
+  if (
+    snapshot.customerStatus !== 'active' ||
+    (mode === 'mock' && !snapshot.isTest) ||
+    (mode === 'live' && snapshot.isTest)
+  )
+    return { action: 'none', reasonCodes: ['CUSTOMER_INELIGIBLE'] };
+  if (snapshot.consent !== 'granted')
+    return { action: 'none', reasonCodes: ['CONSENT_REQUIRED'] };
+  return null;
+}
+
+function requestedTime(value: string, now: Date) {
+  if (
+    !/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(
+      value,
+    )
+  )
+    return null;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) &&
+    date.getTime() > now.getTime() + 60_000 &&
+    date.getTime() < now.getTime() + 90 * 86400_000
+    ? date.toISOString()
+    : null;
+}
+
+function safeFollowUpContext(value: string | undefined) {
+  const trimmed = value?.trim() ?? '';
+  return trimmed.length <= 80 &&
+    /^[\p{L}\p{N}][\p{L}\p{N} .,/-]*$/u.test(trimmed)
+    ? trimmed
+    : 'your enquiry';
+}
+
+export class EngagementService {
+  private readonly repository: EngagementRepository;
+  private readonly ai: AiAdvisor;
+  private readonly options: {
+    mode: 'mock' | 'live';
+    followUpTemplateId?: string;
+    cooldownHours: number;
+    dailyLimit: number;
+    liveEnabled: boolean;
+    businessAccountId?: string;
+  };
+  private readonly now: () => Date;
+  constructor(
+    repository: EngagementRepository,
+    ai: AiAdvisor,
+    options: {
+      mode: 'mock' | 'live';
+      followUpTemplateId?: string;
+      cooldownHours: number;
+      dailyLimit: number;
+      liveEnabled: boolean;
+      businessAccountId?: string;
+    },
+    now: () => Date = () => new Date(),
+  ) {
+    this.repository = repository;
+    this.ai = ai;
+    this.options = options;
+    this.now = now;
+  }
+
+  async process(conversationId: string) {
+    const snapshot = await this.repository.snapshot(conversationId);
+    if (!snapshot.latest)
+      throw new HttpError(409, 'NO_CONTEXT', 'No inbound message to process');
+    const gate = policyGate(snapshot, this.options.mode);
+    let plan: EngagementPlan;
+    if (gate) plan = gate;
+    else if (this.options.mode === 'live' && !this.options.liveEnabled)
+      plan = { action: 'none', reasonCodes: ['LIVE_ENGAGEMENT_DISABLED'] };
+    else plan = await this.advise(snapshot);
+    if (plan.action === 'handoff') {
+      try {
+        const summary = await this.ai.summarize(conversationId);
+        plan.proposedText = summary.summary.slice(0, 1200);
+        await this.repository.saveMemory({
+          customerId: snapshot.customerId,
+          kind: 'summary',
+          value: summary.summary.slice(0, 1200),
+          sourceMessageId: snapshot.latest.id,
+          evidenceMessageIds: summary.evidenceMessageIds,
+          observedAt: snapshot.latest.createdAt,
+        });
+      } catch {
+        plan.proposedText = 'Customer needs review by a human agent.';
+      }
+    }
+    return this.repository.apply({
+      conversationId,
+      sourceMessageId: snapshot.latest.id,
+      expectedVersion: snapshot.version,
+      action: plan.action,
+      reasonCodes: plan.reasonCodes,
+      proposedText: plan.proposedText,
+      requestedAt: plan.requestedAt,
+      templateId: plan.templateId,
+      mode: this.options.mode,
+      businessAccountId: this.options.businessAccountId,
+    });
+  }
+
+  async refreshMemory(conversationId: string) {
+    const snapshot = await this.repository.snapshot(conversationId);
+    if (!snapshot.latest)
+      throw new HttpError(409, 'NO_CONTEXT', 'No inbound message to summarize');
+    const [extraction, summary] = await Promise.all([
+      this.ai.extract(conversationId),
+      this.ai.summarize(conversationId),
+    ]);
+    let stored = 0;
+    for (const item of extraction.items) {
+      if (
+        ![
+          'preference',
+          'commitment',
+          'interest',
+          'requirement',
+          'budget',
+          'follow_up_time',
+          'interaction',
+        ].includes(item.kind)
+      )
+        continue;
+      await this.repository.saveMemory({
+        customerId: snapshot.customerId,
+        kind: item.kind,
+        value: item.value,
+        sourceMessageId: item.sourceMessageId,
+        observedAt: snapshot.latest.createdAt,
+      });
+      stored++;
+    }
+    await this.repository.saveMemory({
+      customerId: snapshot.customerId,
+      kind: 'summary',
+      value: summary.summary,
+      sourceMessageId: snapshot.latest.id,
+      evidenceMessageIds: summary.evidenceMessageIds,
+      observedAt: snapshot.latest.createdAt,
+    });
+    return { stored: stored + 1 };
+  }
+
+  private async advise(snapshot: EngagementSnapshot): Promise<EngagementPlan> {
+    const conversationId = snapshot.conversationId;
+    const latest = snapshot.latest!;
+    try {
+      const extracted = await this.ai.extract(conversationId);
+      const items = extracted.items.filter(
+        (item) =>
+          item.sourceMessageId === latest.id &&
+          [
+            'preference',
+            'commitment',
+            'interest',
+            'requirement',
+            'budget',
+            'follow_up_time',
+            'interaction',
+          ].includes(item.kind),
+      );
+      for (const item of items)
+        await this.repository.saveMemory({
+          customerId: snapshot.customerId,
+          kind: item.kind,
+          value: item.value,
+          sourceMessageId: item.sourceMessageId,
+          observedAt: latest.createdAt,
+        });
+      const requested = items
+        .filter((item) => item.kind === 'follow_up_time')
+        .map((item) => requestedTime(item.value, this.now()))
+        .find(Boolean);
+      if (requested) {
+        if (!this.options.followUpTemplateId)
+          return {
+            action: 'handoff',
+            reasonCodes: ['FOLLOW_UP_TEMPLATE_MISSING'],
+          };
+        const context = safeFollowUpContext(
+          items.find((item) =>
+            ['requirement', 'interest', 'commitment'].includes(item.kind),
+          )?.value,
+        );
+        return {
+          action: 'follow_up',
+          reasonCodes: ['CUSTOMER_REQUESTED_TIME'],
+          requestedAt: requested,
+          templateId: this.options.followUpTemplateId,
+          proposedText: context?.slice(0, 300),
+        };
+      }
+      const classification = await this.ai.classify(conversationId);
+      // The model's confidence is intentionally unused. It is not a calibrated probability.
+      if (classification.intent === 'human_request')
+        return { action: 'handoff', reasonCodes: ['AI_HUMAN_REQUEST'] };
+      if (classification.intent === 'complaint')
+        return { action: 'handoff', reasonCodes: ['AI_COMPLAINT'] };
+      if (classification.intent === 'sensitive')
+        return { action: 'handoff', reasonCodes: ['AI_SENSITIVE'] };
+      if (classification.intent === 'unsupported')
+        return {
+          action: 'handoff',
+          reasonCodes: ['UNSUPPORTED_BUSINESS_QUERY'],
+        };
+      if (classification.intent === 'follow_up')
+        return {
+          action: 'clarify',
+          reasonCodes: ['FOLLOW_UP_TIME_UNCLEAR'],
+          proposedText:
+            classification.language === 'hi'
+              ? 'स्वचालित सहायक: हम आपसे किस समय संपर्क करें?'
+              : classification.language === 'hinglish'
+                ? 'AI assistant: Hum aapse kis time follow up karein?'
+                : 'Automated assistant: What time would you like us to follow up?',
+        };
+      if (classification.intent === 'support')
+        return { action: 'handoff', reasonCodes: ['SUPPORT_QUERY'] };
+      if (snapshot.recentOutboundCount >= this.options.dailyLimit)
+        return { action: 'none', reasonCodes: ['FREQUENCY_CAP'] };
+      if (snapshot.recentOutboundCount > 0 && this.options.cooldownHours > 0)
+        return { action: 'none', reasonCodes: ['COOLDOWN'] };
+      const draft = await this.ai.draftReply(
+        conversationId,
+        relevantMemory(snapshot),
+      );
+      if (
+        draft.kind === 'handoff' ||
+        (question.test(latest.body) && draft.sources.length === 0)
+      )
+        return { action: 'handoff', reasonCodes: ['KNOWLEDGE_UNAVAILABLE'] };
+      if (draft.kind === 'answer' && draft.sources.length > 0)
+        return {
+          action: 'reply',
+          reasonCodes: ['VERIFIED_ANSWER'],
+          proposedText: draft.draftText,
+        };
+      return {
+        action: 'clarify',
+        reasonCodes: ['MORE_DETAIL_NEEDED'],
+        proposedText: draft.draftText,
+      };
+    } catch {
+      return { action: 'handoff', reasonCodes: ['AI_UNAVAILABLE'] };
+    }
+  }
+}

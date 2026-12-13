@@ -57,13 +57,14 @@ export class CampaignRepository {
     id?: string,
   ) {
     return unwrap(
-      await this.db.rpc('save_campaign', {
+      await this.db.rpc('save_campaign_with_relevance', {
         p_id: id ?? null,
         p_name: input.name,
         p_segment_id: input.segmentId,
         p_template_id: input.templateId,
         p_parameter_map: input.parameterMap,
         p_actor: actor,
+        p_relevance_topic: input.relevanceTopic ?? null,
       }),
     ) as string;
   }
@@ -73,7 +74,7 @@ export class CampaignRepository {
     const result = await this.db
       .from('campaigns')
       .select(
-        'id,name,status,segment_id,template_id,scheduled_at,created_at,updated_at',
+        'id,name,status,segment_id,template_id,relevance_topic,scheduled_at,created_at,updated_at',
         { count: 'exact' },
       )
       .order('created_at', { ascending: false })
@@ -116,7 +117,7 @@ export class CampaignRepository {
     cooldownHours: number,
   ) {
     return unwrap(
-      await this.db.rpc('preview_campaign', {
+      await this.db.rpc('preview_campaign_with_engagement', {
         p_id: id,
         p_mode: mode,
         p_daily_limit: dailyLimit,
@@ -168,7 +169,7 @@ export class CampaignRepository {
     cooldownHours: number,
   ): Promise<PreparedSend> {
     return unwrap(
-      await this.db.rpc('prepare_campaign_send_with_takeover', {
+      await this.db.rpc('prepare_campaign_send_with_engagement', {
         p_job_id: job.job_id,
         p_lease_token: job.lease_token,
         p_daily_limit: dailyLimit,

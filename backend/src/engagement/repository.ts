@@ -1,0 +1,306 @@
+import { createHash } from 'node:crypto';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { z } from 'zod';
+import { HttpError } from '../shared/errors.ts';
+
+const conversation = z.object({
+  id: z.uuid(),
+  customer_id: z.uuid(),
+  business_phone_number_id: z.string(),
+  automation_mode: z.enum(['auto', 'human']),
+  status: z.enum(['open', 'closed']),
+  version: z.number(),
+});
+const customer = z.object({
+  id: z.uuid(),
+  status: z.enum(['active', 'archived']),
+  is_test: z.boolean(),
+  preferred_language: z.string().nullable(),
+});
+const message = z.object({
+  id: z.uuid(),
+  body: z.string().nullable(),
+  created_at: z.string(),
+  message_type: z.string(),
+});
+const memory = z.object({
+  id: z.uuid(),
+  kind: z.string(),
+  memory_key: z.string(),
+  value: z.unknown(),
+  source_message_id: z.uuid().nullable(),
+  observed_at: z.string(),
+});
+export type EngagementMemory = z.output<typeof memory>;
+export interface EngagementSnapshot {
+  conversationId: string;
+  customerId: string;
+  phoneNumberId: string;
+  version: number;
+  automationMode: 'auto' | 'human';
+  conversationStatus: 'open' | 'closed';
+  customerStatus: 'active' | 'archived';
+  isTest: boolean;
+  consent: 'granted' | 'revoked' | null;
+  latest: {
+    id: string;
+    body: string;
+    createdAt: string;
+    messageType: string;
+  } | null;
+  recentOutboundCount: number;
+  openComplaint: boolean;
+  interests: string[];
+  memories: EngagementMemory[];
+}
+
+function unwrap<T>(result: { data: T; error: { code?: string } | null }): T {
+  if (result.error) {
+    if (result.error.code === 'P0002')
+      throw new HttpError(404, 'NOT_FOUND', 'Record not found');
+    if (result.error.code === 'P0001' || result.error.code === '23505')
+      throw new HttpError(409, 'STATE_CONFLICT', 'Engagement state changed');
+    throw new HttpError(
+      503,
+      'DATABASE_UNAVAILABLE',
+      'Engagement data is temporarily unavailable',
+    );
+  }
+  return result.data;
+}
+function parse<T>(schema: z.ZodType<T>, data: unknown): T {
+  const result = schema.safeParse(data);
+  if (!result.success)
+    throw new HttpError(503, 'DATA_INVALID', 'Engagement data is invalid');
+  return result.data;
+}
+
+export class EngagementRepository {
+  private readonly db: SupabaseClient;
+  constructor(db: SupabaseClient) {
+    this.db = db;
+  }
+
+  async snapshot(id: string): Promise<EngagementSnapshot> {
+    const c = parse(
+      conversation,
+      unwrap(
+        await this.db
+          .from('conversations')
+          .select(
+            'id,customer_id,business_phone_number_id,automation_mode,status,version',
+          )
+          .eq('id', id)
+          .single(),
+      ),
+    );
+    const [
+      customerResult,
+      latestResult,
+      consentResult,
+      outboundResult,
+      complaintResult,
+      preferenceResult,
+      memoryResult,
+    ] = await Promise.all([
+      this.db
+        .from('customers')
+        .select('id,status,is_test,preferred_language')
+        .eq('id', c.customer_id)
+        .single(),
+      this.db
+        .from('messages')
+        .select('id,body,created_at,message_type')
+        .eq('conversation_id', id)
+        .eq('direction', 'inbound')
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      this.db
+        .from('communication_consent_events')
+        .select('decision')
+        .eq('customer_id', c.customer_id)
+        .eq('channel', 'whatsapp')
+        .lte('occurred_at', new Date().toISOString())
+        .order('occurred_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      this.db
+        .from('messages')
+        .select('id', { count: 'exact', head: true })
+        .eq('customer_id', c.customer_id)
+        .eq('direction', 'outbound')
+        .gte('created_at', new Date(Date.now() - 24 * 3600_000).toISOString()),
+      this.db
+        .from('conversation_handoffs')
+        .select('reason')
+        .eq('conversation_id', id)
+        .is('closed_at', null)
+        .limit(1)
+        .maybeSingle(),
+      this.db
+        .from('customer_preferences')
+        .select('interests')
+        .eq('customer_id', c.customer_id)
+        .maybeSingle(),
+      this.db
+        .from('customer_memories')
+        .select('id,kind,memory_key,value,source_message_id,observed_at')
+        .eq('customer_id', c.customer_id)
+        .eq('status', 'active')
+        .order('observed_at', { ascending: false })
+        .limit(30),
+    ]);
+    const person = parse(customer, unwrap(customerResult));
+    const latestRaw = unwrap(latestResult);
+    const latest = latestRaw ? parse(message, latestRaw) : null;
+    const consent = unwrap(consentResult);
+    unwrap(outboundResult);
+    const complaint = unwrap(complaintResult);
+    const preference = unwrap(preferenceResult);
+    const memories = parse(memory.array(), unwrap(memoryResult));
+    return {
+      conversationId: c.id,
+      customerId: c.customer_id,
+      phoneNumberId: c.business_phone_number_id,
+      version: c.version,
+      automationMode: c.automation_mode,
+      conversationStatus: c.status,
+      customerStatus: person.status,
+      isTest: person.is_test,
+      consent: parse(
+        z.enum(['granted', 'revoked']).nullable(),
+        consent?.decision ?? null,
+      ),
+      latest: latest
+        ? {
+            id: latest.id,
+            body: latest.body ?? '',
+            createdAt: latest.created_at,
+            messageType: latest.message_type,
+          }
+        : null,
+      recentOutboundCount: outboundResult.count ?? 0,
+      openComplaint: complaint?.reason === 'COMPLAINT',
+      interests: parse(z.string().array(), preference?.interests ?? []),
+      memories,
+    };
+  }
+
+  async saveMemory(input: {
+    customerId: string;
+    kind: string;
+    value: string;
+    sourceMessageId: string;
+    evidenceMessageIds?: string[];
+    observedAt: string;
+  }) {
+    const hash = createHash('sha256')
+      .update(input.value.toLowerCase().trim())
+      .digest('hex')
+      .slice(0, 20);
+    const key = `${input.sourceMessageId}:${hash}`;
+    let result = await this.db
+      .from('customer_memories')
+      .insert({
+        customer_id: input.customerId,
+        source_message_id: input.sourceMessageId,
+        kind: input.kind,
+        memory_key: key,
+        value: input.value,
+        observed_at: input.observedAt,
+      })
+      .select('id')
+      .single();
+    if (result.error?.code === '23505')
+      result = await this.db
+        .from('customer_memories')
+        .select('id')
+        .eq('customer_id', input.customerId)
+        .eq('kind', input.kind)
+        .eq('memory_key', key)
+        .eq('status', 'active')
+        .single();
+    const row = parse(z.object({ id: z.uuid() }), unwrap(result));
+    for (const id of new Set(
+      input.evidenceMessageIds ?? [input.sourceMessageId],
+    )) {
+      const source = await this.db
+        .from('customer_memory_sources')
+        .upsert(
+          { memory_id: row.id, customer_id: input.customerId, message_id: id },
+          { onConflict: 'memory_id,message_id' },
+        );
+      unwrap(source);
+    }
+    return row.id;
+  }
+
+  async apply(input: {
+    conversationId: string;
+    sourceMessageId: string;
+    expectedVersion: number;
+    action: 'reply' | 'clarify' | 'follow_up' | 'handoff' | 'none';
+    reasonCodes: string[];
+    proposedText?: string;
+    requestedAt?: string;
+    templateId?: string;
+    mode: 'mock' | 'live';
+    businessAccountId?: string;
+  }) {
+    return unwrap(
+      await this.db.rpc('apply_engagement_decision', {
+        p_conversation_id: input.conversationId,
+        p_source_message_id: input.sourceMessageId,
+        p_expected_version: input.expectedVersion,
+        p_action: input.action,
+        p_reason_codes: input.reasonCodes,
+        p_proposed_text: input.proposedText ?? null,
+        p_requested_at: input.requestedAt ?? null,
+        p_template_id: input.templateId ?? null,
+        p_mode: input.mode,
+        p_business_account_id: input.businessAccountId ?? null,
+      }),
+    );
+  }
+
+  async decisions(conversationId: string) {
+    return unwrap(
+      await this.db
+        .from('engagement_decisions')
+        .select(
+          'id,source_message_id,action,reason_codes,status,requested_at,follow_up_id,handoff_id,created_at',
+        )
+        .eq('conversation_id', conversationId)
+        .order('created_at', { ascending: false })
+        .limit(50),
+    );
+  }
+  async memories(customerId: string) {
+    return unwrap(
+      await this.db
+        .from('customer_memories')
+        .select(
+          'id,kind,value,status,observed_at,expires_at,source_message_id,customer_memory_sources(message_id)',
+        )
+        .eq('customer_id', customerId)
+        .order('observed_at', { ascending: false })
+        .limit(100),
+    );
+  }
+}
+
+export function createEngagementRepository(url: string, secretKey: string) {
+  return new EngagementRepository(
+    createClient(url, secretKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+      db: { retry: false },
+    }),
+  );
+}
