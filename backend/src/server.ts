@@ -2,7 +2,10 @@ import { createServer } from 'node:http';
 import { createApp } from './app.ts';
 import { createSupabaseStaffAuthenticator } from './auth/supabase.ts';
 import { readEnvironment } from './config/env.ts';
+import { createCustomerRepository } from './customers/repository.ts';
 import { createLogger } from './shared/logger.ts';
+import { GraphWhatsAppClient, MockWhatsAppClient } from './whatsapp/client.ts';
+import { createWhatsAppRepository } from './whatsapp/repository.ts';
 
 const env = readEnvironment(process.env);
 const log = createLogger(env.LOG_LEVEL);
@@ -13,8 +16,37 @@ const authenticateStaff =
         publishableKey: env.SUPABASE_PUBLISHABLE_KEY,
       })
     : undefined;
+const customerRepository =
+  env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
+    ? createCustomerRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
+    : undefined;
+const whatsappRepository =
+  env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
+    ? createWhatsAppRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
+    : undefined;
+const whatsappClient =
+  env.WHATSAPP_MODE === 'live'
+    ? new GraphWhatsAppClient(
+        env.WHATSAPP_GRAPH_VERSION,
+        env.WHATSAPP_ACCESS_TOKEN!,
+      )
+    : new MockWhatsAppClient();
 const server = createServer(
-  createApp({ corsOrigins: env.CORS_ORIGINS, log, authenticateStaff }),
+  createApp({
+    corsOrigins: env.CORS_ORIGINS,
+    log,
+    authenticateStaff,
+    customerRepository,
+    whatsapp: {
+      repository: whatsappRepository,
+      client: whatsappClient,
+      phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID,
+      businessAccountId: env.WHATSAPP_BUSINESS_ACCOUNT_ID,
+      webhookVerifyToken: env.META_WEBHOOK_VERIFY_TOKEN,
+      appSecret: env.META_APP_SECRET,
+      mode: env.WHATSAPP_MODE,
+    },
+  }),
 );
 
 server.on('error', (error: NodeJS.ErrnoException) => {

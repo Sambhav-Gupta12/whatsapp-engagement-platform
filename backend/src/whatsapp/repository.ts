@@ -1,0 +1,171 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { HttpError } from '../shared/errors.ts';
+import type { WebhookEvent } from './events.ts';
+
+function unwrap<T>(result: {
+  data: T;
+  error: { code?: string; message?: string } | null;
+}): T {
+  if (result.error) {
+    if (result.error.code === 'P0002')
+      throw new HttpError(404, 'NOT_FOUND', 'Record not found');
+    if (result.error.code === 'P0001')
+      throw new HttpError(
+        409,
+        'MESSAGE_POLICY',
+        'Message is not eligible for sending',
+      );
+    throw new HttpError(
+      503,
+      'DATABASE_UNAVAILABLE',
+      'WhatsApp data is temporarily unavailable',
+    );
+  }
+  return result.data;
+}
+
+export interface ReservedMessage {
+  id: string;
+  created: boolean;
+  phone_e164?: string;
+  template_name?: string;
+  template_language?: string;
+}
+
+export class WhatsAppRepository {
+  private readonly db: SupabaseClient;
+
+  constructor(db: SupabaseClient) {
+    this.db = db;
+  }
+
+  async enqueue(events: WebhookEvent[]) {
+    return unwrap(
+      await this.db.rpc('enqueue_whatsapp_events', { p_events: events }),
+    ) as number;
+  }
+
+  async claim() {
+    return unwrap(
+      await this.db.rpc('claim_whatsapp_job', { p_lease_seconds: 30 }),
+    ) as {
+      job_id: string;
+      lease_token: string;
+      event_id: string;
+      event: WebhookEvent;
+    } | null;
+  }
+
+  async completeJob(jobId: string, leaseToken: string) {
+    unwrap(
+      await this.db.rpc('complete_whatsapp_job', {
+        p_job_id: jobId,
+        p_lease_token: leaseToken,
+      }),
+    );
+  }
+
+  async failJob(jobId: string, leaseToken: string, code: string) {
+    unwrap(
+      await this.db.rpc('fail_whatsapp_job', {
+        p_job_id: jobId,
+        p_lease_token: leaseToken,
+        p_error_code: code,
+      }),
+    );
+  }
+
+  async reserve(input: {
+    customerId: string;
+    phoneNumberId: string;
+    templateId?: string;
+    body?: string;
+    sendKey: string;
+    actor: string;
+    mode: 'mock' | 'live';
+    fingerprint: string;
+  }): Promise<ReservedMessage> {
+    return unwrap(
+      await this.db.rpc('reserve_whatsapp_message', {
+        p_customer_id: input.customerId,
+        p_phone_number_id: input.phoneNumberId,
+        p_template_id: input.templateId ?? null,
+        p_body: input.body ?? null,
+        p_send_key: input.sendKey,
+        p_actor: input.actor,
+        p_mode: input.mode,
+        p_fingerprint: input.fingerprint,
+      }),
+    ) as ReservedMessage;
+  }
+
+  async finishSend(
+    id: string,
+    providerId: string | null,
+    failureCode: string | null,
+  ) {
+    unwrap(
+      await this.db.rpc('complete_whatsapp_send', {
+        p_message_id: id,
+        p_provider_message_id: providerId,
+        p_failure_code: failureCode,
+      }),
+    );
+  }
+
+  async syncTemplates(
+    businessAccountId: string,
+    templates: Array<{
+      id: string;
+      name: string;
+      language: string;
+      category: string;
+      status: string;
+      components: unknown[];
+    }>,
+  ) {
+    for (const template of templates) {
+      const category = template.category.toLowerCase();
+      if (!['marketing', 'utility', 'authentication'].includes(category))
+        continue;
+      const providerStatus = template.status.toLowerCase();
+      const approvalStatus = [
+        'pending',
+        'approved',
+        'rejected',
+        'paused',
+        'disabled',
+      ].includes(providerStatus)
+        ? providerStatus
+        : 'unknown';
+      unwrap(
+        await this.db.from('whatsapp_templates').upsert(
+          {
+            business_account_id: businessAccountId,
+            provider_template_id: template.id,
+            name: template.name,
+            language_code: template.language,
+            category,
+            approval_status: approvalStatus,
+            components: template.components,
+            synced_at: new Date().toISOString(),
+          },
+          { onConflict: 'business_account_id,name,language_code' },
+        ),
+      );
+    }
+  }
+}
+
+export function createWhatsAppRepository(url: string, secretKey: string) {
+  return new WhatsAppRepository(
+    createClient(url, secretKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+      db: { retry: false },
+    }),
+  );
+}

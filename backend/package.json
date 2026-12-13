@@ -20,8 +20,10 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
     "cors": "^2.8.5",
+    "csv-parse": "^7.0.3",
     "express": "^5.1.0",
     "helmet": "^8.1.0",
+    "libphonenumber-js": "^1.13.18",
     "zod": "^4.1.0"
   },
   "devDependencies": {

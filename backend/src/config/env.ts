@@ -56,8 +56,58 @@ const envSchema = z
       (value) => (value === '' ? undefined : value),
       z.string().refine(isPublishableKey).optional(),
     ),
+    SUPABASE_SECRET_KEY: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z
+        .string()
+        .refine(
+          (value) =>
+            value.startsWith('sb_secret_') || isLegacyServiceKey(value),
+        )
+        .optional(),
+    ),
+    WHATSAPP_MODE: z.enum(['mock', 'live']).default('mock'),
+    WHATSAPP_GRAPH_VERSION: z
+      .string()
+      .regex(/^v[0-9]+\.[0-9]+$/)
+      .default('v27.0'),
+    WHATSAPP_PHONE_NUMBER_ID: z
+      .string()
+      .regex(/^[0-9]+$/)
+      .optional(),
+    WHATSAPP_BUSINESS_ACCOUNT_ID: z
+      .string()
+      .regex(/^[0-9]+$/)
+      .optional(),
+    WHATSAPP_ACCESS_TOKEN: z.string().min(1).optional(),
+    META_WEBHOOK_VERIFY_TOKEN: z.string().min(1).optional(),
+    META_APP_SECRET: z.string().min(1).optional(),
+    WHATSAPP_LIVE_SEND_ENABLED: z.enum(['true', 'false']).default('false'),
   })
   .superRefine((env, context) => {
+    if (env.WHATSAPP_MODE === 'live') {
+      for (const field of [
+        'WHATSAPP_PHONE_NUMBER_ID',
+        'WHATSAPP_BUSINESS_ACCOUNT_ID',
+        'WHATSAPP_ACCESS_TOKEN',
+        'META_WEBHOOK_VERIFY_TOKEN',
+        'META_APP_SECRET',
+      ] as const) {
+        if (!env[field])
+          context.addIssue({
+            code: 'custom',
+            path: [field],
+            message: 'Required in live mode',
+          });
+      }
+      if (env.WHATSAPP_LIVE_SEND_ENABLED !== 'true') {
+        context.addIssue({
+          code: 'custom',
+          path: ['WHATSAPP_LIVE_SEND_ENABLED'],
+          message: 'Live mode requires explicit enablement',
+        });
+      }
+    }
     if (
       (env.NODE_ENV === 'production' || env.SUPABASE_URL) &&
       !env.SUPABASE_PUBLISHABLE_KEY
@@ -65,6 +115,20 @@ const envSchema = z
       context.addIssue({
         code: 'custom',
         path: ['SUPABASE_PUBLISHABLE_KEY'],
+        message: 'Required',
+      });
+    }
+    if (env.NODE_ENV === 'production' && !env.SUPABASE_SECRET_KEY) {
+      context.addIssue({
+        code: 'custom',
+        path: ['SUPABASE_SECRET_KEY'],
+        message: 'Required',
+      });
+    }
+    if (env.SUPABASE_SECRET_KEY && !env.SUPABASE_URL) {
+      context.addIssue({
+        code: 'custom',
+        path: ['SUPABASE_URL'],
         message: 'Required',
       });
     }
@@ -88,6 +152,24 @@ const envSchema = z
       });
     }
   });
+
+function isLegacyServiceKey(value: string): boolean {
+  const payload = /^[\w-]+\.([\w-]+)\.[\w-]+$/.exec(value)?.[1];
+  if (!payload) return false;
+  try {
+    const claims: unknown = JSON.parse(
+      Buffer.from(payload, 'base64url').toString('utf8'),
+    );
+    return (
+      typeof claims === 'object' &&
+      claims !== null &&
+      'role' in claims &&
+      claims.role === 'service_role'
+    );
+  } catch {
+    return false;
+  }
+}
 
 export function readEnvironment(source: NodeJS.ProcessEnv) {
   const result = envSchema.safeParse(source);

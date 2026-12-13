@@ -37,4 +37,42 @@ No remaining Phase 0 blockers.
 ### Pending
 
 - End-to-end verification against a running Supabase stack remains pending. The Docker engine was unavailable and no hosted Supabase instance was used. The database guide documents local setup and how to rerun the SQL assertions.
-- Phases 2–10 remain pending. Phase 2 covers customer management, CSV import, segmentation, and consent workflows, including authorization for those operations.
+- Phase 2 followed with customer management, CSV import, segmentation, and consent workflows.
+
+## Phase 2 — Implemented (2026-12-13)
+
+- Added protected customer create, list, detail, replace, and archive APIs, with pagination, search, status, tag, segment, interest, and effective consent filters plus sortable results.
+- Added E.164 phone normalization, duplicate detection, CSV import with file-wide validation, customer tags, static segment membership, preferences, interests, and paginated customer activity.
+- Added explicit consent grant and opt-out events with source and evidence reference. Imported customers receive no consent event. Agents can record opt-outs; admins control customer edits, imports, segments, and consent grants.
+- Added a versioned migration with customer preference and activity tables, indexes, restricted grants, and transactional customer, consent, segment, archive, and listing functions. The backend uses a server-only Supabase secret key for customer data after staff authorization.
+- Documented endpoints, examples, import format, access roles, and error responses in `docs/customers.md`.
+
+### Verification
+
+- `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` passed. Vitest passed 26 tests across three files, including customer authorization, phone normalization, CSV validation, import duplicate handling, and consent behavior.
+- `npm run format:check` passed after formatting the edited files.
+- Applied the Phase 1 and 2 migrations to disposable embedded PostgreSQL and ran `supabase/tests/phase2.sql`. It passed customer save and archive, duplicate phone, tag, segment and interest filtering, opt-out state, activity history, and direct access denial assertions.
+
+### Pending
+
+- A running Supabase stack remains unavailable locally, so the new routes have mocked repository tests and the migrations have embedded PostgreSQL verification. Live Supabase Auth and PostgREST integration remains unverified.
+- Phase 3 followed with official WhatsApp integration and webhooks.
+
+## Phase 3 — Implemented (2026-12-13)
+
+- Added an isolated Meta Graph API client for template retrieval, approved template sends, and text sends, plus a mock client. The Graph API version is configurable. Mock mode is the default and live mode requires an explicit enable flag and Meta credentials.
+- Added public Meta webhook verification and signed POST intake. Signature verification uses the original request bytes before parsing. Valid events are normalized and persisted with PostgreSQL jobs before HTTP 200 acknowledgment.
+- Replaced the worker placeholder with a separate PostgreSQL job consumer. Transactional SQL functions claim leased jobs, persist inbound customers and messages, apply sent/delivered/read/failed states, deduplicate replayed events, and retry missing outbound linkages with bounded backoff. Exact STOP, UNSUBSCRIBE, and OPT OUT inbound text creates a revocation event.
+- Added centralized outbound reservation checks for active customers, effective consent, mock/live customer eligibility, approved templates, and the inbound 24-hour window for text. Persisted send keys and request fingerprints prevent duplicate or conflicting sends.
+- Documented Meta configuration, routes, worker behavior, mock mode, and verification in `docs/whatsapp.md`.
+
+### Verification
+
+- `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`, and `npm run build` passed. Vitest passed 37 tests across four files, including mocked Graph API, signed webhook, authorization, idempotency, template, and error handling cases.
+- Applied Phases 1–3 migrations in disposable embedded PostgreSQL and ran `supabase/tests/phase3.sql`. It passed consent, service-window, approved-template, idempotency, webhook deduplication, inbound message and unknown customer persistence, STOP opt-out, delayed provider-ID linkage, and out-of-order status assertions.
+- No real WhatsApp API request or customer message was sent.
+
+### Pending
+
+- Live Supabase Auth/PostgREST and Meta integration remain unverified because no local Supabase stack or live Meta test configuration was used. Run the documented local integration workflow before activating live mode.
+- Phases 4–10 remain pending. Phase 4 covers campaigns and scheduling.

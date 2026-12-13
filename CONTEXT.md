@@ -30,6 +30,7 @@ Build an internship evaluation project for AI-powered WhatsApp customer engageme
 - Check eligibility, consent, opt-out status, frequency caps, cooldowns, and applicable scheduling rules before sending. Enforce the 24-hour WhatsApp service window and require an approved template where applicable. Obtain explicit authorization before messaging any real customer.
 - Verify webhook signatures against the original request body before processing events. Deduplicate events and make job retries bounded and idempotent.
 - Treat missing outreach consent as ineligible and use the latest effective WhatsApp consent event. Exclude customers marked as test data from live dispatch.
+- Phase 3 defaults to mock WhatsApp messaging and limits mock sends to test customers. Live mode requires explicit configuration and limits sends to regular customers. Inbound unknown numbers are stored without consent; exact STOP, UNSUBSCRIBE, and OPT OUT messages record revocations.
 - Treat customer messages as untrusted input. Ground AI output in verified business facts and identify automated replies transparently. Deterministic business rules control authorization, consent, scheduling, and sending policy. Human takeover suspends automated conversation replies.
 
 ## Roadmap

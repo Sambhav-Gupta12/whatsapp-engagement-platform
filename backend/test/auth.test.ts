@@ -171,6 +171,7 @@ describe('Supabase environment configuration', () => {
         NODE_ENV: 'production',
         SUPABASE_URL: url,
         SUPABASE_PUBLISHABLE_KEY: publishableKey,
+        SUPABASE_SECRET_KEY: 'sb_secret_fake',
       }).SUPABASE_URL,
     ).toBe(url);
   });

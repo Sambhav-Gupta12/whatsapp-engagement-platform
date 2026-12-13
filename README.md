@@ -34,8 +34,12 @@ npm run build
 npm start
 ```
 
-After building, run `npm run worker` to check the worker entry point. It logs a placeholder event and exits.
+After building, run `npm run worker` with Supabase configured to process persistent WhatsApp webhook jobs.
 
 `backend/src/app.ts` constructs the Express app for the server and tests. `backend/src/server.ts` owns the HTTP listener. The frontend directory is reserved for Phase 9.
 
 See [Database and authentication](docs/database.md) for Supabase setup, role provisioning, the protected endpoints, and SQL tests. [CONTEXT.md](CONTEXT.md) tracks the roadmap and [PROGRESS.md](PROGRESS.md) records verification results.
+
+See [Customer API](docs/customers.md) for the Phase 2 endpoints, CSV format, consent rules, and examples.
+
+See [WhatsApp Cloud API and webhooks](docs/whatsapp.md) for the Phase 3 configuration, outbound policy, webhook endpoints, and worker behavior.

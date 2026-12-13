@@ -2,8 +2,13 @@ import { Router } from 'express';
 import { requireStaff } from '../auth/middleware.ts';
 import { staffRoles } from '../auth/staff.ts';
 import type { StaffAuthenticator, StaffIdentity } from '../auth/staff.ts';
+import { createCustomerRoutes } from '../customers/routes.ts';
+import type { CustomerRepository } from '../customers/repository.ts';
 
-export function createApiV1(authenticateStaff?: StaffAuthenticator) {
+export function createApiV1(
+  authenticateStaff?: StaffAuthenticator,
+  customerRepository?: CustomerRepository,
+) {
   const apiV1 = Router();
 
   apiV1.get('/health', (_request, response) => {
@@ -28,5 +33,6 @@ export function createApiV1(authenticateStaff?: StaffAuthenticator) {
     },
   );
 
+  apiV1.use(createCustomerRoutes(authenticateStaff, customerRepository));
   return apiV1;
 }
