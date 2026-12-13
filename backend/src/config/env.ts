@@ -83,6 +83,18 @@ const envSchema = z
     META_WEBHOOK_VERIFY_TOKEN: z.string().min(1).optional(),
     META_APP_SECRET: z.string().min(1).optional(),
     WHATSAPP_LIVE_SEND_ENABLED: z.enum(['true', 'false']).default('false'),
+    CAMPAIGN_DAILY_SEND_LIMIT: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(1000000)
+      .default(1000),
+    CAMPAIGN_CUSTOMER_COOLDOWN_HOURS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(720)
+      .default(24),
   })
   .superRefine((env, context) => {
     if (env.WHATSAPP_MODE === 'live') {

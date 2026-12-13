@@ -75,4 +75,40 @@ No remaining Phase 0 blockers.
 ### Pending
 
 - Live Supabase Auth/PostgREST and Meta integration remain unverified because no local Supabase stack or live Meta test configuration was used. Run the documented local integration workflow before activating live mode.
-- Phases 4–10 remain pending. Phase 4 covers campaigns and scheduling.
+- At Phase 3 completion, Phase 4 was next.
+
+## Phase 4 — Implemented (2026-12-13)
+
+- Added admin-only campaign create, list, detail, update, draft deletion, preview, dry-run, scheduling, pause, resume, cancellation, and paginated recipient tracking APIs. Campaigns select an active static segment and approved marketing template with validated numbered parameter mappings.
+- Added a versioned PostgreSQL migration that snapshots scheduled segment members, creates one durable job per recipient, atomically claims due work with `FOR UPDATE SKIP LOCKED`, uses lease tokens and recovery, and persists bounded exponential retry state and permanent failures. Unique job and send keys prevent duplicate dispatch.
+- Added a separate worker dispatch path using the official WhatsApp client. The reservation transaction rechecks campaign status, customer mode and status, latest effective consent, template approval, a configurable per-customer cooldown, and a configurable global UTC-day outbound cap. Excess jobs defer to the next day. Ambiguous Meta outcomes are tracked as uncertain without automatic resend.
+- Documented the endpoints, policies, worker behavior, and verification in `docs/campaigns.md`. The configured default cap is 1000 reservations per UTC day; the planned 450–500 eligible recipients are not hardcoded.
+
+### Verification
+
+- `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`, and `npm run build` passed in `backend`. Vitest passed 43 tests across five files, including admin access, campaign input, a simulated 500-recipient API flow, mocked template sends, ambiguous failures, and policy skips.
+- `npm run test:phase4` passed from the repository root. It applied Phases 1–4 migrations to disposable embedded PostgreSQL and ran transactional assertions over 500 synthetic recipients, including scheduling, late opt-out, uncertain outcome, daily cap, retry backoff, pause, cancellation, and draft-only deletion.
+- No real WhatsApp API request or customer message was sent.
+
+### Pending
+
+- Live Supabase Auth/PostgREST and Meta integration remain unverified without a running Supabase stack and authorized Meta test configuration. Verify the live configuration, business sending limits, and timezone policy before any real outreach.
+- At Phase 4 completion, Phase 5 was next.
+
+## Phase 5 — Implemented (2026-12-13)
+
+- Added protected conversation inbox filters, conversation and customer message history, unread counts and read acknowledgement, agent assignment, manual replies, open/closed status, human takeover, and return to automation. The migration backfills existing unread conversations. New inbound messages atomically increment unread state, reopen closed conversations, and advance an optimistic version.
+- Added PostgreSQL state functions with row locks, expected-version checks, active-staff and assignment checks, handoff records, and deterministic transitions. An automated outbound trigger rejects sends during human takeover; campaign dispatch skips human-owned conversations. Manual replies reuse WhatsApp consent, mode, service-window, and idempotency policy checks and preserve uncertain outcomes without automatic resend.
+- Added lead creation, filtered worklists, assignment, purchase-intent changes, notes, an activity timeline, and deterministic new → contacted → qualified → converted or lost lifecycle transitions. Conversion and lost reasons and timestamps are recorded. Added due-date follow-up creation, rescheduling, cancellation, completion, and worklist filtering; Phase 5 follow-ups do not send automatically.
+- Documented routes, roles, state rules, and verification in `docs/conversations-crm.md`. No Gemini integration was added.
+
+### Verification
+
+- `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`, and `npm run build` passed in `backend`. Vitest passed 49 tests across six files, including conversation authorization and validation, manual reply idempotency and uncertain Meta outcomes, lead loss validation, and follow-up APIs.
+- `npm run test:phase5` passed from the repository root. It applied Phases 1–5 migrations to disposable embedded PostgreSQL and verified pre-existing unread backfill, new unread tracking, stale-version conflicts, takeover blocking for direct automated messages and campaigns, manual replies, closed-conversation rejection and inbound reopening, lead conversion and loss, activity records, and follow-up rescheduling and cancellation.
+- No real WhatsApp API request or customer message was sent.
+
+### Pending
+
+- Live Supabase Auth/PostgREST and Meta integration remain unverified without a running Supabase stack and authorized Meta test configuration. Confirm assignment scope, lead lifecycle, and follow-up business timing with the business before live use.
+- Phase 6 is the next phase; work stopped after Phase 5.

@@ -50,6 +50,8 @@ Build an internship evaluation project for AI-powered WhatsApp customer engageme
 ## Assumptions and open requirements
 
 - The daily customer volume is a planning target, subject to eligibility and approved sending limits.
+- Phase 4 campaign dispatch uses a configurable global outbound reservation cap per UTC day (default 1000) and a configurable per-customer cooldown (default 24 hours). A scheduled static segment is snapshotted; consent and other eligibility rules are rechecked when each job is reserved. Uncertain Meta send outcomes require reconciliation and are not automatically retried.
+- Phase 5 conversation and CRM updates use optimistic versions, assignment checks, and deterministic lead transitions. Inbound messages update unread state and reopen closed conversations. Human takeover blocks automated outbound reservations. Follow-ups are scheduled CRM tasks without automatic messaging in this phase.
 - Local verification uses synthetic data. Confirm the deployment target and authorization for live messaging before external rollout.
 - Confirm per-operation staff permissions and assignment scope, consent evidence and retention, business timezone and send hours, cap and cooldown values, lead lifecycle and conversion definitions, and KPI reporting windows in the relevant phases.
 - Confirm who owns the business knowledge, which templates are approved, and who handles escalations before activating customer-facing automation.

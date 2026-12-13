@@ -4,6 +4,12 @@ import express from 'express';
 import helmet from 'helmet';
 import type { StaffAuthenticator } from './auth/staff.ts';
 import type { CustomerRepository } from './customers/repository.ts';
+import { createConversationRoutes } from './conversations/routes.ts';
+import type { ConversationRepository } from './conversations/repository.ts';
+import { createCrmRoutes } from './crm/routes.ts';
+import type { CrmRepository } from './crm/repository.ts';
+import { createCampaignRoutes } from './campaigns/routes.ts';
+import type { CampaignRepository } from './campaigns/repository.ts';
 import { createApiV1 } from './http/api-v1.ts';
 import { createErrorHandler, notFound } from './shared/errors.ts';
 import type { Logger } from './shared/logger.ts';
@@ -17,6 +23,16 @@ interface AppOptions {
   log: Logger;
   authenticateStaff?: StaffAuthenticator;
   customerRepository?: CustomerRepository;
+  conversationRepository?: ConversationRepository;
+  crmRepository?: CrmRepository;
+  campaigns?: {
+    repository?: CampaignRepository;
+    phoneNumberId?: string;
+    businessAccountId?: string;
+    mode: 'mock' | 'live';
+    dailyLimit: number;
+    cooldownHours: number;
+  };
   whatsapp?: {
     repository?: WhatsAppRepository;
     client?: WhatsAppClient;
@@ -33,6 +49,9 @@ export function createApp({
   log,
   authenticateStaff,
   customerRepository,
+  conversationRepository,
+  crmRepository,
+  campaigns,
   whatsapp,
 }: AppOptions) {
   const app = express();
@@ -70,6 +89,28 @@ export function createApp({
     }),
   );
   app.use('/api/v1', createApiV1(authenticateStaff, customerRepository));
+  app.use(
+    '/api/v1',
+    createConversationRoutes({
+      authenticate: authenticateStaff,
+      repository: conversationRepository,
+      whatsappRepository: whatsapp?.repository,
+      client: whatsapp?.client ?? new MockWhatsAppClient(),
+      phoneNumberId: whatsapp?.phoneNumberId,
+      mode: whatsapp?.mode ?? 'mock',
+    }),
+  );
+  app.use('/api/v1', createCrmRoutes(authenticateStaff, crmRepository));
+  app.use(
+    '/api/v1',
+    createCampaignRoutes({
+      ...campaigns,
+      authenticate: authenticateStaff,
+      mode: campaigns?.mode ?? 'mock',
+      dailyLimit: campaigns?.dailyLimit ?? 1000,
+      cooldownHours: campaigns?.cooldownHours ?? 24,
+    }),
+  );
   app.use(notFound);
   app.use(createErrorHandler(log));
 

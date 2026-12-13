@@ -3,6 +3,9 @@ import { createApp } from './app.ts';
 import { createSupabaseStaffAuthenticator } from './auth/supabase.ts';
 import { readEnvironment } from './config/env.ts';
 import { createCustomerRepository } from './customers/repository.ts';
+import { createConversationRepository } from './conversations/repository.ts';
+import { createCrmRepository } from './crm/repository.ts';
+import { createCampaignRepository } from './campaigns/repository.ts';
 import { createLogger } from './shared/logger.ts';
 import { GraphWhatsAppClient, MockWhatsAppClient } from './whatsapp/client.ts';
 import { createWhatsAppRepository } from './whatsapp/repository.ts';
@@ -24,6 +27,18 @@ const whatsappRepository =
   env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
     ? createWhatsAppRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
     : undefined;
+const campaignRepository =
+  env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
+    ? createCampaignRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
+    : undefined;
+const conversationRepository =
+  env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
+    ? createConversationRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
+    : undefined;
+const crmRepository =
+  env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
+    ? createCrmRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
+    : undefined;
 const whatsappClient =
   env.WHATSAPP_MODE === 'live'
     ? new GraphWhatsAppClient(
@@ -37,6 +52,16 @@ const server = createServer(
     log,
     authenticateStaff,
     customerRepository,
+    conversationRepository,
+    crmRepository,
+    campaigns: {
+      repository: campaignRepository,
+      phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID,
+      businessAccountId: env.WHATSAPP_BUSINESS_ACCOUNT_ID,
+      mode: env.WHATSAPP_MODE,
+      dailyLimit: env.CAMPAIGN_DAILY_SEND_LIMIT,
+      cooldownHours: env.CAMPAIGN_CUSTOMER_COOLDOWN_HOURS,
+    },
     whatsapp: {
       repository: whatsappRepository,
       client: whatsappClient,
