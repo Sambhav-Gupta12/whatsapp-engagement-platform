@@ -1,6 +1,6 @@
 # WhatsApp Customer Engagement and Lead Management
 
-An internship evaluation project for WhatsApp outreach, conversations, and lead management. Phase 0 provides the backend foundation.
+An internship evaluation project for WhatsApp outreach, conversations, and lead management. Phases 0 and 1 provide the backend, database, and staff authentication foundations.
 
 ## Setup
 
@@ -36,4 +36,6 @@ npm start
 
 After building, run `npm run worker` to check the worker entry point. It logs a placeholder event and exits.
 
-`backend/src/app.ts` constructs the Express app for the server and tests. `backend/src/server.ts` owns the HTTP listener. The `frontend/`, `supabase/`, and `docs/` directories are reserved for later phases. See [CONTEXT.md](CONTEXT.md) for the roadmap and [PROGRESS.md](PROGRESS.md) for verification results.
+`backend/src/app.ts` constructs the Express app for the server and tests. `backend/src/server.ts` owns the HTTP listener. The frontend directory is reserved for Phase 9.
+
+See [Database and authentication](docs/database.md) for Supabase setup, role provisioning, the protected endpoints, and SQL tests. [CONTEXT.md](CONTEXT.md) tracks the roadmap and [PROGRESS.md](PROGRESS.md) records verification results.

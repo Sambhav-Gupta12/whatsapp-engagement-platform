@@ -11,6 +11,7 @@ Build an internship evaluation project for AI-powered WhatsApp customer engageme
 - Integrate only with the official Meta WhatsApp Cloud API and webhooks. Use Gemini through `@google/genai`. Isolate external clients so tests can mock them.
 - Keep a modular monolith with separate frontend and backend directories. Use feature modules and add controllers, services, repositories, types, and validation as needed. Run a separate worker using persistent PostgreSQL jobs. Redis, microservices, vector databases, and LangChain are outside the initial scope.
 - Use Vitest and Supertest for backend verification.
+- Supabase Auth supplies staff identity. Active database profiles supply the admin or agent role. Authenticated clients can read only their own active profile; CRM tables are accessible through authorized server-side operations. The Phase 1 API uses a publishable key.
 
 ## Functional requirements
 
@@ -28,6 +29,7 @@ Build an internship evaluation project for AI-powered WhatsApp customer engageme
 - Authorize admin operations and validate all inputs. Keep secrets and Supabase service-role credentials server-side.
 - Check eligibility, consent, opt-out status, frequency caps, cooldowns, and applicable scheduling rules before sending. Enforce the 24-hour WhatsApp service window and require an approved template where applicable. Obtain explicit authorization before messaging any real customer.
 - Verify webhook signatures against the original request body before processing events. Deduplicate events and make job retries bounded and idempotent.
+- Treat missing outreach consent as ineligible and use the latest effective WhatsApp consent event. Exclude customers marked as test data from live dispatch.
 - Treat customer messages as untrusted input. Ground AI output in verified business facts and identify automated replies transparently. Deterministic business rules control authorization, consent, scheduling, and sending policy. Human takeover suspends automated conversation replies.
 
 ## Roadmap
@@ -48,5 +50,5 @@ Build an internship evaluation project for AI-powered WhatsApp customer engageme
 
 - The daily customer volume is a planning target, subject to eligibility and approved sending limits.
 - Local verification uses synthetic data. Confirm the deployment target and authorization for live messaging before external rollout.
-- Confirm admin roles and access boundaries, consent evidence and retention, business timezone and send hours, cap and cooldown values, lead lifecycle and conversion definitions, and KPI reporting windows in the relevant phases.
+- Confirm per-operation staff permissions and assignment scope, consent evidence and retention, business timezone and send hours, cap and cooldown values, lead lifecycle and conversion definitions, and KPI reporting windows in the relevant phases.
 - Confirm who owns the business knowledge, which templates are approved, and who handles escalations before activating customer-facing automation.

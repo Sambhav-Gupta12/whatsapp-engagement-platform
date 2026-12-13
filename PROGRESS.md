@@ -20,4 +20,21 @@ Read CONTEXT.md for project requirements and the roadmap.
 
 ### Pending
 
-No remaining Phase 0 blockers. Phases 1–10 are pending. Phase 1 covers version-controlled Supabase migrations and authentication. Confirm admin roles and access boundaries during that phase.
+No remaining Phase 0 blockers.
+
+## Phase 1 — Implemented (2026-12-13)
+
+- Added the version-controlled PostgreSQL migration covering staff, customers and consent, targeting, templates, campaigns, conversations, handoffs, messages, leads, follow-ups, jobs, memory, business knowledge, and webhook events.
+- Enabled RLS on all Phase 1 tables and replaced default table grants. Staff can read only their own active profile. Trusted database administrators provision staff roles. Operational service-role grants are explicit and consent and lead activity records are append-only for that role.
+- Added Supabase Auth bearer verification, request-scoped profile lookup with a publishable key and caller JWT, staff role middleware, and the protected `/api/v1/auth/me` and `/api/v1/admin/access` endpoints. Disabled SDK automatic retries for the staff profile lookup to return dependency failures promptly.
+- Added an idempotent local seed with two fictional customers and no outreach grants, plus schema and setup documentation in `docs/database.md`.
+
+### Verification
+
+- `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`, and `npm run build` passed on Node 22.17.1. Vitest passed all 17 tests in two files. The auth suite used mocked Supabase HTTP responses.
+- Applied the migration in PGlite with synthetic Supabase roles and Auth functions. Replayed the seed twice, verified the two test customers and absence of consent grants, and ran the transactional assertions in `supabase/tests/phase1.sql`. RLS, privilege limits, opt-out ordering, data integrity, and job and webhook deduplication checks passed.
+
+### Pending
+
+- End-to-end verification against a running Supabase stack remains pending. The Docker engine was unavailable and no hosted Supabase instance was used. The database guide documents local setup and how to rerun the SQL assertions.
+- Phases 2–10 remain pending. Phase 2 covers customer management, CSV import, segmentation, and consent workflows, including authorization for those operations.
