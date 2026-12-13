@@ -1,0 +1,45 @@
+{
+  "name": "whatsapp-engagement-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.13.0"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --watch --experimental-strip-types src/server.ts",
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "worker": "node --env-file-if-exists=.env dist/worker.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "@types/supertest": "^6.0.0",
+    "eslint": "^10.0.0",
+    "prettier": "^3.6.0",
+    "supertest": "^7.1.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^4.1.0"
+  },
+  "overrides": {
+    "vitest": {
+      "vite": "^7.3.0"
+    }
+  }
+}

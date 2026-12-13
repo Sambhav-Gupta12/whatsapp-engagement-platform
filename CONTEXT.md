@@ -1,0 +1,52 @@
+# Project context
+
+## Objective
+
+Build an internship evaluation project for AI-powered WhatsApp customer engagement and lead management. Support outreach to 200–250 eligible targeted customers per day, inbound queries, contextual replies, follow-ups, CRM operations, and KPI reporting.
+
+## Stack and architecture
+
+- Frontend uses React, Vite, TypeScript, Tailwind CSS, React Router, TanStack Query, and Recharts.
+- Backend uses Node.js, Express, TypeScript, and Zod. Use Supabase PostgreSQL, the Supabase JS SDK, Supabase Auth, and version-controlled SQL migrations.
+- Integrate only with the official Meta WhatsApp Cloud API and webhooks. Use Gemini through `@google/genai`. Isolate external clients so tests can mock them.
+- Keep a modular monolith with separate frontend and backend directories. Use feature modules and add controllers, services, repositories, types, and validation as needed. Run a separate worker using persistent PostgreSQL jobs. Redis, microservices, vector databases, and LangChain are outside the initial scope.
+- Use Vitest and Supertest for backend verification.
+
+## Functional requirements
+
+- Manage customers with CRUD, CSV import, segmentation, consent records, and opt-outs.
+- Schedule campaigns using approved templates. Track delivery, read status, and failures.
+- Retain inbound and outbound conversation history. Support manual replies and human takeover.
+- Track leads through their lifecycle with purchase intent and conversions.
+- Classify intent and generate responses in English, Hindi, or Hinglish using verified business knowledge.
+- Report delivery, replies, qualified leads, conversions, follow-ups, opt-outs, handoffs, and response times.
+- Store structured customer memory, including preferences and commitments, and use it for contextual follow-ups.
+- Choose a next action among reply, clarification, follow-up, escalation, and no action. Prevent engagement fatigue with frequency caps and cooldowns. Include conversation summaries in human handoffs.
+
+## Business and security rules
+
+- Authorize admin operations and validate all inputs. Keep secrets and Supabase service-role credentials server-side.
+- Check eligibility, consent, opt-out status, frequency caps, cooldowns, and applicable scheduling rules before sending. Enforce the 24-hour WhatsApp service window and require an approved template where applicable. Obtain explicit authorization before messaging any real customer.
+- Verify webhook signatures against the original request body before processing events. Deduplicate events and make job retries bounded and idempotent.
+- Treat customer messages as untrusted input. Ground AI output in verified business facts and identify automated replies transparently. Deterministic business rules control authorization, consent, scheduling, and sending policy. Human takeover suspends automated conversation replies.
+
+## Roadmap
+
+0. Project foundation
+1. Database and authentication
+2. Customer management
+3. WhatsApp and webhooks
+4. Campaigns and scheduling
+5. Conversations and CRM
+6. Gemini
+7. Memory, follow-ups, next-best-action, and handoff
+8. Analytics
+9. Frontend
+10. Testing, security, and deployment
+
+## Assumptions and open requirements
+
+- The daily customer volume is a planning target, subject to eligibility and approved sending limits.
+- Local verification uses synthetic data. Confirm the deployment target and authorization for live messaging before external rollout.
+- Confirm admin roles and access boundaries, consent evidence and retention, business timezone and send hours, cap and cooldown values, lead lifecycle and conversion definitions, and KPI reporting windows in the relevant phases.
+- Confirm who owns the business knowledge, which templates are approved, and who handles escalations before activating customer-facing automation.
