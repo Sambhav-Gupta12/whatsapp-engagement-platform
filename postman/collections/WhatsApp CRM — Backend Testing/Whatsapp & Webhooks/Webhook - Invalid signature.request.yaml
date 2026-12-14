@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{base_url}}/webhooks/whatsapp"
+method: POST
+headers:
+  Authorization: No Auth
+  Content-Type: application/json
+  X-Hub-Signature-256: sha256=invalid_signature
+body:
+  type: json
+  content: "{\r
+
+    \    \"object\": \"whatsapp_business_account\",\r
+
+    \    \"entry\": []\r
+
+    }"
+order: 3000

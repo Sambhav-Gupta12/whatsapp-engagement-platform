@@ -1,0 +1,135 @@
+$kind: http-request
+url: "{{base_url}}/webhooks/whatsapp"
+method: POST
+headers:
+  Authorization: No Auth
+  Content-Type: application/json
+body:
+  type: json
+  content: "{\r
+
+    \    \"object\": \"whatsapp_business_account\",\r
+
+    \    \"entry\": [\r
+
+    \        {\r
+
+    \            \"changes\": [\r
+
+    \                {\r
+
+    \                    \"field\": \"messages\",\r
+
+    \                    \"value\": {\r
+
+    \                        \"metadata\": {\r
+
+    \                            \"phone_number_id\": \"{{whatsapp_phone_number_id}}\"\r
+
+    \                        },\r
+
+    \                        \"messages\": [\r
+
+    \                            {\r
+
+    \                                \"id\": \"{{test_provider_message_id}}\",\r
+
+    \                                \"from\": \"12025550123\",\r
+
+    \                                \"timestamp\": \"{{webhook_timestamp}}\",\r
+
+    \                                \"type\": \"text\",\r
+
+    \                                \"text\": {\r
+
+    \                                    \"body\": \"Hello, I am interested in your products.\"\r
+
+    \                                }\r
+
+    \                            }\r
+
+    \                        ]\r
+
+    \                    }\r
+
+    \                }\r
+
+    \            ]\r
+
+    \        }\r
+
+    \    ]\r
+
+    }"
+scripts:
+  - type: beforeRequest
+    code: "pm.variables.set(\r
+
+      \    \"webhook_timestamp\",\r
+
+      \    Math.floor(Date.now() / 1000).toString()\r
+
+      );\r
+
+      \r
+
+      if (!pm.environment.get(\"test_provider_message_id\")) {\r
+
+      \    pm.environment.set(\r
+
+      \        \"test_provider_message_id\",\r
+
+      \        \"wamid.local-test-001\"\r
+
+      \    );\r
+
+      }\r
+
+      \r
+
+      const CryptoJS = pm.require(\"npm:crypto-js@4.2.0\");\r
+
+      \r
+
+      const secret = pm.environment.get(\"meta_app_secret\");\r
+
+      \r
+
+      if (!secret) {\r
+
+      \    throw new Error(\"META app secret is missing\");\r
+
+      }\r
+
+      \r
+
+      const rawBody = pm.variables.replaceIn(\r
+
+      \    pm.request.body.raw\r
+
+      );\r
+
+      \r
+
+      const signature = CryptoJS.HmacSHA256(\r
+
+      \    rawBody,\r
+
+      \    secret\r
+
+      ).toString(CryptoJS.enc.Hex);\r
+
+      \r
+
+      pm.request.headers.upsert({\r
+
+      \    key: \"X-Hub-Signature-256\",\r
+
+      \    value: `sha256=${signature}`\r
+
+      });"
+    language: text/javascript
+    packages:
+      npm:crypto-js@4.2.0:
+        id: npm:crypto-js@4.2.0
+order: 5000

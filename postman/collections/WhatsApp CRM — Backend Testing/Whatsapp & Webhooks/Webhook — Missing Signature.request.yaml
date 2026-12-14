@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{base_url}}/webhooks/whatsapp"
+method: POST
+headers:
+  Authorization: No Auth
+  Content-Type: application/json
+body:
+  type: json
+  content: "{\r
+
+    \    \"object\": \"whatsapp_business_account\",\r
+
+    \    \"entry\": []\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Unsigned webhook rejected\", function () {\r
+
+      \    pm.response.to.have.status(403);\r
+
+      });"
+    language: text/javascript
+order: 2000

@@ -1,0 +1,63 @@
+$kind: http-request
+url: "{{base_url}}/customers/{{customer_id}}/consent"
+method: POST
+headers:
+  Authorization: Admin token
+  Content-Type: application/json
+body:
+  type: json
+  content: "{\r
+
+    \    \"decision\": \"granted\",\r
+
+    \    \"source\": \"customer_request\",\r
+
+    \    \"evidenceReference\": \"synthetic-test-opt-in-001\",\r
+
+    \    \"occurredAt\": \"{{consent_timestamp}}\"\r
+
+    }"
+scripts:
+  - type: beforeRequest
+    code: "pm.variables.set(\r
+
+      \    \"consent_timestamp\",\r
+
+      \    new Date().toISOString()\r
+
+      );"
+    language: text/javascript
+  - type: afterResponse
+    code: "pm.test(\"Consent granted successfully\", function () {\r
+
+      \    pm.response.to.have.status(201);\r
+
+      });\r
+
+      \r
+
+      if (pm.response.code === 201) {\r
+
+      \    const data = pm.response.json();\r
+
+      \r
+
+      \    pm.test(\"Consent event ID returned\", function () {\r
+
+      \        pm.expect(data.eventId).to.exist;\r
+
+      \    });\r
+
+      \r
+
+      \    pm.environment.set(\r
+
+      \        \"consent_event_id\",\r
+
+      \        data.eventId\r
+
+      \    );\r
+
+      }"
+    language: text/javascript
+order: 11000

@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{base_url}}/customers/import?defaultCountry=US&isTest=true"
+method: POST
+headers:
+  Authorization: Admin token
+  Content-Type: text/csv
+queryParams:
+  - key: defaultCountry
+    value: US
+    disabled: false
+    description: ""
+  - key: isTest
+    value: "true"
+    disabled: false
+    description: ""
+body:
+  type: text
+  content: "phone,display_name\r
+
+    2025550124,Test Rahul\r
+
+    +12025550125,Test Priya\r
+
+    2025550129,Test Karan\r
+
+    +12025550130,Test Riya"
+order: 14000

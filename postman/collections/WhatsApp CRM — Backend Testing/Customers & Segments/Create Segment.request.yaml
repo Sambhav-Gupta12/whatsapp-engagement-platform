@@ -1,0 +1,48 @@
+$kind: http-request
+url: "{{base_url}}/segments"
+method: POST
+headers:
+  Authorization: Admin token
+  Content-Type: application/json
+body:
+  type: json
+  content: "{\r
+
+    \    \"name\": \"Test Prospects\",\r
+
+    \    \"description\": \"Synthetic customer group for testing\",\r
+
+    \    \"status\": \"active\"\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Segment created successfully\", function () {\r
+
+      \    pm.response.to.have.status(201);\r
+
+      });\r
+
+      \r
+
+      if (pm.response.code === 201) {\r
+
+      \    const data = pm.response.json();\r
+
+      \r
+
+      \    pm.test(\"Segment ID generated\", function () {\r
+
+      \        pm.expect(data.segment.id)\r
+
+      \            .to.be.a(\"string\").and.not.empty;\r
+
+      \    });\r
+
+      \r
+
+      \    pm.environment.set(\"segment_id\", data.segment.id);\r
+
+      }"
+    language: text/javascript
+order: 5000

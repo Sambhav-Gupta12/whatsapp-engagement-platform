@@ -1,0 +1,40 @@
+$kind: http-request
+url: "{{base_url}}/customers/{{customer_id}}/segments"
+method: PUT
+headers:
+  Authorization: Admin token
+  Content-Type: application/json
+body:
+  type: json
+  content: "{\r
+
+    \    \"segmentIds\": [\r
+
+    \        \"{{segment_id}}\"\r
+
+    \    ]\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Customer segment assignment successful\", function () {\r
+
+      \    pm.response.to.have.status(200);\r
+
+      });\r
+
+      \r
+
+      const data = pm.response.json();\r
+
+      \r
+
+      pm.test(\"Correct customer updated\", function () {\r
+
+      \    pm.expect(data.customer.id)\r
+
+      \        .to.eql(pm.environment.get(\"customer_id\"));\r
+
+      });"
+    language: text/javascript
+order: 7000

@@ -1,0 +1,49 @@
+$kind: http-request
+url: "{{base_url}}/customers/{{customer_id}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: "{\r
+
+    \    \"phone\": \"+918957681702\",\r
+
+    \    \"displayName\": \"Test Sam Updated\",\r
+
+    \    \"status\": \"active\",\r
+
+    \    \"isTest\": true\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Customer updated successfully\", function () {\r
+
+      \    pm.response.to.have.status(200);\r
+
+      });\r
+
+      \r
+
+      const data = pm.response.json();\r
+
+      \r
+
+      pm.test(\"Customer identity unchanged\", function () {\r
+
+      \    pm.expect(data.customer.id)\r
+
+      \        .to.eql(pm.environment.get(\"customer_id\"));\r
+
+      });\r
+
+      \r
+
+      pm.test(\"Customer status is active\", function () {\r
+
+      \    pm.expect(data.customer.status).to.eql(\"active\");\r
+
+      });"
+    language: text/javascript
+order: 4000

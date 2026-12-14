@@ -1,0 +1,36 @@
+name: CRM Local Development
+values:
+  - key: base_url
+    value: ''
+  - key: supabase_url
+    value: ''
+  - key: supabase_publishable_key
+    value: ''
+  - key: admin_access_token
+    value: ''
+  - key: agent_access_token
+    value: ''
+  - key: admin_id
+    value: ''
+  - key: agent_id
+    value: ''
+  - key: customer_id
+    value: ''
+  - key: segment_id
+    value: ''
+  - key: template_id
+    value: ''
+  - key: campaign_id
+    value: ''
+  - key: conversation_id
+    value: ''
+  - key: lead_id
+    value: ''
+  - key: follow_up_id
+    value: ''
+  - key: knowledge_id
+    value: ''
+  - key: admin_password
+    value: ''
+  - key: agent_password
+    value: ''

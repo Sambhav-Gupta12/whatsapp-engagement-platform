@@ -1,0 +1,64 @@
+$kind: http-request
+url: "{{base_url}}/customers"
+method: POST
+headers:
+  Authorization: "\tAdmin token"
+  Content-Type: application/json
+body:
+  type: json
+  content: "{\r
+
+    \    \"phone\": \"+12025550131\",\r
+
+    \    \"displayName\": \"Test Archive Customer\",\r
+
+    \    \"isTest\": true\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Customer created successfully\", function () {\r
+
+      \    pm.response.to.have.status(201);\r
+
+      });\r
+
+      \r
+
+      if (pm.response.code === 201) {\r
+
+      \    const data = pm.response.json();\r
+
+      \r
+
+      \    pm.test(\"Customer ID generated\", function () {\r
+
+      \        pm.expect(data.customer.id)\r
+
+      \            .to.be.a(\"string\").and.not.empty;\r
+
+      \    });\r
+
+      \r
+
+      \    pm.test(\"Phone number is correct\", function () {\r
+
+      \        pm.expect(data.customer.phone_e164)\r
+
+      \            .to.eql(\"+12025550123\");\r
+
+      \    });\r
+
+      \r
+
+      \    pm.environment.set(\r
+
+      \        \"customer_id\",\r
+
+      \        data.customer.id\r
+
+      \    );\r
+
+      }"
+    language: text/javascript
+order: 1000

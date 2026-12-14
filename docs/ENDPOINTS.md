@@ -1,0 +1,81 @@
+# Backend endpoint quick reference
+
+Base: `http://127.0.0.1:3000`. Every path below includes `/api/v1`. Auth means `Authorization: Bearer <Supabase staff access token>`. Webhook POST instead requires a valid `X-Hub-Signature-256`; webhook GET requires the verify token query value.
+
+**Total: 71 endpoints.** Foundation 1; Auth 2; Customers 14; WhatsApp 4; Campaigns 12; Conversations 10; CRM 13; Knowledge 6; AI 5; Engagement 4.
+
+| # | Module | Method | Full path | Authentication / role | Purpose |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | Foundation | `GET` | `/api/v1/health` | Public | Process liveness |
+| 2 | Auth | `GET` | `/api/v1/auth/me` | Admin, agent | Current active staff profile |
+| 3 | Auth | `GET` | `/api/v1/admin/access` | Admin | Role check |
+| 4 | WhatsApp | `GET` | `/api/v1/webhooks/whatsapp` | Public; verify token | Meta callback challenge |
+| 5 | WhatsApp | `POST` | `/api/v1/webhooks/whatsapp` | Public; HMAC signature | Accept and enqueue signed Meta events |
+| 6 | WhatsApp | `GET` | `/api/v1/whatsapp/templates` | Admin | Fetch and sync templates |
+| 7 | WhatsApp | `POST` | `/api/v1/whatsapp/messages` | Admin, agent | Send text or approved template |
+| 8 | Customers | `GET` | `/api/v1/customers` | Admin, agent | Filtered customer list |
+| 9 | Customers | `POST` | `/api/v1/customers` | Admin | Create customer |
+| 10 | Customers | `POST` | `/api/v1/customers/import` | Admin | CSV import |
+| 11 | Customers | `GET` | `/api/v1/customers/:id` | Admin, agent | Customer detail |
+| 12 | Customers | `PUT` | `/api/v1/customers/:id` | Admin | Replace customer fields |
+| 13 | Customers | `DELETE` | `/api/v1/customers/:id` | Admin | Archive customer |
+| 14 | Customers | `GET` | `/api/v1/customers/:id/activities` | Admin, agent | Customer activity |
+| 15 | Customers | `GET` | `/api/v1/customers/:id/consent` | Admin, agent | Consent history |
+| 16 | Customers | `POST` | `/api/v1/customers/:id/consent` | Admin for grant; admin, agent for revoke | Append consent event |
+| 17 | Customers | `GET` | `/api/v1/segments` | Admin, agent | List static segments |
+| 18 | Customers | `GET` | `/api/v1/tags` | Admin, agent | List tags |
+| 19 | Customers | `POST` | `/api/v1/segments` | Admin | Create segment |
+| 20 | Customers | `PUT` | `/api/v1/segments/:id` | Admin | Replace segment |
+| 21 | Customers | `PUT` | `/api/v1/customers/:id/segments` | Admin | Replace memberships |
+| 22 | Campaigns | `GET` | `/api/v1/campaigns` | Admin | List campaigns |
+| 23 | Campaigns | `POST` | `/api/v1/campaigns` | Admin | Create draft |
+| 24 | Campaigns | `GET` | `/api/v1/campaigns/:id` | Admin | Campaign detail |
+| 25 | Campaigns | `PUT` | `/api/v1/campaigns/:id` | Admin | Replace draft |
+| 26 | Campaigns | `DELETE` | `/api/v1/campaigns/:id` | Admin | Delete draft |
+| 27 | Campaigns | `GET` | `/api/v1/campaigns/:id/preview` | Admin | Read-only eligibility preview |
+| 28 | Campaigns | `GET` | `/api/v1/campaigns/:id/dry-run` | Admin | Read-only eligibility preview |
+| 29 | Campaigns | `GET` | `/api/v1/campaigns/:id/recipients` | Admin | Recipient outcomes |
+| 30 | Campaigns | `POST` | `/api/v1/campaigns/:id/schedule` | Admin | Snapshot and schedule recipients |
+| 31 | Campaigns | `POST` | `/api/v1/campaigns/:id/pause` | Admin | pause campaign |
+| 32 | Campaigns | `POST` | `/api/v1/campaigns/:id/resume` | Admin | resume campaign |
+| 33 | Campaigns | `POST` | `/api/v1/campaigns/:id/cancel` | Admin | cancel campaign |
+| 34 | Conversations | `GET` | `/api/v1/conversations` | Admin, agent | Inbox |
+| 35 | Conversations | `GET` | `/api/v1/conversations/:id` | Admin, agent | Conversation detail |
+| 36 | Conversations | `GET` | `/api/v1/conversations/:id/messages` | Admin, agent | Message history |
+| 37 | Conversations | `GET` | `/api/v1/customers/:id/messages` | Admin, agent | Customer message history |
+| 38 | Conversations | `POST` | `/api/v1/conversations/:id/read` | Admin, agent | Clear unread count |
+| 39 | Conversations | `POST` | `/api/v1/conversations/:id/assignment` | Admin | Assign agent |
+| 40 | Conversations | `PATCH` | `/api/v1/conversations/:id/status` | Admin, agent | Open or close |
+| 41 | Conversations | `POST` | `/api/v1/conversations/:id/takeover` | Admin, agent | Human handoff |
+| 42 | Conversations | `POST` | `/api/v1/conversations/:id/return-to-automation` | Admin, agent | End handoff |
+| 43 | Conversations | `POST` | `/api/v1/conversations/:id/replies` | Admin, agent | Manual text reply |
+| 44 | CRM | `GET` | `/api/v1/leads` | Admin, agent | Lead worklist |
+| 45 | CRM | `POST` | `/api/v1/leads` | Admin, agent | Create lead |
+| 46 | CRM | `GET` | `/api/v1/leads/:id` | Admin, agent | Lead detail |
+| 47 | CRM | `GET` | `/api/v1/leads/:id/activities` | Admin, agent | Lead timeline |
+| 48 | CRM | `PATCH` | `/api/v1/leads/:id/status` | Admin, agent | Advance lead lifecycle |
+| 49 | CRM | `PATCH` | `/api/v1/leads/:id/intent` | Admin, agent | Set purchase intent |
+| 50 | CRM | `PATCH` | `/api/v1/leads/:id/assignment` | Admin | Assign lead |
+| 51 | CRM | `POST` | `/api/v1/leads/:id/notes` | Admin, agent | Append note |
+| 52 | CRM | `GET` | `/api/v1/follow-ups` | Admin, agent | Follow-up worklist |
+| 53 | CRM | `POST` | `/api/v1/follow-ups` | Admin, agent | Create manual follow-up |
+| 54 | CRM | `PATCH` | `/api/v1/follow-ups/:id/schedule` | Admin, agent | Reschedule |
+| 55 | CRM | `POST` | `/api/v1/follow-ups/:id/cancel` | Admin, agent | cancel follow-up |
+| 56 | CRM | `POST` | `/api/v1/follow-ups/:id/complete` | Admin, agent | complete follow-up |
+| 57 | Knowledge | `GET` | `/api/v1/knowledge` | Admin | List articles |
+| 58 | Knowledge | `POST` | `/api/v1/knowledge` | Admin | Create draft |
+| 59 | Knowledge | `GET` | `/api/v1/knowledge/:id` | Admin | Article detail |
+| 60 | Knowledge | `PUT` | `/api/v1/knowledge/:id` | Admin | Replace article; revoke verification |
+| 61 | Knowledge | `POST` | `/api/v1/knowledge/:id/verify` | Admin | verify article |
+| 62 | Knowledge | `POST` | `/api/v1/knowledge/:id/archive` | Admin | archive article |
+| 63 | AI | `POST` | `/api/v1/ai/conversations/:id/classify` | Admin, agent | Gemini classify advisory |
+| 64 | AI | `POST` | `/api/v1/ai/conversations/:id/draft-reply` | Admin, agent | Gemini draft-reply advisory |
+| 65 | AI | `POST` | `/api/v1/ai/conversations/:id/summary` | Admin, agent | Gemini summary advisory |
+| 66 | AI | `POST` | `/api/v1/ai/conversations/:id/extract` | Admin, agent | Gemini extract advisory |
+| 67 | AI | `POST` | `/api/v1/ai/leads/:id/qualification` | Admin, agent | Advisory lead qualification |
+| 68 | Engagement | `POST` | `/api/v1/engagement/conversations/:id/process` | Admin, agent | Decide latest inbound action |
+| 69 | Engagement | `POST` | `/api/v1/engagement/conversations/:id/memory/refresh` | Admin, agent | Extract cited memories |
+| 70 | Engagement | `GET` | `/api/v1/engagement/conversations/:id/decisions` | Admin, agent | Decision history |
+| 71 | Engagement | `GET` | `/api/v1/engagement/customers/:id/memories` | Admin, agent | Source-backed memories |
+
+Each method is counted separately, including repeated paths and route loops. See [BACKEND_TESTING_GUIDE.md](BACKEND_TESTING_GUIDE.md) for payloads, responses, prerequisites, and error cases.

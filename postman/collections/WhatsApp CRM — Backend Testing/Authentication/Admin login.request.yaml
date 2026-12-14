@@ -1,0 +1,64 @@
+$kind: http-request
+url: "{{supabase_url}}/auth/v1/token?grant_type=password"
+method: POST
+headers:
+  apikey: "{{supabase_publishable_key}}"
+  Content-Type: application/json
+queryParams:
+  grant_type: password
+body:
+  type: json
+  content: "{\r
+
+    \  \"email\": \"admin@crm.example.com\",\r
+
+    \  \"password\": \"{{admin_password}}\"\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Admin login successful\", function () {\r
+
+      \    pm.response.to.have.status(200);\r
+
+      });\r
+
+      \r
+
+      if (pm.response.code === 200) {\r
+
+      \    const data = pm.response.json();\r
+
+      \r
+
+      \    pm.test(\"Access token received\", function () {\r
+
+      \        pm.expect(data.access_token)\r
+
+      \            .to.be.a(\"string\").and.not.empty;\r
+
+      \    });\r
+
+      \r
+
+      \    pm.environment.set(\r
+
+      \        \"admin_access_token\",\r
+
+      \        data.access_token\r
+
+      \    );\r
+
+      \r
+
+      \    pm.environment.set(\r
+
+      \        \"admin_id\",\r
+
+      \        data.user.id\r
+
+      \    );\r
+
+      }"
+    language: text/javascript
+order: 1000

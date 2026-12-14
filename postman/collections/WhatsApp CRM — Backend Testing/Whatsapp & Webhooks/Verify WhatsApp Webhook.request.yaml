@@ -1,0 +1,37 @@
+$kind: http-request
+url: "{{base_url}}/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token={{meta_webhook_verify_token}}&hub.challenge={{webhook_challenge}}"
+method: GET
+queryParams:
+  - key: hub.mode
+    value: subscribe
+    disabled: false
+    description: ""
+  - key: hub.verify_token
+    value: "{{meta_webhook_verify_token}}"
+    disabled: false
+    description: ""
+  - key: hub.challenge
+    value: "{{webhook_challenge}}"
+    disabled: false
+    description: ""
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Webhook verification successful\", function () {\r
+
+      \    pm.response.to.have.status(200);\r
+
+      });\r
+
+      \r
+
+      pm.test(\"Correct challenge returned\", function () {\r
+
+      \    pm.expect(pm.response.text()).to.eql(\r
+
+      \        pm.environment.get(\"webhook_challenge\")\r
+
+      \    );\r
+
+      });"
+    language: text/javascript
+order: 1000

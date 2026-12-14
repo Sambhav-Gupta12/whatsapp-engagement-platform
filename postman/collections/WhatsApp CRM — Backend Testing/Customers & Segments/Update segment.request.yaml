@@ -1,0 +1,40 @@
+$kind: http-request
+url: "{{base_url}}/segments/{{segment_id}}"
+method: PUT
+headers:
+  Authorization: Admin token
+  Content-Type: application/json
+body:
+  type: json
+  content: "{\r
+
+    \    \"name\": \"Test Interested Prospects\",\r
+
+    \    \"description\": \"Customers interested in our products\",\r
+
+    \    \"status\": \"active\"\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Segment updated successfully\", function () {\r
+
+      \    pm.response.to.have.status(200);\r
+
+      });\r
+
+      \r
+
+      const data = pm.response.json();\r
+
+      \r
+
+      pm.test(\"Segment identity unchanged\", function () {\r
+
+      \    pm.expect(data.segment.id)\r
+
+      \        .to.eql(pm.environment.get(\"segment_id\"));\r
+
+      });"
+    language: text/javascript
+order: 6000

@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{base_url}}/customers/{{customer_id}}/activities?page=1&pageSize=10"
+method: GET
+queryParams:
+  - key: page
+    value: "1"
+    disabled: false
+    description: ""
+  - key: pageSize
+    value: "10"
+    disabled: false
+    description: ""
+order: 13000
