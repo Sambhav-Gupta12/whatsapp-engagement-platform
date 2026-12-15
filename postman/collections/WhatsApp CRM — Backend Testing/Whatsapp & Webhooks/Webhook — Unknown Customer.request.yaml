@@ -25,7 +25,8 @@ body:
 
     \                        \"metadata\": {\r
 
-    \                            \"phone_number_id\": \"{{whatsapp_phone_number_id}}\"\r
+    \                            \"phone_number_id\":
+    \"{{whatsapp_phone_number_id}}\"\r
 
     \                        },\r
 
@@ -43,7 +44,8 @@ body:
 
     \                                \"text\": {\r
 
-    \                                    \"body\": \"Hi, can you tell me more about your services?\"\r
+    \                                    \"body\": \"Hi, can you tell me more
+    about your services?\"\r
 
     \                                }\r
 
@@ -136,4 +138,4 @@ scripts:
 
       });"
     language: text/javascript
-order: 6000
+order: 8000

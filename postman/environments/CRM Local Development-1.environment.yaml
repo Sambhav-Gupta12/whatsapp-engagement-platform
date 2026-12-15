@@ -46,3 +46,95 @@ values:
     value: ''
   - key: test_provider_message_id
     value: ''
+  - key: marketing_template_id
+    value: ''
+  - key: pending_template_id
+    value: ''
+  - key: personalized_template_id
+    value: ''
+  - key: utility_template_id
+    value: ''
+  - key: mira_customer_id
+    value: ''
+  - key: extra_customer_id
+    value: ''
+  - key: outbound_template_message_id
+    value: ''
+  - key: no_consent_customer_id
+    value: ''
+  - key: disposable_campaign_id
+    value: ''
+  - key: campaign_preview_result
+    value: ''
+  - key: eligibility_segment_id
+    value: ''
+  - key: eligibility_alice_id
+    value: ''
+  - key: eligibility_bob_id
+    value: ''
+  - key: eligibility_charlie_id
+    value: ''
+  - key: eligibility_diana_id
+    value: ''
+  - key: eligibility_ethan_id
+    value: ''
+  - key: eligibility_campaign_id
+    value: ''
+  - key: expected_eligible_count
+    value: ''
+  - key: expected_segment_count
+    value: ''
+  - key: campaign_scheduled_at
+    value: ''
+  - key: scheduled_recipient_count
+    value: ''
+  - key: eligibility_frank_id
+    value: ''
+  - key: worker_campaign_id
+    value: ''
+  - key: worker_scheduled_at
+    value: ''
+  - key: recovery_oliver_id
+    value: ''
+  - key: recovery_peter_id
+    value: ''
+  - key: recovery_quinn_id
+    value: ''
+  - key: recovery_rachel_id
+    value: ''
+  - key: recovery_sophia_id
+    value: ''
+  - key: recovery_thomas_id
+    value: ''
+  - key: recovery_segment_id
+    value: ''
+  - key: concurrent_segment_id
+    value: ''
+  - key: recovery_campaign_id
+    value: ''
+  - key: recovery_scheduled_at
+    value: ''
+  - key: concurrent_campaign_id
+    value: ''
+  - key: load_test_segment_id
+    value: ''
+  - key: load_test_campaign_id
+    value: ''
+  - key: load_test_scheduled_at
+    value: ''
+  - key: load_test_scheduling_latency_ms
+    value: ''
+  - key: mira_conversation_id
+    value: ''
+  - key: inbox_total
+    value: ''
+  - key: mira_conversation_version
+    value: ''
+  - key: mira_conversation_message_total
+    value: ''
+  - key: mira_customer_message_total
+    value: ''
+  - key: mira_unread_before
+    value: ''
+  - key: mira_previous_conversation_version
+    value: ''

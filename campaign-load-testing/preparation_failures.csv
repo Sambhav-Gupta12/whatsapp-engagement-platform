@@ -1,0 +1,4 @@
+id,display_name,failed_stage,error
+810d7ca8-e8f5-4d01-b364-368c2d997dbc,LoadTest500 Customer 114,segment,"Segment: 503 {""error"":{""code"":""DATABASE_UNAVAILABLE"",""message"":""Customer data is temporarily unavailable"",""requestId"":""187d16c5-06bd-4724-b559-dc03fce4a08e""}}"
+ec117d74-8eee-4969-80fe-454818190ad4,LoadTest500 Customer 333,consent,"Consent: 503 {""error"":{""code"":""DATABASE_UNAVAILABLE"",""message"":""Customer data is temporarily unavailable"",""requestId"":""9d5cc9c7-1498-44a2-ae3e-c6ac2bac9187""}}"
+2fee161c-f187-4e31-a4ad-54405d6e4d6b,LoadTest500 Customer 489,consent,"Consent: 503 {""error"":{""code"":""AUTH_UNAVAILABLE"",""message"":""Staff authentication is temporarily unavailable"",""requestId"":""2c516275-a3c0-4e19-aed7-fdd15af52488""}}"

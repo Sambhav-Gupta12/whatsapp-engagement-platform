@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{base_url}}/campaigns/{{campaign_id}}/preview"
+method: GET
+order: 11000

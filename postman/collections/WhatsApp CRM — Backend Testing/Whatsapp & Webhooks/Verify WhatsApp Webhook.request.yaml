@@ -1,5 +1,6 @@
 $kind: http-request
-url: "{{base_url}}/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token={{meta_webhook_verify_token}}&hub.challenge={{webhook_challenge}}"
+url: "{{base_url}}/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token={{meta\
+  _webhook_verify_token}}&hub.challenge={{webhook_challenge}}"
 method: GET
 queryParams:
   - key: hub.mode

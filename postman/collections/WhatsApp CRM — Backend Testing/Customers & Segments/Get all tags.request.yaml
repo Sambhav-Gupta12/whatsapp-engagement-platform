@@ -1,4 +1,4 @@
 $kind: http-request
 url: "{{base_url}}/tags"
 method: GET
-order: 9000
+order: 10000

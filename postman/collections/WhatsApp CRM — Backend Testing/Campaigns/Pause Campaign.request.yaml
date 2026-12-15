@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{base_url}}/campaigns/{{eligibility_campaign_id}}/pause"
+method: POST
+headers:
+  Role: Admin
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Campaign paused successfully", function () {
+          pm.response.to.have.status(200);
+      });
+
+      if (pm.response.code === 200) {
+          pm.test("Campaign status is paused", function () {
+              pm.expect(pm.response.json().status)
+                  .to.eql("paused");
+          });
+      }
+    language: text/javascript
+order: 18000

@@ -1,0 +1,33 @@
+$kind: http-request
+url: "{{base_url}}/campaigns"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: "{\r
+
+    \    \"name\": \"Disposable Campaign\",\r
+
+    \    \"segmentId\": \"{{segment_id}}\",\r
+
+    \    \"templateId\": \"{{marketing_template_id}}\",\r
+
+    \    \"parameterMap\": {}\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Disposable campaign created", function () {
+          pm.response.to.have.status(201);
+      });
+
+      if (pm.response.code === 201) {
+          pm.environment.set(
+              "disposable_campaign_id",
+              pm.response.json().id
+          );
+      }
+    language: text/javascript
+order: 1000

@@ -1,0 +1,106 @@
+$kind: http-request
+url: "{{base_url}}/webhooks/whatsapp"
+method: POST
+headers:
+  Authorization: No Auth
+  Content-Type: application/json
+body:
+  type: json
+  content: "{\r
+
+    \    \"object\": \"whatsapp_business_account\",\r
+
+    \    \"entry\": [\r
+
+    \        {\r
+
+    \            \"changes\": [\r
+
+    \                {\r
+
+    \                    \"field\": \"messages\",\r
+
+    \                    \"value\": {\r
+
+    \                        \"metadata\": {\r
+
+    \                            \"phone_number_id\":
+    \"{{whatsapp_phone_number_id}}\"\r
+
+    \                        },\r
+
+    \                        \"statuses\": [\r
+
+    \                            {\r
+
+    \                                \"id\":
+    \"wamid.local-missing-outbound-001\",\r
+
+    \                                \"status\": \"delivered\",\r
+
+    \                                \"timestamp\": \"{{webhook_timestamp}}\",\r
+
+    \                                \"recipient_id\": \"12025550123\"\r
+
+    \                            }\r
+
+    \                        ]\r
+
+    \                    }\r
+
+    \                }\r
+
+    \            ]\r
+
+    \        }\r
+
+    \    ]\r
+
+    }"
+scripts:
+  - type: beforeRequest
+    code: |-
+      const CryptoJS = pm.require("npm:crypto-js@4.2.0");
+
+      // Generate a valid Unix timestamp
+      pm.variables.set(
+          "webhook_timestamp",
+          Math.floor(Date.now() / 1000).toString()
+      );
+
+      // Retrieve the app secret
+      const secret = pm.environment.get("meta_app_secret");
+
+      if (!secret) {
+          throw new Error("META app secret is missing");
+      }
+
+      // Resolve variables in the request body
+      const rawBody = pm.variables.replaceIn(
+          pm.request.body.raw
+      );
+
+      // Check for unresolved Postman variables
+      if (/\{\{[^}]+\}\}/.test(rawBody)) {
+          throw new Error("Unresolved variables in webhook body");
+      }
+
+      // Generate HMAC-SHA256 signature
+      const signature = CryptoJS.HmacSHA256(
+          rawBody,
+          secret
+      ).toString(CryptoJS.enc.Hex);
+
+      // Attach signature
+      pm.request.headers.upsert({
+          key: "X-Hub-Signature-256",
+          value: `sha256=${signature}`
+      });
+
+      // Debug the resolved payload
+      console.log("Resolved webhook payload:", rawBody);
+    language: text/javascript
+    packages:
+      npm:crypto-js@4.2.0:
+        id: npm:crypto-js@4.2.0
+order: 9000

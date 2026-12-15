@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{base_url}}/campaigns/{{eligibility_campaign_id}}/resume"
+method: POST
+headers:
+  Role: Admin
+order: 19000

@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{base_url}}/campaigns/{{campaign_id}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: "{\r
+
+    \    \"name\": \"Test Marketing Campaign Updated\",\r
+
+    \    \"segmentId\": \"{{segment_id}}\",\r
+
+    \    \"templateId\": \"{{marketing_template_id}}\",\r
+
+    \    \"parameterMap\": {}\r
+
+    }"
+order: 9000

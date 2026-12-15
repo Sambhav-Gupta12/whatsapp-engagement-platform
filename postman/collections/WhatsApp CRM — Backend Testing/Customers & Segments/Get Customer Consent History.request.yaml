@@ -1,4 +1,4 @@
 $kind: http-request
 url: "{{base_url}}/customers/{{customer_id}}/consent"
 method: GET
-order: 10000
+order: 11000

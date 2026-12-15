@@ -1,0 +1,50 @@
+$kind: http-request
+name: Send WhatsApp Marketing Template
+url: "{{base_url}}/whatsapp/messages"
+method: POST
+headers:
+  Content-Type: application/json
+  Idempotency-Key: test-template-marketing-001
+body:
+  type: json
+  content: "{\r
+
+    \    \"type\": \"template\",\r
+
+    \    \"customerId\": \"{{mira_customer_id}}\",\r
+
+    \    \"templateId\": \"{{marketing_template_id}}\",\r
+
+    \    \"components\": []\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_access_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Template message sent successfully", function () {
+          pm.response.to.have.status(201);
+      });
+
+      if (pm.response.code === 201) {
+          const data = pm.response.json();
+
+          pm.test("Valid message ID returned", function () {
+              pm.expect(data.messageId).to.be.a("string");
+              pm.expect(data.messageId).to.not.be.empty;
+          });
+
+          pm.test("Mock mode confirmed", function () {
+              pm.expect(data.mode).to.eql("mock");
+          });
+
+          pm.environment.set(
+              "outbound_template_message_id",
+              data.messageId
+          );
+      }
+    language: text/javascript
+order: 14000

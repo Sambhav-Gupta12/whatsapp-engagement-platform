@@ -1,0 +1,39 @@
+$kind: http-request
+url: "{{base_url}}/campaigns?page=1&pageSize=10"
+method: GET
+queryParams:
+  - key: page
+    value: "1"
+    disabled: false
+    description: ""
+  - key: pageSize
+    value: "10"
+    disabled: false
+    description: ""
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Campaign list retrieved", function () {
+          pm.response.to.have.status(200);
+      });
+
+      const data = pm.response.json();
+
+      pm.test("Valid campaign list", function () {
+          pm.expect(data.items).to.be.an("array");
+          pm.expect(data.total).to.be.a("number");
+      });
+
+      pm.test("Created campaign present", function () {
+          const campaignId = pm.environment.get("campaign_id");
+
+          pm.expect(
+              data.items.some(item => item.id === campaignId)
+          ).to.eql(true);
+      });
+
+      pm.test("Pagination limit respected", function () {
+          pm.expect(data.items.length).to.be.at.most(10);
+      });
+    language: text/javascript
+order: 6000

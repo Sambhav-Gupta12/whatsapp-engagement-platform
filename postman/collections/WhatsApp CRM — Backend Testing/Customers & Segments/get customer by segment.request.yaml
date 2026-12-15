@@ -3,4 +3,4 @@ url: "{{base_url}}/customers?segmentId={{segment_id}}"
 method: GET
 queryParams:
   segmentId: "{{segment_id}}"
-order: 8000
+order: 9000

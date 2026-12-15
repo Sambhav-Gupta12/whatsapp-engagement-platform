@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{base_url}}/campaigns/{{disposable_campaign_id}}"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Draft campaign deleted", function () {
+          pm.response.to.have.status(204);
+      });
+
+      pm.test("Response body is empty", function () {
+          pm.expect(pm.response.text()).to.eql("");
+      });
+    language: text/javascript
+order: 10000

@@ -1,0 +1,34 @@
+$kind: http-request
+url: "{{base_url}}/campaigns/{{eligibility_campaign_id}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: "{\r
+
+    \    \"name\": \"Campaign Eligibility Test\",\r
+
+    \    \"segmentId\": \"{{eligibility_segment_id}}\",\r
+
+    \    \"templateId\": \"{{marketing_template_id}}\",\r
+
+    \    \"parameterMap\": {},\r
+
+    \    \"relevanceTopic\": \"office chairs\"\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Campaign relevance configured", function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test("Original campaign ID preserved", function () {
+          pm.expect(pm.response.json().id).to.eql(
+              pm.environment.get("eligibility_campaign_id")
+          );
+      });
+    language: text/javascript
+order: 8000

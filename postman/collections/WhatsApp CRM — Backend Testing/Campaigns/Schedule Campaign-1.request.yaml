@@ -1,0 +1,44 @@
+$kind: http-request
+name: Schedule Campaign
+url: "{{base_url}}/campaigns/{{eligibility_campaign_id}}/schedule"
+method: POST
+headers:
+  Role: Admin
+  Content-Type: application/json
+body:
+  type: json
+  content: "{\r
+
+    \    \"scheduledAt\": \"2020-01-01T10:00:00Z\"\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Campaign scheduled successfully", function () {
+          pm.response.to.have.status(200);
+      });
+
+      if (pm.response.code === 200) {
+          const data = pm.response.json();
+
+          pm.test("Valid recipient count returned", function () {
+              pm.expect(data.recipientCount)
+                  .to.be.a("number");
+
+              pm.expect(data.recipientCount)
+                  .to.be.above(0);
+          });
+
+          pm.environment.set(
+              "scheduled_recipient_count",
+              data.recipientCount
+          );
+
+          console.log(
+              "Scheduled recipients:",
+              data.recipientCount
+          );
+      }
+    language: text/javascript
+order: 15000

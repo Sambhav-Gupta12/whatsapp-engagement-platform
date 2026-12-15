@@ -1,0 +1,37 @@
+$kind: http-request
+url: "{{base_url}}/campaigns"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: "{\r
+
+    \    \"name\": \"Test Marketing Campaign\",\r
+
+    \    \"segmentId\": \"{{segment_id}}\",\r
+
+    \    \"templateId\": \"{{marketing_template_id}}\",\r
+
+    \    \"parameterMap\": {}\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Campaign created successfully", function () {
+          pm.response.to.have.status(201);
+      });
+
+      if (pm.response.code === 201) {
+          const data = pm.response.json();
+
+          pm.test("Valid campaign ID returned", function () {
+              pm.expect(data.id).to.be.a("string");
+              pm.expect(data.id).to.not.be.empty;
+          });
+
+          pm.environment.set("campaign_id", data.id);
+      }
+    language: text/javascript
+order: 4324

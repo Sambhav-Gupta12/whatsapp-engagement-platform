@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{base_url}}/whatsapp/templates"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_access_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Template request successful", function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test("Valid templates array returned", function () {
+          const data = pm.response.json();
+
+          pm.expect(data.templates).to.be.an("array");
+      });
+
+      console.log("Templates:", pm.response.json());
+    language: text/javascript
+order: 10000

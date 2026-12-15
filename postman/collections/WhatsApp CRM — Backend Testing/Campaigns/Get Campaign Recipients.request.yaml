@@ -1,0 +1,47 @@
+$kind: http-request
+url: "{{base_url}}/campaigns/{{eligibility_campaign_id}}/recipients?page=1&page\
+  Size=10"
+method: GET
+headers:
+  Role: Admin
+queryParams:
+  - key: page
+    value: "1"
+    disabled: false
+    description: ""
+  - key: pageSize
+    value: "10"
+    disabled: false
+    description: ""
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Campaign recipients retrieved", function () {
+          pm.response.to.have.status(200);
+      });
+
+      if (pm.response.code === 200) {
+          const data = pm.response.json();
+
+          pm.test("Valid recipient list", function () {
+              pm.expect(data.items).to.be.an("array");
+              pm.expect(data.total).to.be.a("number");
+          });
+
+          pm.test("Recipient count matches schedule response", function () {
+              pm.expect(data.total).to.eql(
+                  Number(
+                      pm.environment.get(
+                          "scheduled_recipient_count"
+                      )
+                  )
+              );
+          });
+
+          pm.test("Pagination limit respected", function () {
+              pm.expect(data.items.length)
+                  .to.be.at.most(10);
+          });
+      }
+    language: text/javascript
+order: 17000

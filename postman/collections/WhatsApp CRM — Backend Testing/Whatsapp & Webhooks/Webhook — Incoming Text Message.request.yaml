@@ -24,7 +24,8 @@ body:
 
     \                        \"metadata\": {\r
 
-    \                            \"phone_number_id\": \"{{whatsapp_phone_number_id}}\"\r
+    \                            \"phone_number_id\":
+    \"{{whatsapp_phone_number_id}}\"\r
 
     \                        },\r
 
@@ -42,7 +43,8 @@ body:
 
     \                                \"text\": {\r
 
-    \                                    \"body\": \"Hello, I am interested in your products.\"\r
+    \                                    \"body\": \"Hello, I am interested in
+    your products.\"\r
 
     \                                }\r
 
@@ -132,4 +134,4 @@ scripts:
     packages:
       npm:crypto-js@4.2.0:
         id: npm:crypto-js@4.2.0
-order: 5000
+order: 7000
