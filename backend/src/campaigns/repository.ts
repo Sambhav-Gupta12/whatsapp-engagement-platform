@@ -117,7 +117,7 @@ export class CampaignRepository {
     cooldownHours: number,
   ) {
     return unwrap(
-      await this.db.rpc('preview_campaign_with_engagement', {
+      await this.db.rpc('preview_campaign_with_restrictions', {
         p_id: id,
         p_mode: mode,
         p_daily_limit: dailyLimit,
@@ -169,7 +169,7 @@ export class CampaignRepository {
     cooldownHours: number,
   ): Promise<PreparedSend> {
     return unwrap(
-      await this.db.rpc('prepare_campaign_send_with_engagement', {
+      await this.db.rpc('prepare_campaign_send_with_restrictions', {
         p_job_id: job.job_id,
         p_lease_token: job.lease_token,
         p_daily_limit: dailyLimit,

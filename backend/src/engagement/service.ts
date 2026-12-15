@@ -1,6 +1,7 @@
 import { HttpError } from '../shared/errors.ts';
 import type { AiService } from '../ai/service.ts';
 import type { EngagementRepository, EngagementSnapshot } from './repository.ts';
+import { classifyCommunicationRestriction } from '../whatsapp/opt-out.ts';
 
 type AiAdvisor = Pick<
   AiService,
@@ -21,8 +22,6 @@ const complaint =
   /\b(complaint|complain|refund|scam|fraud|broken|damaged|terrible|unacceptable|shikayat|शिकायत)\b/i;
 const sensitive =
   /\b(self harm|suicide|legal notice|lawsuit|medical emergency|threat|harass|police)\b|आत्महत्या|पुलिस/i;
-const optOut =
-  /^\s*(stop|unsubscribe|opt\s*out|do not contact|don't contact|band karo|बंद करो)\s*[.!]?\s*$/i;
 const question =
   /[?？]|\b(what|where|when|how|why|price|cost|available|batao|kitna|kya|kab)\b|क्या|कब|कितना/i;
 
@@ -62,8 +61,19 @@ export function policyGate(
     return { action: 'none', reasonCodes: ['CONVERSATION_CLOSED'] };
   if (snapshot.automationMode === 'human')
     return { action: 'none', reasonCodes: ['HUMAN_TAKEOVER'] };
-  if (optOut.test(snapshot.latest.body))
+  if (
+    classifyCommunicationRestriction(snapshot.latest.body) === 'global_opt_out'
+  )
     return { action: 'none', reasonCodes: ['CONSENT_REQUIRED'] };
+  if (
+    classifyCommunicationRestriction(snapshot.latest.body) ===
+    'marketing_opt_out'
+  )
+    return { action: 'none', reasonCodes: ['MARKETING_RESTRICTED'] };
+  if (
+    classifyCommunicationRestriction(snapshot.latest.body) === 'marketing_hold'
+  )
+    return { action: 'handoff', reasonCodes: ['MARKETING_RESTRICTION_REVIEW'] };
   if (snapshot.openComplaint)
     return { action: 'handoff', reasonCodes: ['UNRESOLVED_COMPLAINT'] };
   if (humanRequest.test(snapshot.latest.body))

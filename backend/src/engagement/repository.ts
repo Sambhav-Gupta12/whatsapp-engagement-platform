@@ -52,6 +52,7 @@ export interface EngagementSnapshot {
   openComplaint: boolean;
   interests: string[];
   memories: EngagementMemory[];
+  marketingRestricted?: boolean;
 }
 
 function unwrap<T>(result: { data: T; error: { code?: string } | null }): T {
@@ -102,6 +103,7 @@ export class EngagementRepository {
       complaintResult,
       preferenceResult,
       memoryResult,
+      marketingResult,
     ] = await Promise.all([
       this.db
         .from('customers')
@@ -152,6 +154,12 @@ export class EngagementRepository {
         .eq('status', 'active')
         .order('observed_at', { ascending: false })
         .limit(30),
+      this.db
+        .from('customer_marketing_restrictions')
+        .select('id')
+        .eq('customer_id', c.customer_id)
+        .eq('status', 'active')
+        .limit(1),
     ]);
     const person = parse(customer, unwrap(customerResult));
     const latestRaw = unwrap(latestResult);
@@ -161,6 +169,7 @@ export class EngagementRepository {
     const complaint = unwrap(complaintResult);
     const preference = unwrap(preferenceResult);
     const memories = parse(memory.array(), unwrap(memoryResult));
+    const marketingRestrictions = unwrap(marketingResult);
     return {
       conversationId: c.id,
       customerId: c.customer_id,
@@ -186,6 +195,7 @@ export class EngagementRepository {
       openComplaint: complaint?.reason === 'COMPLAINT',
       interests: parse(z.string().array(), preference?.interests ?? []),
       memories,
+      marketingRestricted: (marketingRestrictions?.length ?? 0) > 0,
     };
   }
 

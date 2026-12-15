@@ -1,5 +1,7 @@
 # Backend manual testing guide
 
+Phase 7.5A update (2026-12-16): the endpoint inventory below includes two marketing-restriction routes. Run `npm run test:phase7-5a` for the new forward migration in disposable PGlite. Signed inbound classifications persist global revocations or marketing opt-outs/holds atomically with the inbound message. See [WhatsApp restrictions](whatsapp.md#supported-restriction-language-and-limits) and [customer consent](customers.md) for supported phrases, evidence, ordering, and resolution. Earlier Phase 0–7 test results in this guide are historical reports, not Phase 7.5A verification.
+
 Scope: static inspection of the registered Express app, source modules, SQL migrations, configuration, and tests on 2026-12-14. No database, API, or external service was contacted for this audit. Use only synthetic customers unless separately authorized for real contact. Examples use placeholders or fictional numbers.
 
 ## 1. Implementation status
@@ -12,7 +14,7 @@ Missing: Phase 8 KPI and analytics APIs, metrics aggregation endpoints, dashboar
 
 ## 2. Complete API endpoint inventory
 
-**71 registered method/path endpoints.** Foundation: 1; Auth: 2; Customers: 14; WhatsApp: 4; Campaigns: 12; Conversations: 10; CRM: 13; Knowledge: 6; AI: 5; Engagement: 4. Counts include webhook methods and each route-loop expansion. All paths include the mounted `/api/v1` prefix. Query names shown without values are optional unless noted. All JSON examples are valid JSON; CSV and Meta webhook bodies are identified separately. UUIDs in request examples are illustrative; replace related IDs with records created during your test sequence. For `PUT /customers/:id`, the example contains all required fields after defaults. Successful response examples are schematic.
+**73 registered method/path endpoints.** Foundation: 1; Auth: 2; Customers: 16; WhatsApp: 4; Campaigns: 12; Conversations: 10; CRM: 13; Knowledge: 6; AI: 5; Engagement: 4. Counts include webhook methods and each route-loop expansion. All paths include the mounted `/api/v1` prefix. Query names shown without values are optional unless noted. All JSON examples are valid JSON; CSV and Meta webhook bodies are identified separately. UUIDs in request examples are illustrative; replace related IDs with records created during your test sequence. For `PUT /customers/:id`, the example contains all required fields after defaults. Successful response examples are schematic.
 
 Unless specified below: protected routes may return 400 (invalid input), 401 (missing/invalid bearer), 403 (role or active profile), 404 (missing record), 409 (state/version/duplicate conflict), 503 (dependency unavailable), and 500 (unexpected error). Body parsing may return 413 or 415. The shared error envelope is `{"error":{"code":"<code>","message":"<safe message>","details":[],"requestId":"<id>"}}`; `details` may be omitted. Response examples are structural illustrations; IDs and timestamps vary.
 
@@ -42,6 +44,8 @@ Unless specified below: protected routes may return 400 (invalid input), 401 (mi
 | `GET /api/v1/customers/:id/activities` | Customer activity | Admin, agent | `id` UUID | page,pageSize | — | 200 | `{"items":[],"total":0}` | Common errors | Supabase Auth, service key, migrations 1–2 |
 | `GET /api/v1/customers/:id/consent` | Consent history | Admin, agent | `id` UUID | — | — | 200 | `{"events":[]}` | Common errors | Supabase Auth, service key, migrations 1–2 |
 | `POST /api/v1/customers/:id/consent` | Append consent event | Admin for grant; admin, agent for revoke | `id` UUID | — | `{"decision":"revoked","source":"customer_request","evidenceReference":"<evidence-id>","occurredAt":"2027-01-15T10:00:00+05:30"}` | 201 | `{"eventId":1}` | 400, 403, 404, 409 | Customer; evidence; admin for grant |
+| `GET /api/v1/customers/:id/marketing-restrictions` | Review marketing opt-outs and holds | Admin, agent | `id` UUID | — | — | 200 | `{"restrictions":[]}` | 401, 403, 404, 503 | Phase 7.5A migration |
+| `POST /api/v1/customers/:id/marketing-restrictions/:restrictionId/resolve` | Resolve with audit reason | Admin | Both UUIDs | — | `{"reason":"Customer confirmed preference"}` | 200 | `{"restriction":{"status":"resolved"}}` | 400, 401, 403, 404, 409, 503 | Active restriction; Phase 7.5A migration |
 | `GET /api/v1/segments` | List static segments | Admin, agent | — | — | — | 200 | `{"segments":[]}` | Common errors | Supabase Auth, service key, migrations 1–2 |
 | `GET /api/v1/tags` | List tags | Admin, agent | — | — | — | 200 | `{"tags":[]}` | Common errors | Supabase Auth, service key, migrations 1–2 |
 | `POST /api/v1/segments` | Create segment | Admin | — | — | `{"name":"Test prospects","description":"Synthetic","status":"active"}` | 201 | `{"segment":{"id":"<uuid>"}}` | Common errors | Supabase Auth, service key, migrations 1–2 |

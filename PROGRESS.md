@@ -149,3 +149,21 @@ No remaining Phase 0 blockers.
 
 - Live Supabase Auth/PostgREST, Gemini, and Meta integration remain unverified without a running service stack and authorized test configuration. Before live use, verify the selected utility template and its parameters, customer contact timezone and hours, consent evidence, business knowledge, provider limits, and handoff ownership.
 - Phase 8 is next; work stopped after Phase 7.
+
+## Phase 7.5A — Implemented (2026-12-16)
+
+- Added conservative deterministic English, Hindi and Hinglish classification for explicit global opt-outs, marketing-only opt-outs, and ambiguous communication requests. Signed webhook intake persists the classification in the deduplicated event; a forward-only migration applies a global consent revocation or marketing restriction in the same transaction as the inbound message. The revocation has a customer-scoped source-message reference. Exact keyword handling and prior consent events remain intact.
+- Added durable marketing opt-out/hold records with source evidence, active/resolved state, and admin-only audited resolution. Staff can list restrictions; only admins can resolve one with a reason. Active restrictions block marketing-template message reservations in PostgreSQL and are reflected in campaign preview and dispatch. Existing global consent checks still govern direct sends, manual replies, campaigns and follow-ups; a global revocation cancels pending engagement follow-ups.
+- Updated engagement policy to use the deterministic classifier. Marketing-only restrictions retain existing permitted utility/text support. No automatic engagement job, autonomous reply, lead automation, hosted migration, or live send was added.
+
+### Verification
+
+- `npm test` passed **115 tests in 11 files**. `npm run typecheck`, `npm run lint`, and `npm run build` passed in `backend`.
+- `npm run test:phase4`, `test:phase5`, `test:phase6`, `test:phase7`, and the new `test:phase7-5a` passed against disposable embedded PostgreSQL. The new suite applied migrations 1–7 plus `20261216000100_durable_communication_restrictions.sql` and asserted source-linked revocation, idempotency, support/marketing separation, staff resolution, database privileges, campaign suppression after scheduling, and pending follow-up cancellation.
+- A scoped Prettier check of all changed backend files passed. The required repository-wide `npm run format:check` **failed** because the already tracked, unchanged `backend/ai_fixtures_05a7e613.json` is not Prettier-formatted. That fixture was outside this batch and was left untouched.
+- `git diff --check` completed without whitespace errors. No hosted database record or migration was changed; no live WhatsApp request, commit, or push was made.
+
+### Remaining limitations
+
+- Phrase matching is intentionally narrow. Unrecognized or complex opt-out language requires staff review and manual consent action. The full cooldown, timezone, contact-hour and frequency policy belongs to Phase 7.5C.
+- Live Supabase/Meta behavior and true multi-connection concurrency were not verified in this batch. An outbound request already past reservation can remain in flight when a new restriction is processed; operators must reconcile its outcome rather than resend automatically.

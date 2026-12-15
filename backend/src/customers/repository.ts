@@ -28,6 +28,8 @@ function databaseError(error: { code?: string; message?: string }): never {
     );
   if (error.code === 'P0002')
     throw new HttpError(404, 'NOT_FOUND', 'Customer not found');
+  if (error.code === 'P0001')
+    throw new HttpError(409, 'STATE_CONFLICT', 'Customer state changed');
   if (error.code?.startsWith('23'))
     throw new HttpError(
       400,
@@ -160,7 +162,7 @@ export class CustomerRepository {
     const result = await this.db
       .from('communication_consent_events')
       .select(
-        'id, decision, source, evidence_reference, occurred_at, created_at, recorded_by',
+        'id, decision, source, evidence_reference, source_message_id, occurred_at, created_at, recorded_by',
         { count: 'exact' },
       )
       .eq('customer_id', id)
@@ -168,6 +170,33 @@ export class CustomerRepository {
       .order('id', { ascending: false });
     if (result.error) databaseError(result.error);
     return result.data;
+  }
+
+  async marketingRestrictions(id: string) {
+    const result = await this.db
+      .from('customer_marketing_restrictions')
+      .select(
+        'id,kind,status,source_message_id,observed_at,created_at,resolved_at,resolved_by,resolution_reason',
+      )
+      .eq('customer_id', id)
+      .order('created_at', { ascending: false });
+    return unwrap(result);
+  }
+
+  async resolveMarketingRestriction(
+    customerId: string,
+    restrictionId: string,
+    actor: string,
+    reason: string,
+  ) {
+    return unwrap(
+      await this.db.rpc('resolve_customer_marketing_restriction', {
+        p_customer_id: customerId,
+        p_restriction_id: restrictionId,
+        p_actor: actor,
+        p_reason: reason,
+      }),
+    );
   }
 
   async listSegments() {

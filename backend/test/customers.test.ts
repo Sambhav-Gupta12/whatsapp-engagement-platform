@@ -30,6 +30,11 @@ const repository = {
     .fn()
     .mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 25 }),
   consent: vi.fn().mockResolvedValue([]),
+  marketingRestrictions: vi.fn().mockResolvedValue([]),
+  resolveMarketingRestriction: vi.fn().mockResolvedValue({
+    id: '20000000-0000-4000-8000-000000000001',
+    status: 'resolved',
+  }),
   listSegments: vi.fn().mockResolvedValue([]),
   listTags: vi.fn().mockResolvedValue([]),
   createSegment: vi.fn().mockResolvedValue({ id, name: 'Prospects' }),
@@ -119,6 +124,36 @@ describe('customer APIs', () => {
       id,
       expect.objectContaining({ decision: 'revoked' }),
       id,
+    );
+  });
+
+  it('exposes marketing holds to staff but permits only admins to resolve them', async () => {
+    const restrictionId = '20000000-0000-4000-8000-000000000001';
+    await authorized(
+      request(app('agent')).get(
+        `/api/v1/customers/${id}/marketing-restrictions`,
+      ),
+    ).expect(200, { restrictions: [] });
+    await authorized(
+      request(app('agent'))
+        .post(
+          `/api/v1/customers/${id}/marketing-restrictions/${restrictionId}/resolve`,
+        )
+        .send({ reason: 'Customer confirmed preference' }),
+    ).expect(403);
+    repository.resolveMarketingRestriction.mockClear();
+    await authorized(
+      request(app('admin'))
+        .post(
+          `/api/v1/customers/${id}/marketing-restrictions/${restrictionId}/resolve`,
+        )
+        .send({ reason: 'Customer confirmed preference' }),
+    ).expect(200);
+    expect(repository.resolveMarketingRestriction).toHaveBeenCalledWith(
+      id,
+      restrictionId,
+      id,
+      'Customer confirmed preference',
     );
   });
 

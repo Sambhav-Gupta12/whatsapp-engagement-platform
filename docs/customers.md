@@ -11,6 +11,8 @@ All routes use `/api/v1`. Send `Authorization: Bearer <Supabase access token>`. 
 - `GET /customers/:id/activities?page=1&pageSize=25` returns paginated activity history.
 - `GET /customers/:id/consent` returns consent events in effective time order.
 - `POST /customers/:id/consent` appends a grant or revocation event. The request requires `decision`, `source`, `evidenceReference`, and an ISO `occurredAt` timestamp. `source` accepts `web_form`, `in_person`, `customer_request`, or `other`. The response has `eventId`.
+- `GET /customers/:id/marketing-restrictions` lists active and resolved marketing opt-outs and holds with source message IDs and resolution details. Admins and agents may read it.
+- `POST /customers/:id/marketing-restrictions/:restrictionId/resolve` is admin-only. Send `{"reason":"Customer confirmed the restriction can be cleared"}` (3–500 characters). The response contains the resolved restriction. Resolution is explicit and records the admin, time, and reason. Resolving a marketing restriction does not grant global WhatsApp consent.
 
 Create a fictional customer:
 
@@ -49,6 +51,10 @@ Content-Type: application/json
 ```
 
 An effective opt-out appears as `consent_status: "revoked"`. The latest event with `occurred_at <= now()` determines the status. A missing grant remains `unknown` and is ineligible for proactive outreach.
+
+Signed inbound global opt-outs append a revocation with `source_message_id` and the provider message ID as evidence. Previous grants and revocations remain. Replaying the same provider message cannot create another revocation. An ordinary later enquiry never grants consent. Effective consent is ordered by `occurred_at DESC, id DESC`; the inbound provider timestamp is used for webhook revocations, including delayed deliveries. Only the existing authorized consent-management route can record a later grant.
+
+Marketing-only opt-outs and unclear communication requests are separate durable records. They block approved marketing-template sends and campaign dispatch but do not replace global consent or block otherwise eligible utility/text support. A marketing opt-out or hold remains active until an admin resolves it with a reason. Staff should review a hold against the source message before resolving it. Customer `preferences` JSON is not used as a client-controlled bypass for these restrictions.
 
 ## CSV import
 

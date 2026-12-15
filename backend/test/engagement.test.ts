@@ -151,6 +151,17 @@ describe('engagement journey', () => {
     ['complaint', 'This is a complaint', 'COMPLAINT'],
     ['sensitive', 'I have a legal notice', 'SENSITIVE_CONVERSATION'],
     ['opt out', 'STOP', 'CONSENT_REQUIRED'],
+    ['sentence opt out', 'Please stop messaging me', 'CONSENT_REQUIRED'],
+    [
+      'marketing opt out',
+      'Stop sending promotional offers',
+      'MARKETING_RESTRICTED',
+    ],
+    [
+      'ambiguous restriction',
+      'Too many messages',
+      'MARKETING_RESTRICTION_REVIEW',
+    ],
   ])('applies %s policy before Gemini', async (_label, body, reason) => {
     const h = harness(snapshot(body));
     const result = await h.service.process(conversationId);

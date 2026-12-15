@@ -18,6 +18,10 @@ import {
 } from './validation.ts';
 
 const customerId = z.strictObject({ id: z.uuid() });
+const restrictionId = z.strictObject({ id: z.uuid(), restrictionId: z.uuid() });
+const resolutionInput = z.strictObject({
+  reason: z.string().trim().min(3).max(500),
+});
 
 function staff(response: { locals: Record<string, unknown> }) {
   return response.locals.staff as StaffIdentity;
@@ -158,6 +162,36 @@ export function createCustomerRoutes(
     const eventId = await db().recordConsent(id, input, staff(response).userId);
     response.status(201).json({ eventId });
   });
+
+  router.get(
+    '/customers/:id/marketing-restrictions',
+    read,
+    async (request, response) => {
+      const { id } = validate(customerId, request.params);
+      await db().get(id);
+      response.json({ restrictions: await db().marketingRestrictions(id) });
+    },
+  );
+
+  router.post(
+    '/customers/:id/marketing-restrictions/:restrictionId/resolve',
+    admin,
+    async (request, response) => {
+      const { id, restrictionId: itemId } = validate(
+        restrictionId,
+        request.params,
+      );
+      const { reason } = validate(resolutionInput, request.body);
+      response.json({
+        restriction: await db().resolveMarketingRestriction(
+          id,
+          itemId,
+          staff(response).userId,
+          reason,
+        ),
+      });
+    },
+  );
 
   router.get('/segments', read, async (_request, response) => {
     response.json({ segments: await db().listSegments() });

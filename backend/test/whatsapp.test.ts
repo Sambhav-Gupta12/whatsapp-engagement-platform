@@ -134,6 +134,21 @@ describe('WhatsApp webhook', () => {
     ]);
   });
 
+  it('stores deterministic restriction scope in the signed inbound event', async () => {
+    repository.enqueue.mockClear();
+    const payload = structuredClone(inboundPayload);
+    payload.entry[0]!.changes[0]!.value.messages[0]!.text.body =
+      'Mujhe promotional messages mat bhejo';
+    await signedPost(JSON.stringify(payload)).expect(200);
+    expect(repository.enqueue).toHaveBeenCalledWith([
+      expect.objectContaining({
+        key: 'in:wamid.inbound1',
+        restriction: 'marketing_opt_out',
+      }),
+      expect.any(Object),
+    ]);
+  });
+
   it('returns a retryable error if durable ingestion fails', async () => {
     repository.enqueue.mockRejectedValueOnce(new Error('database unavailable'));
     await signedPost(JSON.stringify(inboundPayload)).expect(500);
