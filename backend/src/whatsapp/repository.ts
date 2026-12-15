@@ -56,11 +56,12 @@ export class WhatsAppRepository {
     } | null;
   }
 
-  async completeJob(jobId: string, leaseToken: string) {
+  async completeJob(jobId: string, leaseToken: string, autoEnabled = false) {
     unwrap(
-      await this.db.rpc('complete_whatsapp_job', {
+      await this.db.rpc('complete_whatsapp_job_with_engagement', {
         p_job_id: jobId,
         p_lease_token: leaseToken,
+        p_auto_enabled: autoEnabled,
       }),
     );
   }

@@ -100,6 +100,7 @@ const envSchema = z
       z.uuid().optional(),
     ),
     ENGAGEMENT_LIVE_SEND_ENABLED: z.enum(['true', 'false']).default('false'),
+    ENGAGEMENT_AUTO_PROCESS_ENABLED: z.enum(['true', 'false']).default('false'),
     ENGAGEMENT_CUSTOMER_DAILY_CAP: z.coerce
       .number()
       .int()
@@ -125,6 +126,16 @@ const envSchema = z
       .default(12000),
   })
   .superRefine((env, context) => {
+    if (
+      env.ENGAGEMENT_AUTO_PROCESS_ENABLED === 'true' &&
+      (!env.GEMINI_API_KEY || !env.GEMINI_MODEL)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['ENGAGEMENT_AUTO_PROCESS_ENABLED'],
+        message: 'Automatic processing requires Gemini configuration',
+      });
+    }
     if (env.GEMINI_API_KEY && !env.GEMINI_MODEL) {
       context.addIssue({
         code: 'custom',

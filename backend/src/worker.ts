@@ -6,6 +6,14 @@ import { createCampaignRepository } from './campaigns/repository.ts';
 import { dispatchCampaignJob } from './campaigns/dispatch.ts';
 import { createFollowUpQueue } from './engagement/queue.ts';
 import { dispatchFollowUpJob } from './engagement/dispatch.ts';
+import { createEngagementProcessQueue } from './engagement/process-queue.ts';
+import { dispatchEngagementProcessJob } from './engagement/process-dispatch.ts';
+import { createEngagementRepository } from './engagement/repository.ts';
+import { EngagementService } from './engagement/service.ts';
+import { createAiContextRepository } from './ai/context.ts';
+import { createKnowledgeRepository } from './knowledge/repository.ts';
+import { AiService } from './ai/service.ts';
+import { GeminiJsonClient } from './ai/client.ts';
 import { GraphWhatsAppClient, MockWhatsAppClient } from './whatsapp/client.ts';
 
 const env = readEnvironment(process.env);
@@ -27,6 +35,33 @@ const followUps = createFollowUpQueue(
   env.SUPABASE_URL,
   env.SUPABASE_SECRET_KEY,
 );
+const engagementQueue = createEngagementProcessQueue(
+  env.SUPABASE_URL,
+  env.SUPABASE_SECRET_KEY,
+);
+const engagementService =
+  env.GEMINI_API_KEY && env.GEMINI_MODEL
+    ? new EngagementService(
+        createEngagementRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY),
+        new AiService(
+          new GeminiJsonClient(
+            env.GEMINI_MODEL,
+            env.GEMINI_API_KEY,
+            env.GEMINI_TIMEOUT_MS,
+          ),
+          createAiContextRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY),
+          createKnowledgeRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY),
+        ),
+        {
+          mode: env.WHATSAPP_MODE,
+          followUpTemplateId: env.ENGAGEMENT_FOLLOW_UP_TEMPLATE_ID,
+          cooldownHours: env.CAMPAIGN_CUSTOMER_COOLDOWN_HOURS,
+          dailyLimit: env.ENGAGEMENT_CUSTOMER_DAILY_CAP,
+          liveEnabled: env.ENGAGEMENT_LIVE_SEND_ENABLED === 'true',
+          businessAccountId: env.WHATSAPP_BUSINESS_ACCOUNT_ID,
+        },
+      )
+    : undefined;
 const client =
   env.WHATSAPP_MODE === 'live'
     ? new GraphWhatsAppClient(
@@ -41,45 +76,68 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   });
 }
 
+let pollOffset = 0;
 while (!stopping) {
   try {
-    const job = await repository.claim();
-    if (!job) {
-      if (
-        await dispatchCampaignJob(
+    const polls = [
+      async () => {
+        const job = await repository.claim();
+        if (!job) return false;
+        try {
+          await repository.completeJob(
+            job.job_id,
+            job.lease_token,
+            env.ENGAGEMENT_AUTO_PROCESS_ENABLED === 'true',
+          );
+          log('info', 'whatsapp.webhook.processed', { eventId: job.event_id });
+        } catch {
+          await repository.failJob(
+            job.job_id,
+            job.lease_token,
+            'PROCESSING_FAILED',
+          );
+          log('warn', 'whatsapp.webhook.retry', { eventId: job.event_id });
+        }
+        return true;
+      },
+      async () => {
+        if (!engagementService) return false;
+        const handled = await dispatchEngagementProcessJob(
+          engagementQueue,
+          engagementService,
+        );
+        if (handled) log('info', 'engagement.job.handled');
+        return handled;
+      },
+      async () =>
+        dispatchCampaignJob(
           campaigns,
           client,
           env.CAMPAIGN_DAILY_SEND_LIMIT,
           env.CAMPAIGN_CUSTOMER_COOLDOWN_HOURS,
-        )
-      )
-        continue;
-      if (
-        (env.WHATSAPP_MODE === 'mock' ||
-          env.ENGAGEMENT_LIVE_SEND_ENABLED === 'true') &&
-        (await dispatchFollowUpJob(
-          followUps,
-          client,
-          env.CAMPAIGN_DAILY_SEND_LIMIT,
-          env.CAMPAIGN_CUSTOMER_COOLDOWN_HOURS,
-          env.ENGAGEMENT_CUSTOMER_DAILY_CAP,
-        ))
-      )
-        continue;
-      await delay(1000);
-      continue;
+        ),
+      async () =>
+        env.WHATSAPP_MODE === 'mock' ||
+        env.ENGAGEMENT_LIVE_SEND_ENABLED === 'true'
+          ? dispatchFollowUpJob(
+              followUps,
+              client,
+              env.CAMPAIGN_DAILY_SEND_LIMIT,
+              env.CAMPAIGN_CUSTOMER_COOLDOWN_HOURS,
+              env.ENGAGEMENT_CUSTOMER_DAILY_CAP,
+            )
+          : false,
+    ];
+    let handled = false;
+    for (let n = 0; n < polls.length; n++) {
+      const index = (pollOffset + n) % polls.length;
+      if (await polls[index]!()) {
+        pollOffset = (index + 1) % polls.length;
+        handled = true;
+        break;
+      }
     }
-    try {
-      await repository.completeJob(job.job_id, job.lease_token);
-      log('info', 'whatsapp.webhook.processed', { eventId: job.event_id });
-    } catch {
-      await repository.failJob(
-        job.job_id,
-        job.lease_token,
-        'PROCESSING_FAILED',
-      );
-      log('warn', 'whatsapp.webhook.retry', { eventId: job.event_id });
-    }
+    if (!handled) await delay(1000);
   } catch {
     log('error', 'whatsapp.worker.unavailable');
     await delay(5000);

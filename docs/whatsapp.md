@@ -2,6 +2,8 @@
 
 Phase 3 adds an isolated Graph API client, a mock client, signed webhook intake, durable event jobs, and a separate worker. The backend defaults to `WHATSAPP_MODE=mock`. This phase's verification used fictional customers and mocked HTTP responses. No request was sent to Meta.
 
+Phase 7.5B optionally creates a durable `engagement_process` job in the same webhook completion transaction as a newly persisted inbound message. Enable new job creation with `ENGAGEMENT_AUTO_PROCESS_ENABLED=true` on the worker after applying its migration and configuring Gemini. Existing queued jobs remain eligible if the flag is later disabled. The worker only creates engagement decisions and drafts; it does not send generated replies. See [engagement](engagement.md) for lease, retry, and supersession behaviour.
+
 ## Meta configuration
 
 Create a Meta developer app and WhatsApp Business Account with a business phone number. Configure a public HTTPS callback at `GET/POST https://<host>/api/v1/webhooks/whatsapp`, enter a private verification token, and subscribe the WhatsApp `messages` field. The GET handshake checks `hub.mode` and `hub.verify_token`, then echoes `hub.challenge`. POST deliveries require `X-Hub-Signature-256` and are checked against the original request body using the app secret. Meta documents these verification and signature headers. [Meta webhook setup](https://developers.facebook.com/docs/graph-api/webhooks/getting-started/)

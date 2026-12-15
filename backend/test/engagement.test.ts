@@ -184,6 +184,17 @@ describe('engagement journey', () => {
     });
     expect(h.ai.draftReply).not.toHaveBeenCalled();
   });
+  it('does not create a handoff for an archived customer with a complaint', async () => {
+    const archived = snapshot('I have a complaint');
+    archived.customerStatus = 'archived';
+    const h = harness(archived);
+    expect(await h.service.process(conversationId)).toMatchObject({
+      action: 'none',
+      reasonCodes: ['CUSTOMER_INELIGIBLE'],
+    });
+    expect(h.ai.extract).not.toHaveBeenCalled();
+    expect(h.ai.summarize).not.toHaveBeenCalled();
+  });
   it('escalates missing facts and provider failures', async () => {
     const h = harness();
     h.ai.draftReply.mockResolvedValue({

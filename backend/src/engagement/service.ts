@@ -1,6 +1,10 @@
 import { HttpError } from '../shared/errors.ts';
 import type { AiService } from '../ai/service.ts';
-import type { EngagementRepository, EngagementSnapshot } from './repository.ts';
+import type {
+  EngagementJobExecution,
+  EngagementRepository,
+  EngagementSnapshot,
+} from './repository.ts';
 import { classifyCommunicationRestriction } from '../whatsapp/opt-out.ts';
 
 type AiAdvisor = Pick<
@@ -62,6 +66,12 @@ export function policyGate(
   if (snapshot.automationMode === 'human')
     return { action: 'none', reasonCodes: ['HUMAN_TAKEOVER'] };
   if (
+    snapshot.customerStatus !== 'active' ||
+    (mode === 'mock' && !snapshot.isTest) ||
+    (mode === 'live' && snapshot.isTest)
+  )
+    return { action: 'none', reasonCodes: ['CUSTOMER_INELIGIBLE'] };
+  if (
     classifyCommunicationRestriction(snapshot.latest.body) === 'global_opt_out'
   )
     return { action: 'none', reasonCodes: ['CONSENT_REQUIRED'] };
@@ -84,12 +94,6 @@ export function policyGate(
     return { action: 'handoff', reasonCodes: ['SENSITIVE_CONVERSATION'] };
   if (snapshot.latest.messageType !== 'text')
     return { action: 'handoff', reasonCodes: ['UNSUPPORTED_MESSAGE'] };
-  if (
-    snapshot.customerStatus !== 'active' ||
-    (mode === 'mock' && !snapshot.isTest) ||
-    (mode === 'live' && snapshot.isTest)
-  )
-    return { action: 'none', reasonCodes: ['CUSTOMER_INELIGIBLE'] };
   if (snapshot.consent !== 'granted')
     return { action: 'none', reasonCodes: ['CONSENT_REQUIRED'] };
   return null;
@@ -149,10 +153,16 @@ export class EngagementService {
     this.now = now;
   }
 
-  async process(conversationId: string) {
+  async process(conversationId: string, execution?: EngagementJobExecution) {
     const snapshot = await this.repository.snapshot(conversationId);
     if (!snapshot.latest)
       throw new HttpError(409, 'NO_CONTEXT', 'No inbound message to process');
+    if (execution && snapshot.latest.id !== execution.sourceMessageId)
+      throw new HttpError(
+        409,
+        'STALE_MESSAGE',
+        'A newer inbound message exists',
+      );
     const gate = policyGate(snapshot, this.options.mode);
     let plan: EngagementPlan;
     if (gate) plan = gate;
@@ -186,6 +196,7 @@ export class EngagementService {
       templateId: plan.templateId,
       mode: this.options.mode,
       businessAccountId: this.options.businessAccountId,
+      execution,
     });
   }
 

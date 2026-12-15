@@ -167,3 +167,19 @@ No remaining Phase 0 blockers.
 
 - Phrase matching is intentionally narrow. Unrecognized or complex opt-out language requires staff review and manual consent action. The full cooldown, timezone, contact-hour and frequency policy belongs to Phase 7.5C.
 - Live Supabase/Meta behavior and true multi-connection concurrency were not verified in this batch. An outbound request already past reservation can remain in flight when a new restriction is processed; operators must reconcile its outcome rather than resend automatically.
+
+## Phase 7.5B — Implemented (2026-12-16)
+
+- Added forward-only migration `20261216000200_automatic_inbound_engagement.sql`. A new inbound message creates one source-linked `engagement_process` job in the same transaction as webhook completion and Phase 7.5A consent handling when `ENGAGEMENT_AUTO_PROCESS_ENABLED=true`. Replays, status events, and outbound messages create no job. The flag defaults to false, affects job creation only, and does not backfill historical messages or discard queued work.
+- Extended the worker to poll webhook, engagement, campaign, and follow-up work in rotation. Engagement jobs have five attempts, a 180-second renewable lease, bounded retries, expiry recovery, and stale lease-token rejection. Queued older conversation jobs are cancelled on new inbound; a running older job cannot apply after the latest-inbound or conversation-version check. A decision already applied by a manual request or a previous worker attempt is recognized without duplicate effects.
+- The worker calls the existing engagement service through a job-bound internal context. Existing policy, memory extraction, drafts, handoffs, and follow-up scheduling are reused. Archived and wrong-mode customers are gated before AI and again in the job decision RPC. Generated replies and clarifications remain drafts; no autonomous text send was added. Updated worker, WhatsApp, engagement, and configuration documentation.
+
+### Verification
+
+- Backend `npm test` passed **121 tests across 12 files**. `npm run typecheck`, `npm run lint`, and `npm run build` passed. A scoped Prettier check of changed backend files passed.
+- Root `npm run test:phase4`, `test:phase5`, `test:phase6`, `test:phase7`, `test:phase7-5a`, and `test:phase7-5b` passed against disposable embedded PostgreSQL. The new suite applied migrations 1–7, 7.5A, and 7.5B and asserted inbound job creation and replay handling, flag behaviour, source attribution, opt-out ordering, lease recovery, stale tokens, supersession, automatic decision application, crash recovery, and retry exhaustion.
+- Repository-wide `npm run format:check` failed solely on the unchanged tracked `backend/ai_fixtures_05a7e613.json` fixture. `git diff --check` passed. No hosted database migration or record, live WhatsApp send, commit, or push was performed.
+
+### Remaining limitations
+
+- Embedded PostgreSQL and mocked provider tests do not establish hosted Supabase behaviour or true multi-connection concurrency. The worker needs Gemini configuration to drain queued engagement jobs. Automatic text replies and unified contact policy remain outside Phase 7.5B.

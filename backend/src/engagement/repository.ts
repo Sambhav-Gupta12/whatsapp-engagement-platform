@@ -55,6 +55,12 @@ export interface EngagementSnapshot {
   marketingRestricted?: boolean;
 }
 
+export interface EngagementJobExecution {
+  jobId: string;
+  leaseToken: string;
+  sourceMessageId: string;
+}
+
 function unwrap<T>(result: { data: T; error: { code?: string } | null }): T {
   if (result.error) {
     if (result.error.code === 'P0002')
@@ -259,20 +265,32 @@ export class EngagementRepository {
     templateId?: string;
     mode: 'mock' | 'live';
     businessAccountId?: string;
+    execution?: EngagementJobExecution;
   }) {
     return unwrap(
-      await this.db.rpc('apply_engagement_decision', {
-        p_conversation_id: input.conversationId,
-        p_source_message_id: input.sourceMessageId,
-        p_expected_version: input.expectedVersion,
-        p_action: input.action,
-        p_reason_codes: input.reasonCodes,
-        p_proposed_text: input.proposedText ?? null,
-        p_requested_at: input.requestedAt ?? null,
-        p_template_id: input.templateId ?? null,
-        p_mode: input.mode,
-        p_business_account_id: input.businessAccountId ?? null,
-      }),
+      await this.db.rpc(
+        input.execution
+          ? 'apply_engagement_decision_for_job'
+          : 'apply_engagement_decision',
+        {
+          ...(input.execution
+            ? {
+                p_job_id: input.execution.jobId,
+                p_lease_token: input.execution.leaseToken,
+              }
+            : {}),
+          p_conversation_id: input.conversationId,
+          p_source_message_id: input.sourceMessageId,
+          p_expected_version: input.expectedVersion,
+          p_action: input.action,
+          p_reason_codes: input.reasonCodes,
+          p_proposed_text: input.proposedText ?? null,
+          p_requested_at: input.requestedAt ?? null,
+          p_template_id: input.templateId ?? null,
+          p_mode: input.mode,
+          p_business_account_id: input.businessAccountId ?? null,
+        },
+      ),
     );
   }
 
