@@ -1,0 +1,49 @@
+$kind: http-request
+url: "{{base_url}}/leads/{{crm_olivia_lead_id}}/status"
+method: PATCH
+body:
+  type: json
+  content: "{\r
+
+    \    \"expectedVersion\": {{crm_olivia_lead_version}},\r
+
+    \    \"status\": \"qualified\"\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status transition successful", function () {
+          pm.response.to.have.status(200);
+      });
+
+      if (pm.response.code === 200) {
+          const data = pm.response.json();
+
+          const previousVersion = Number(
+              pm.environment.get("crm_olivia_lead_version")
+          );
+
+          pm.test("Correct lead updated", function () {
+              pm.expect(data.id).to.eql(
+                  pm.environment.get("crm_olivia_lead_id")
+              );
+          });
+
+          pm.test("Lead status is qualified", function () {
+          pm.expect(data.status).to.eql("qualified");
+      });
+
+          pm.test("Version incremented exactly once", function () {
+              pm.expect(data.version).to.eql(
+                  previousVersion + 1
+              );
+          });
+
+          pm.environment.set(
+              "crm_olivia_lead_version",
+              data.version
+          );
+      }
+    language: text/javascript
+order: 2000

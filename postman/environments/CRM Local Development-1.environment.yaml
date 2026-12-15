@@ -138,3 +138,121 @@ values:
     value: ''
   - key: mira_previous_conversation_version
     value: ''
+  - key: crm_olivia_customer_id
+    value: ''
+  - key: crm_ethan_customer_id
+    value: ''
+  - key: crm_sophia_customer_id
+    value: ''
+  - key: crm_lucas_customer_id
+    value: ''
+  - key: crm_amelia_customer_id
+    value: ''
+  - key: crm_olivia_lead_id
+    value: ''
+  - key: crm_olivia_lead_version
+    value: ''
+  - key: crm_ethan_lead_id
+    value: ''
+  - key: crm_sophia_lead_id
+    value: ''
+  - key: crm_lucas_lead_id
+    value: ''
+  - key: crm_total_leads
+    value: ''
+  - key: crm_sophia_previous_version
+    value: ''
+  - key: crm_sophia_lead_version
+    value: ''
+  - key: crm_sophia_current_intent
+    value: ''
+  - key: crm_sophia_followup_id
+    value: ''
+  - key: crm_sophia_followup_version
+    value: ''
+  - key: crm_sophia_followup_due_at
+    value: ''
+  - key: crm_lucas_followup_id
+    value: ''
+  - key: crm_lucas_followup_version
+    value: ''
+  - key: crm_lucas_followup_due_at
+    value: ''
+  - key: kb_plans_id
+    value: ''
+  - key: kb_plans_version
+    value: ''
+  - key: kb_pricing_id
+    value: ''
+  - key: kb_pricing_version
+    value: ''
+  - key: kb_refund_id
+    value: ''
+  - key: kb_refund_version
+    value: ''
+  - key: kb_support_id
+    value: ''
+  - key: kb_support_version
+    value: ''
+  - key: kb_pricing_hi_id
+    value: ''
+  - key: kb_pricing_hi_version
+    value: ''
+  - key: kb_pricing_stale_version
+    value: ''
+  - key: kb_pricing_preverify_version
+    value: ''
+  - key: kb_plans_preverify_version
+    value: ''
+  - key: kb_refund_preverify_version
+    value: ''
+  - key: kb_support_preverify_version
+    value: ''
+  - key: kb_pricing_hi_preverify_version
+    value: ''
+  - key: kb_archive_draft_id
+    value: ''
+  - key: kb_archive_draft_version
+    value: ''
+  - key: kb_archive_verified_id
+    value: ''
+  - key: kb_archive_verified_version
+    value: ''
+  - key: kb_archive_verified_preverify_version
+    value: ''
+  - key: kb_archive_concurrency_id
+    value: ''
+  - key: kb_archive_concurrency_version
+    value: ''
+  - key: ai_aarav_customer_id
+    value: ''
+  - key: ai_aarav_conversation_id
+    value: ''
+  - key: ai_pricing_conversation_id
+    value: ''
+  - key: ai_features_conversation_id
+    value: ''
+  - key: ai_purchase_conversation_id
+    value: ''
+  - key: ai_support_conversation_id
+    value: ''
+  - key: ai_complaint_conversation_id
+    value: ''
+  - key: ai_refund_conversation_id
+    value: ''
+  - key: ai_followup_conversation_id
+    value: ''
+  - key: ai_greeting_conversation_id
+    value: ''
+  - key: ai_optout_conversation_id
+    value: ''
+  - key: ai_ambiguous_conversation_id
+    value: ''
+  - key: ai_hindi_conversation_id
+    value: ''
+  - key: ai_hinglish_conversation_id
+    value: ''
+  - key: memory_ananya_customer_id
+    value: ''
+  - key: memory_ananya_phone
+    value: ''

@@ -1,0 +1,58 @@
+$kind: http-request
+url: "{{base_url}}/knowledge/{{kb_pricing_id}}"
+method: PUT
+body:
+  type: json
+  content: "{\r
+
+    \    \"articleKey\": \"subscription_pricing\",\r
+
+    \    \"language\": \"en\",\r
+
+    \    \"title\": \"Subscription Pricing\",\r
+
+    \    \"body\": \"The Basic Plan costs INR 499 per month. The Premium Plan costs INR 999 per month. Both plans are billed monthly. No annual pricing or promotional discount is currently specified.\",\r
+
+    \    \"sourceReference\": \"synthetic-business-pricing-document-v1\",\r
+
+    \    \"expectedVersion\": {{kb_pricing_version}}\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Article updated successfully", function () {
+          pm.response.to.have.status(200);
+      });
+
+      if (pm.response.code === 200) {
+          const data = pm.response.json();
+
+          const previousVersion = Number(
+              pm.environment.get("kb_pricing_version")
+          );
+
+          pm.test("Original article ID preserved", function () {
+              pm.expect(data.id).to.eql(
+                  pm.environment.get("kb_pricing_id")
+              );
+          });
+
+          pm.test("Version increments exactly once", function () {
+              pm.expect(data.version).to.eql(
+                  previousVersion + 1
+              );
+          });
+
+          pm.environment.set(
+              "kb_pricing_stale_version",
+              previousVersion
+          );
+
+          pm.environment.set(
+              "kb_pricing_version",
+              data.version
+          );
+      }
+    language: text/javascript
+order: 1000

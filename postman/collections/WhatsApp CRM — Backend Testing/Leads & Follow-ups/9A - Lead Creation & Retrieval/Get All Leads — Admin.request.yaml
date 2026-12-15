@@ -1,0 +1,26 @@
+$kind: http-request
+url: "{{base_url}}/leads"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Lead worklist returns 200", function () {
+          pm.response.to.have.status(200);
+      });
+
+      const data = pm.response.json();
+
+      pm.test("Items is an array", function () {
+          pm.expect(data.items).to.be.an("array");
+      });
+
+      pm.test("Total is a valid number", function () {
+          pm.expect(data.total).to.be.a("number");
+          pm.expect(data.total).to.be.at.least(
+              data.items.length
+          );
+      });
+
+      pm.environment.set("crm_total_leads", data.total);
+    language: text/javascript
+order: 2000

@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{base_url}}/leads/{{crm_lucas_lead_id}}/status"
+method: PATCH
+body:
+  type: json
+  content: "{\r
+
+    \    \"expectedVersion\": {{crm_lucas_lead_version}},\r
+
+    \    \"status\": \"contacted\"\r
+
+    }"
+order: 3129

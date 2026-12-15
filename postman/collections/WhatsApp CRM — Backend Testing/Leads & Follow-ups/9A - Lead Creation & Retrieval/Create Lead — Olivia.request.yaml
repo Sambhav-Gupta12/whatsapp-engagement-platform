@@ -1,0 +1,42 @@
+$kind: http-request
+url: "{{base_url}}/leads"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"customerId\": \"{{crm_lucas_customer_id}}\",\r
+
+    \    \"purchaseIntent\": \"high\"\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Lead created successfully", function () {
+          pm.response.to.have.status(201);
+      });
+
+      const data = pm.response.json();
+
+      pm.test("Lead ID is returned", function () {
+          pm.expect(data.id).to.be.a("string");
+      });
+
+      pm.test("Initial lead status is new", function () {
+          pm.expect(data.status).to.eql("new");
+      });
+
+      pm.test("Initial version is 1", function () {
+          pm.expect(data.version).to.eql(1);
+      });
+
+      if (pm.response.code === 201) {
+          pm.environment.set("crm_olivia_lead_id", data.id);
+          pm.environment.set(
+              "crm_olivia_lead_version",
+              data.version
+          );
+      }
+    language: text/javascript
+order: 1000

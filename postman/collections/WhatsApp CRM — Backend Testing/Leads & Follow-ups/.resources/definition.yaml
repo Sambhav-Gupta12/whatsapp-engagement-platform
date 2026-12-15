@@ -1,2 +1,8 @@
 $kind: collection
+auth:
+  - id: ef4118ae-054b-4987-9b14-c8f45c9eb0f8
+    type: bearer
+    name: Bearer Token
+    credentials:
+      token: "{{admin_access_token}}"
 order: 7000

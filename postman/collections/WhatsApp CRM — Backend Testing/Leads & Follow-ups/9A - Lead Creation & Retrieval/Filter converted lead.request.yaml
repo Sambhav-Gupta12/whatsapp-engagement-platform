@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{base_url}}/leads?status=converted"
+method: GET
+queryParams:
+  status: converted
+order: 6000

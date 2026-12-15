@@ -1,0 +1,7 @@
+$kind: http-request
+url: "{{base_url}}/leads?status=new&intent=high"
+method: GET
+queryParams:
+  status: new
+  intent: high
+order: 7000

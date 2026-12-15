@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{base_url}}/ai/conversations/{{ai_aarav_conversation_id}}/classify"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: "{}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_access_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("AI classification request succeeds", function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test("AI returns structured JSON", function () {
+          pm.response.to.be.json;
+          pm.expect(pm.response.json()).to.be.an("object");
+      });
+
+      console.log("AI response:", pm.response.json());
+      console.log("Response time:", pm.response.responseTime, "ms");
+    language: text/javascript
+order: 3000

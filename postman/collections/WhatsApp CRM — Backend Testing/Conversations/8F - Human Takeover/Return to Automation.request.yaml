@@ -1,4 +1,46 @@
 $kind: http-request
-url: ""
-method: GET
+url: "{{base_url}}/conversations/{{mira_conversation_id}}/return-to-automation"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"expectedVersion\": {{mira_conversation_version}}\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Automation restored successfully", function () {
+          pm.response.to.have.status(200);
+      });
+
+      if (pm.response.code === 200) {
+          const data = pm.response.json();
+
+          const previousVersion = Number(
+              pm.environment.get("mira_conversation_version")
+          );
+
+          pm.test("Conversation returned to auto mode", function () {
+              pm.expect(data.automation_mode).to.eql("auto");
+          });
+
+          pm.test("Version incremented", function () {
+              pm.expect(data.version).to.eql(
+                  previousVersion + 1
+              );
+          });
+
+          pm.environment.set(
+              "mira_previous_conversation_version",
+              previousVersion
+          );
+
+          pm.environment.set(
+              "mira_conversation_version",
+              data.version
+          );
+      }
+    language: text/javascript
 order: 2000

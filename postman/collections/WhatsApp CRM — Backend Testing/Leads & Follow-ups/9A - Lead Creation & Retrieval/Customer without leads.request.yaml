@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{base_url}}/leads?customerId={{crm_amelia_customer_id}}"
+method: GET
+queryParams:
+  customerId: "{{crm_amelia_customer_id}}"
+order: 4000
