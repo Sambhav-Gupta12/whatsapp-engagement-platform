@@ -30,6 +30,9 @@ const memory = z.object({
   value: z.unknown(),
   source_message_id: z.uuid().nullable(),
   observed_at: z.string(),
+  subject: z.string().nullable().optional(),
+  polarity: z.enum(['positive', 'negative', 'neutral']).nullable().optional(),
+  expires_at: z.string().nullable().optional(),
 });
 export type EngagementMemory = z.output<typeof memory>;
 export interface EngagementSnapshot {
@@ -155,9 +158,13 @@ export class EngagementRepository {
         .maybeSingle(),
       this.db
         .from('customer_memories')
-        .select('id,kind,memory_key,value,source_message_id,observed_at')
+        .select(
+          'id,kind,memory_key,value,source_message_id,observed_at,subject,polarity,expires_at',
+        )
         .eq('customer_id', c.customer_id)
         .eq('status', 'active')
+        .not('subject', 'is', null)
+        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
         .order('observed_at', { ascending: false })
         .limit(30),
       this.db
@@ -212,12 +219,48 @@ export class EngagementRepository {
     sourceMessageId: string;
     evidenceMessageIds?: string[];
     observedAt: string;
+    subject?: string;
+    polarity?: 'positive' | 'negative' | 'neutral';
   }) {
+    const normalizedSubject = input.subject?.trim().toLowerCase();
+    const subject =
+      input.kind === 'budget' &&
+      (!normalizedSubject ||
+        /^(monthly|monthly budget|per month|मासिक|mahina|mahine)$/.test(
+          normalizedSubject,
+        ))
+        ? 'monthly'
+        : input.kind === 'preference' &&
+            normalizedSubject &&
+            /^(language|preferred language|भाषा|zubaan|zuban)$/.test(
+              normalizedSubject,
+            )
+          ? 'language'
+          : input.kind === 'follow_up_time'
+            ? 'contact'
+            : normalizedSubject;
     const hash = createHash('sha256')
-      .update(input.value.toLowerCase().trim())
+      .update(`${subject ?? ''}:${input.value.toLowerCase().trim()}`)
       .digest('hex')
       .slice(0, 20);
-    const key = `${input.sourceMessageId}:${hash}`;
+    const key = `${input.sourceMessageId}:${hash}:${input.polarity ?? ''}`;
+    if (subject && input.polarity) {
+      const row = parse(
+        z.uuid(),
+        unwrap(
+          await this.db.rpc('resolve_customer_memory', {
+            p_customer_id: input.customerId,
+            p_source_message_id: input.sourceMessageId,
+            p_kind: input.kind,
+            p_subject: subject,
+            p_value: input.value,
+            p_polarity: input.polarity,
+            p_memory_key: key,
+          }),
+        ),
+      );
+      return row;
+    }
     let result = await this.db
       .from('customer_memories')
       .insert({
@@ -226,6 +269,7 @@ export class EngagementRepository {
         kind: input.kind,
         memory_key: key,
         value: input.value,
+        status: 'resolved',
         observed_at: input.observedAt,
       })
       .select('id')
@@ -237,7 +281,6 @@ export class EngagementRepository {
         .eq('customer_id', input.customerId)
         .eq('kind', input.kind)
         .eq('memory_key', key)
-        .eq('status', 'active')
         .single();
     const row = parse(z.object({ id: z.uuid() }), unwrap(result));
     for (const id of new Set(
@@ -311,7 +354,7 @@ export class EngagementRepository {
       await this.db
         .from('customer_memories')
         .select(
-          'id,kind,value,status,observed_at,expires_at,source_message_id,customer_memory_sources(message_id)',
+          'id,kind,value,status,subject,polarity,superseded_by,observed_at,expires_at,source_message_id,customer_memory_sources(message_id)',
         )
         .eq('customer_id', customerId)
         .order('observed_at', { ascending: false })

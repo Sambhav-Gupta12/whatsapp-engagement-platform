@@ -368,7 +368,8 @@ describe('engagement journey', () => {
       },
     ];
     expect(relevantMemory(state)).toEqual([
-      { kind: 'interest', value: 'chairs' },
+      { kind: 'interest', value: 'chairs', sourceMessageId: messageId },
+      { kind: 'budget', value: '5000', sourceMessageId: messageId },
     ]);
   });
 });

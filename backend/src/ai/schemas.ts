@@ -50,6 +50,13 @@ export const extractionOutput = z.strictObject({
           'other',
         ]),
         value: z.string().trim().min(1).max(500),
+        subject: z
+          .string()
+          .trim()
+          .min(2)
+          .max(80)
+          .regex(/^[\p{L}\p{N} _-]+$/u),
+        polarity: z.enum(['positive', 'negative', 'neutral']),
         sourceMessageId: messageId,
       }),
     )
@@ -108,6 +115,8 @@ export const providerSchemas = {
           ],
         },
         value: { type: 'string' },
+        subject: { type: 'string' },
+        polarity: { type: 'string', enum: ['positive', 'negative', 'neutral'] },
         sourceMessageId: { type: 'string' },
       }),
     },

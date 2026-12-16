@@ -2,6 +2,23 @@
 
 Read CONTEXT.md for project requirements and the roadmap.
 
+## Phase 7.5D — Implemented (2026-12-16)
+
+- Added source-ordered structured customer memory with normalized subjects, polarity, current status, and supersession links. Existing unstructured memory is retained as resolved historical evidence. The transactional resolver checks inbound customer/source identity, serializes per-customer refresh writes, preserves duplicates idempotently, and prevents older source messages from restoring a superseded preference. Ambiguous same-message values are resolved rather than treated as current.
+- Gemini extraction now requests explicit subject and polarity and rejects missing structured fields or invalid inbound source IDs. Engagement context excludes inactive and expired memory, includes negative preferences and source IDs, and keeps staff-configured communication settings authoritative.
+- Campaign relevance uses effective product interest, recognizes explicit rejection and unrelated or unknown interests, preserves segment-only targeting, and checks exact approved-template product names when a campaign has no relevance topic. Preview and dispatch revalidate through the same relevance helper; the unified communication policy remains the final reservation authority. No autonomous text sending was added.
+- Documented the memory and targeting rules in the AI, engagement, and campaign guides. Added the forward-only `20261216000400_customer_memory_resolution.sql` migration and a focused embedded Phase 7.5D suite.
+
+### Verification
+
+- In `backend`, `npm test` passed **124 tests across 12 files**; `npm run typecheck`, `npm run lint`, `npm run format:check`, and `npm run build` passed. The initial format check found three edited files; formatting was applied and the check then passed.
+- Embedded `npm run test:phase7-5d` passed after applying the migration chain through Phase 7.5D. Existing `test:phase4`, `test:phase5`, `test:phase6`, `test:phase7`, `test:phase7-5a`, `test:phase7-5b`, and `test:phase7-5c` suites passed. `git diff --check` passed.
+- No hosted database, genuine multi-connection concurrency, real Gemini, or live WhatsApp integration was exercised. No hosted migration, customer send, commit, or push was performed.
+
+### Remaining limits
+
+- Model interpretation of an explicit statement is advisory; the deterministic resolver validates source identity and chronology, not every natural-language nuance. Exact normalized topic matching can miss a synonym; generic templates without a relevance topic cannot establish a product subject. Per-customer advisory locking is covered by embedded single-connection invariants, not a real multi-connection race test. Staff confirmation is still required before an AI-extracted contact preference changes authoritative communication settings.
+
 ## Phase 0 — Complete (2026-12-13)
 
 - Initialized local Git on `main`. Added repository instructions, project context, setup documentation, and reserved directories for the frontend, Supabase, and docs.

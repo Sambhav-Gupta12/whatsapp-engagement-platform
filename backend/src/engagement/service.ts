@@ -48,11 +48,26 @@ export function relevantMemory(snapshot: EngagementSnapshot) {
         return false;
       if (typeof item.value !== 'string' || item.value.length > 500)
         return false;
+      if (item.expires_at && new Date(item.expires_at).getTime() <= Date.now())
+        return false;
       const terms = item.value.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
-      return terms.some((term) => words.has(term));
+      return (
+        item.kind === 'budget' ||
+        item.kind === 'preference' ||
+        item.polarity === 'negative' ||
+        terms.some((term) => words.has(term))
+      );
     })
-    .slice(0, 5)
-    .map((item) => ({ kind: item.kind, value: item.value as string }));
+    .slice(0, 8)
+    .map((item) => ({
+      kind: item.kind,
+      value: item.value as string,
+      ...(item.subject ? { subject: item.subject } : {}),
+      ...(item.polarity ? { polarity: item.polarity } : {}),
+      ...(item.source_message_id
+        ? { sourceMessageId: item.source_message_id }
+        : {}),
+    }));
 }
 
 export function policyGate(
@@ -228,6 +243,8 @@ export class EngagementService {
         value: item.value,
         sourceMessageId: item.sourceMessageId,
         observedAt: snapshot.latest.createdAt,
+        subject: item.subject,
+        polarity: item.polarity,
       });
       stored++;
     }
@@ -267,9 +284,14 @@ export class EngagementService {
           value: item.value,
           sourceMessageId: item.sourceMessageId,
           observedAt: latest.createdAt,
+          subject: item.subject,
+          polarity: item.polarity,
         });
       const requested = items
-        .filter((item) => item.kind === 'follow_up_time')
+        .filter(
+          (item) =>
+            item.kind === 'follow_up_time' && item.polarity !== 'negative',
+        )
         .map((item) => requestedTime(item.value, this.now()))
         .find(Boolean);
       if (requested) {

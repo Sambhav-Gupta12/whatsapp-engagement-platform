@@ -243,6 +243,8 @@ describe('grounded AI service', () => {
         {
           kind: 'preference',
           value: 'Prefers email',
+          subject: 'contact channel',
+          polarity: 'positive',
           sourceMessageId: messageId,
         },
       ],
@@ -250,11 +252,96 @@ describe('grounded AI service', () => {
     expect((await service.extract(conversationId)).items).toHaveLength(1);
     client.generate.mockResolvedValueOnce({
       items: [
-        { kind: 'preference', value: 'Secret', sourceMessageId: articleId },
+        {
+          kind: 'preference',
+          value: 'Secret',
+          subject: 'contact channel',
+          polarity: 'positive',
+          sourceMessageId: articleId,
+        },
       ],
     });
     await expect(service.extract(conversationId)).rejects.toMatchObject({
       status: 502,
+      code: 'AI_MALFORMED_RESPONSE',
+    });
+  });
+
+  it('validates structured positive and negative multilingual memory evidence', async () => {
+    client.generate.mockResolvedValue({
+      items: [
+        {
+          kind: 'budget',
+          subject: 'monthly',
+          value: '₹600',
+          polarity: 'positive',
+          sourceMessageId: messageId,
+        },
+        {
+          kind: 'preference',
+          subject: 'language',
+          value: 'Hindi',
+          polarity: 'positive',
+          sourceMessageId: messageId,
+        },
+        {
+          kind: 'interest',
+          subject: 'premium plan',
+          value: 'Premium Plan',
+          polarity: 'negative',
+          sourceMessageId: messageId,
+        },
+        {
+          kind: 'interest',
+          subject: 'basic plan',
+          value: 'Basic Plan',
+          polarity: 'positive',
+          sourceMessageId: messageId,
+        },
+        {
+          kind: 'requirement',
+          subject: 'reports',
+          value: 'automated reports',
+          polarity: 'negative',
+          sourceMessageId: messageId,
+        },
+        {
+          kind: 'commitment',
+          subject: 'contact',
+          value: 'Friday',
+          polarity: 'negative',
+          sourceMessageId: messageId,
+        },
+      ],
+    });
+    expect((await service.extract(conversationId)).items).toHaveLength(6);
+    expect(client.generate.mock.calls[0]![0].task).toBe('extraction');
+    client.generate.mockResolvedValueOnce({
+      items: [
+        {
+          kind: 'interest',
+          subject: 'premium plan',
+          value: 'Premium Plan',
+          polarity: 'positive',
+          sourceMessageId: articleId,
+        },
+      ],
+    });
+    await expect(service.extract(conversationId)).rejects.toMatchObject({
+      code: 'AI_MALFORMED_RESPONSE',
+    });
+    client.generate.mockResolvedValueOnce({
+      items: [
+        {
+          kind: 'interest',
+          subject: '../premium',
+          value: 'Premium Plan',
+          polarity: 'positive',
+          sourceMessageId: messageId,
+        },
+      ],
+    });
+    await expect(service.extract(conversationId)).rejects.toMatchObject({
       code: 'AI_MALFORMED_RESPONSE',
     });
   });

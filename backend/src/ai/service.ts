@@ -30,7 +30,7 @@ const taskInstructions: Record<AiTask, string> = {
   summary:
     'Summarize only the supplied conversation. Separate established points from open questions and cite supporting message IDs. Do not add outside facts.',
   extraction:
-    'Extract only explicit customer-stated interests, preferences, requirements, budgets, commitments, requested follow-up times, contact details, or relevant interactions from inbound messages. Cite the exact source message ID for each item. For follow_up_time use an unambiguous ISO 8601 timestamp only when the customer specified enough detail; do not guess a time. Do not infer missing values.',
+    'Extract only explicit statements by this customer, never hypotheticals, quotes, third-party preferences, mere product enquiries, or guesses. For each item give a short normalized subject (budget: monthly, preference: language or contact, interest/requirement: the specific product or feature, commitment/follow_up_time: contact), its explicit value, and polarity positive, negative (rejected, withdrawn, cancelled), or neutral (historical observation). Changed values replace the same single-valued subject; independent interests coexist. Cite the exact inbound source message ID. For follow_up_time use an unambiguous ISO 8601 timestamp only when enough detail is stated. Preserve Hindi and Hinglish meaning. Never infer consent or remove contact restrictions.',
   qualification:
     'Suggest purchase intent and a nonterminal lead status from explicit inbound customer evidence. Cite message IDs. Never suggest conversion, loss, database changes, or customer contact.',
 };

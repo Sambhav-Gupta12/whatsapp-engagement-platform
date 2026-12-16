@@ -46,3 +46,10 @@ Customer memory stores interests, preferences, requirements, budgets, commitment
 ## Verification
 
 Run `npm run test:phase7` at the repository root. Run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` in `backend`. These tests use disposable embedded PostgreSQL and mocked Gemini and WhatsApp clients. No real customer contact occurs.
+# Phase 7.5D effective customer memory
+
+New structured memories store a normalized subject, explicit value, polarity, inbound source, and authoritative source-message time. A per-customer transactional resolver serializes writes and leaves earlier evidence in place with supersession links. A newer explicit budget or language preference replaces the prior value for the same subject. Independent product subjects coexist. Negative product interest supersedes positive interest for that product, and a later explicit positive statement can reverse it. Withdrawn requirements and cancelled commitments resolve without appearing in active context. Different values attributed to the same message are treated as unresolved. Source chronology prevents delayed refreshes or older jobs from restoring outdated preferences. Exact duplicate source/value/polarity extraction returns the existing row.
+
+Unstructured historical memories from earlier phases remain readable in memory history but are resolved by the migration and do not become verified current interests. A future refresh can create new structured evidence from recent inbound messages; it does not bulk backfill old messages. Current context excludes resolved, superseded, and expired rows and includes source IDs and polarity. Staff-configured contact days, hours, timezone, consent, and marketing restrictions remain authoritative; AI memory never updates them. An expressed contact preference is retained as source-linked evidence for staff confirmation.
+
+The memory inspection response retains its existing fields and additionally exposes nullable `subject`, `polarity`, and `superseded_by`. Historical rows have null structured fields.
