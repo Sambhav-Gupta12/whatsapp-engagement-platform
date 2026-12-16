@@ -40,7 +40,11 @@ const campaignRepository =
     : undefined;
 const conversationRepository =
   env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
-    ? createConversationRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
+    ? createConversationRepository(
+        env.SUPABASE_URL,
+        env.SUPABASE_SECRET_KEY,
+        log,
+      )
     : undefined;
 const crmRepository =
   env.SUPABASE_URL && env.SUPABASE_SECRET_KEY

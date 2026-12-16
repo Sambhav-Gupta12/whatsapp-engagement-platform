@@ -1,5 +1,7 @@
 # Project context
 
+Phase 10 inbox retrieval investigation found that the backend message-history PostgREST query embedded `staff_profiles`, which the backend key cannot select (`42501`). The unused embedding was removed; hosted read-only checks confirmed history, conversation detail, customer context and a recent inbound service window. Consent for that customer remains unknown, so manual sending is still gated. No migration or hosted write was needed.
+
 Phase 9 Part 3 now has frontend analytics, knowledge, operations, and settings routes. Phase 9C added admin-only persisted communication-policy GET/PUT contracts with optimistic versioning and audit via migration `20261216001100_policy_settings_admin.sql`; the Settings form uses them. Operations now renders the bounded job payload as summaries and a structured table. Deployment flags remain unavailable in the browser. Knowledge mutations use article versions; uncertain dispatch reconciliation requires operator evidence and never retries. Feature routes and the dashboard chart load lazily; a startup bundle warning remains. No Phase 10 work was started.
 
 ## Objective

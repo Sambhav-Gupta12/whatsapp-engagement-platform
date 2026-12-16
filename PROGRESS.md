@@ -1,5 +1,11 @@
 # Project progress
 
+## Phase 10 — inbox retrieval fix (2026-12-17)
+
+- Hosted read-only diagnostics reproduced the 503: the message-history select embedded `staff_profiles(display_name)`, and PostgREST returned `42501 permission denied for table staff_profiles` for the configured backend key. The inbox never uses that embedded name. Removed the embedding from both conversation and customer message history without changing database grants. The query still returns inbound messages and historical outbound messages without snapshots.
+- The same hosted read-only check confirmed conversation detail, customer context, one inbound history row, and customer message history all load. The inbound provider timestamp was 1.11 hours old, so the frontend service-window calculation is open when history loads. Customer consent was `unknown`, so manual sending remains disallowed by policy. No hosted data or migration was changed.
+- Added a focused repository regression test and sanitized database diagnostics recording only the operation and PostgREST code. Backend typecheck, lint, 147 tests across 18 files, format check, and build passed. Frontend typecheck, lint, 22 tests across five files, format check, and build passed. `git diff --check` passed. The existing frontend 500 kB chunk warning remains. No live send, hosted write, migration, commit, or push occurred.
+
 ## Phase 9C — focused Operations and Settings refinement (2026-12-16)
 
 - Operations now shows database job-status summary cards, returned-record filters and pagination, a structured job table with attempts, times and sanitized error codes, refresh, and optional diagnostic JSON. Uncertain dispatches remain separate with evidence-backed reconciliation and no retry. The API returns a maximum of 100 selected queued/running/failed/cancelled jobs; succeeded counts are global but succeeded records are not in that table. Job status is not worker connectivity.
