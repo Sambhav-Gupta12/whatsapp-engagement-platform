@@ -45,6 +45,55 @@ export async function apiGet<T>(
   }
   return response.json() as Promise<T>;
 }
+export async function apiRequest<T>(
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
+  path: string,
+  token: string,
+  body?: unknown,
+  options?: {
+    idempotencyKey?: string;
+    contentType?: string;
+    params?: Record<string, string | number>;
+  },
+): Promise<T> {
+  const url = new URL(`/api/v1${path}`, base);
+  Object.entries(options?.params || {}).forEach(([key, value]) =>
+    url.searchParams.set(key, String(value)),
+  );
+  const response = await fetch(url, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(body === undefined
+        ? {}
+        : { "Content-Type": options?.contentType || "application/json" }),
+      ...(options?.idempotencyKey
+        ? { "Idempotency-Key": options.idempotencyKey }
+        : {}),
+    },
+    body:
+      body === undefined
+        ? undefined
+        : options?.contentType === "text/csv"
+          ? String(body)
+          : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const parsed = errorSchema.safeParse(
+      await response.json().catch(() => ({})),
+    );
+    throw new ApiError(
+      response.status,
+      parsed.success
+        ? parsed.data.error?.message || `Request failed (${response.status})`
+        : `Request failed (${response.status})`,
+      parsed.success ? parsed.data.error?.code : undefined,
+    );
+  }
+  return response.status === 204
+    ? (undefined as T)
+    : (response.json() as Promise<T>);
+}
 export type Staff = {
   userId: string;
   displayName: string;

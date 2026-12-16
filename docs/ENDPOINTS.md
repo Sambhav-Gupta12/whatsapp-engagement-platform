@@ -1,5 +1,9 @@
 # Backend endpoint quick reference
 
+## Phase 9 Part 2 template selection
+
+Admin-only `GET /api/v1/whatsapp/templates/stored` returns `{ "templates": [...] }` from the server-side template catalog, including local UUID `id`, `name`, `language_code`, `category`, `approval_status`, `components`, and `synced_at`. Campaign and recurrence forms use this local ID. `GET /whatsapp/templates` remains the provider sync operation. The stored endpoint does not contact Meta.
+
 ## Phase 8 analytics
 
 Admin-only `GET /api/v1/analytics/{overview,daily-outreach,campaigns,leads,automation,follow-ups,trends}` and `GET /api/v1/analytics/campaigns/:id` provide structured KPI reports. See [analytics-api.md](analytics-api.md) for filters, contracts, metric definitions, and frontend chart mapping. The existing admin operations endpoint remains the operational health source.
@@ -17,7 +21,7 @@ Admin-only `GET /api/v1/analytics/{overview,daily-outreach,campaigns,leads,autom
 
 Base: `http://127.0.0.1:3000`. Every path below includes `/api/v1`. Auth means `Authorization: Bearer <Supabase staff access token>`. Webhook POST instead requires a valid `X-Hub-Signature-256`; webhook GET requires the verify token query value.
 
-**Total: 75 endpoints.** Foundation 1; Auth 2; Customers 18; WhatsApp 4; Campaigns 12; Conversations 10; CRM 13; Knowledge 6; AI 5; Engagement 4.
+**Total: 76 endpoints.** Foundation 1; Auth 2; Customers 18; WhatsApp 5; Campaigns 12; Conversations 10; CRM 13; Knowledge 6; AI 5; Engagement 4.
 
 | # | Module | Method | Full path | Authentication / role | Purpose |
 | ---: | --- | --- | --- | --- | --- |
@@ -28,6 +32,7 @@ Base: `http://127.0.0.1:3000`. Every path below includes `/api/v1`. Auth means `
 | 5 | WhatsApp | `POST` | `/api/v1/webhooks/whatsapp` | Public; HMAC signature | Accept and enqueue signed Meta events |
 | 6 | WhatsApp | `GET` | `/api/v1/whatsapp/templates` | Admin | Fetch and sync templates |
 | 7 | WhatsApp | `POST` | `/api/v1/whatsapp/messages` | Admin, agent | Send text or approved template |
+| 76 | WhatsApp | `GET` | `/api/v1/whatsapp/templates/stored` | Admin | List stored templates with local UUIDs for campaign selection |
 | 8 | Customers | `GET` | `/api/v1/customers` | Admin, agent | Filtered customer list |
 | 9 | Customers | `POST` | `/api/v1/customers` | Admin | Create customer |
 | 10 | Customers | `POST` | `/api/v1/customers/import` | Admin | CSV import |

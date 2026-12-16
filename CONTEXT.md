@@ -41,6 +41,8 @@ Phase 9 Part 1 automated verification completed on 2026-12-16: frontend typechec
 
 Phase 9 Part 1 visual refinement keeps the same auth and Phase 8 API wiring. The dashboard now labels the selected 7/30/90-day outreach period accurately, distinguishes period inbound responders from campaign-cohort response rate, and presents independent event counts without a funnel or unsupported capacity target. The shell and cards use layered local CSS glass styling derived from the Stitch export and 21st.dev template; no external photograph was added. Hosted historical campaign acceptance data remains uninspected, so its zero accepted count is not diagnosed as a backend defect.
 
+Phase 9 Part 2 adds the core engagement frontend routes for inbox, customers, segments, campaigns, recurring campaigns, leads, and follow-ups, with advisory AI tools in conversation and lead views. One confirmed integration gap required an admin-only stored-template read endpoint: provider template IDs from the existing sync route do not identify the local UUIDs required by campaign mutations. Campaign forms use the stored local IDs. The backend worker and policy remain authoritative; no hosted data, live send, deployment, or Phase 9 Part 3 screen is involved. Segment audience counts and recurring current eligibility/capacity are not supplied by the current endpoints and remain unavailable in Part 2.
+
 0. Project foundation
 1. Database and authentication
 2. Customer management

@@ -133,6 +133,22 @@ export function createWhatsAppRoutes(options: WhatsAppRoutesOptions) {
   );
 
   router.get(
+    '/whatsapp/templates/stored',
+    requireStaff(options.authenticate, 'admin'),
+    async (_request, response) => {
+      if (!options.businessAccountId)
+        throw new HttpError(
+          503,
+          'WHATSAPP_UNAVAILABLE',
+          'WhatsApp account is not configured',
+        );
+      response.json({
+        templates: await db().storedTemplates(options.businessAccountId),
+      });
+    },
+  );
+
+  router.get(
     '/whatsapp/outcomes/uncertain',
     requireStaff(options.authenticate, 'admin'),
     async (_request, response) => {

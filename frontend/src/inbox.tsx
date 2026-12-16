@@ -1,0 +1,629 @@
+import { useRef, useState, type FormEvent } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { apiRequest, ApiError } from "./api";
+import { useAuth } from "./auth";
+import {
+  useApi,
+  useAction,
+  useList,
+  useRecord,
+  Heading,
+  State,
+  Pager,
+  Select,
+  Badge,
+  Notice,
+  Field,
+  date,
+  string,
+  uuid,
+  type Row,
+} from "./feature-core";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { manualReplyAvailability } from "./feature-rules";
+
+type Conversation = Row & {
+  id: string;
+  customer_id: string;
+  version: number;
+  status: string;
+  automation_mode: string;
+  assigned_to: string | null;
+  unread_count: number;
+  customers?: { display_name: string; phone_e164: string };
+};
+type Message = Row & {
+  id: string;
+  direction: string;
+  body: string | null;
+  message_type: string;
+  status: string;
+  created_at: string;
+  rendered_content: string | null;
+  rendering_status: string | null;
+  sender_origin: string | null;
+};
+export function InboxPage() {
+  const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState(searchParams.get("status") || "");
+  const [mode, setMode] = useState(searchParams.get("automationMode") || "");
+  const [assigned, setAssigned] = useState("");
+  const [customer, setCustomer] = useState(
+    searchParams.get("customerId") || "",
+  );
+  const [unread, setUnread] = useState(
+    searchParams.get("unreadOnly") === "true",
+  );
+  const [mobileView, setMobileView] = useState<
+    "list" | "conversation" | "context"
+  >(id ? "conversation" : "list");
+  const params: Record<string, string | number> = {
+    page,
+    pageSize: 25,
+    ...(status && { status }),
+    ...(mode && { automationMode: mode }),
+    ...((uuid.test(assigned) || assigned === "unassigned") && {
+      assignedTo: assigned,
+    }),
+    ...(uuid.test(customer) && { customerId: customer }),
+    ...(unread && { unreadOnly: "true" }),
+  };
+  const list = useList<Conversation>("/conversations", params);
+  const active = id || list.data?.items[0]?.id;
+  return (
+    <>
+      <Heading title="Inbox" description="Conversations and customer context" />
+      <div className="filter-row">
+        <Select
+          label="Status"
+          value={status}
+          onChange={(v) => {
+            setStatus(v);
+            setPage(1);
+          }}
+          options={[
+            ["", "All"],
+            ["open", "Open"],
+            ["closed", "Closed"],
+          ]}
+        />
+        <Select
+          label="Automation"
+          value={mode}
+          onChange={(v) => {
+            setMode(v);
+            setPage(1);
+          }}
+          options={[
+            ["", "All"],
+            ["auto", "Automation"],
+            ["human", "Human"],
+          ]}
+        />
+        <Field
+          label="Assigned staff ID"
+          value={assigned}
+          onChange={setAssigned}
+        />
+        <Field label="Customer ID" value={customer} onChange={setCustomer} />
+        <label className="field checkbox">
+          <input
+            type="checkbox"
+            checked={unread}
+            onChange={(e) => {
+              setUnread(e.target.checked);
+              setPage(1);
+            }}
+          />
+          Unread only
+        </label>
+      </div>
+      <div
+        className="inbox-mobile-tabs"
+        role="tablist"
+        aria-label="Inbox views"
+      >
+        {(["list", "conversation", "context"] as const).map((v) => (
+          <button
+            key={v}
+            className="button"
+            role="tab"
+            aria-selected={mobileView === v}
+            onClick={() => setMobileView(v)}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+      <div className="inbox-grid">
+        <section
+          className={`panel inbox-list mobile-${mobileView}`}
+          aria-label="Conversation list"
+        >
+          <h2>Conversations</h2>
+          <State query={list}>
+            {list.data?.items.length ? (
+              list.data.items.map((c) => (
+                <Link
+                  className={`conversation-item ${active === c.id ? "selected" : ""}`}
+                  key={c.id}
+                  to={`/inbox/${c.id}`}
+                  onClick={() => setMobileView("conversation")}
+                >
+                  <strong>
+                    {c.customers?.display_name ||
+                      c.customers?.phone_e164 ||
+                      c.customer_id}
+                  </strong>
+                  <span>
+                    <Badge>{c.status}</Badge>{" "}
+                    {c.unread_count > 0 && <b>{c.unread_count} unread</b>}
+                  </span>
+                  <small>
+                    {string(c.automation_mode)} ·{" "}
+                    {c.assigned_to ? "Assigned" : "Unassigned"} ·{" "}
+                    {date(c.last_message_at)}
+                  </small>
+                </Link>
+              ))
+            ) : (
+              <p>No conversations match these filters.</p>
+            )}
+          </State>
+          <Pager
+            page={page}
+            total={list.data?.total || 0}
+            pageSize={25}
+            onPage={setPage}
+          />
+        </section>
+        {active ? (
+          <ConversationWorkspace
+            id={active}
+            view={mobileView}
+            onView={setMobileView}
+          />
+        ) : (
+          <div className="panel">Select a conversation.</div>
+        )}
+      </div>
+    </>
+  );
+}
+function ConversationWorkspace({
+  id,
+  view,
+  onView,
+}: {
+  id: string;
+  view: string;
+  onView: (view: "list" | "conversation" | "context") => void;
+}) {
+  const { staff } = useAuth();
+  const detail = useRecord<Conversation>(`/conversations/${id}`);
+  const customerId = detail.data?.customer_id;
+  const customer = useRecord<{ customer: Row }>(
+    `/customers/${customerId}`,
+    !!customerId,
+  );
+  const restrictions = useRecord<{ restrictions: Row[] }>(
+    `/customers/${customerId}/marketing-restrictions`,
+    !!customerId,
+  );
+  const memories = useRecord<Row[]>(
+    `/engagement/customers/${customerId}/memories`,
+    !!customerId,
+  );
+  const leads = useList<Row>(
+    "/leads",
+    { page: 1, pageSize: 10, ...(customerId && { customerId }) },
+    !!customerId,
+  );
+  const decisions = useRecord<Row[]>(
+    `/engagement/conversations/${id}/decisions`,
+  );
+  const [page, setPage] = useState(1);
+  const messages = useList<Message>(`/conversations/${id}/messages`, {
+    page,
+    pageSize: 30,
+  });
+  const action = useAction([
+    `/conversations/${id}`,
+    "/conversations",
+    `/conversations/${id}/messages`,
+    `/engagement/conversations/${id}/decisions`,
+  ]);
+  const [reason, setReason] = useState("");
+  const [summary, setSummary] = useState("");
+  const [assignee, setAssignee] = useState("");
+  const [draft, setDraft] = useState("");
+  const [ai, setAi] = useState<Row | null>(null);
+  const [aiError, setAiError] = useState("");
+  const token = useApi();
+  const cache = useQueryClient();
+  const sendKey = useRef(crypto.randomUUID());
+  const reply = useMutation({
+    mutationFn: () =>
+      apiRequest<Row>(
+        "POST",
+        `/conversations/${id}/replies`,
+        token,
+        { body: draft.trim() },
+        { idempotencyKey: sendKey.current },
+      ),
+    retry: false,
+    onSuccess: (result) => {
+      if (result.outcome !== "uncertain" && result.duplicate !== true) {
+        setDraft("");
+        sendKey.current = crypto.randomUUID();
+      }
+      void cache.invalidateQueries({
+        queryKey: [`/conversations/${id}/messages`],
+      });
+      void cache.invalidateQueries({ queryKey: ["/conversations"] });
+    },
+  });
+  const aiAction = useMutation({
+    mutationFn: (kind: string) =>
+      apiRequest<Row>(
+        "POST",
+        kind === "decision"
+          ? `/engagement/conversations/${id}/process`
+          : kind === "memory"
+            ? `/engagement/conversations/${id}/memory/refresh`
+            : `/ai/conversations/${id}/${kind}`,
+        token,
+        {},
+      ),
+    onSuccess: (result, kind) => {
+      setAi(result);
+      setAiError("");
+      if (kind === "draft-reply" && typeof result.draftText === "string") {
+        setDraft(result.draftText);
+        sendKey.current = crypto.randomUUID();
+      }
+      void cache.invalidateQueries({
+        queryKey: [`/engagement/conversations/${id}/decisions`],
+      });
+      void cache.invalidateQueries({
+        queryKey: [`/engagement/customers/${customerId}/memories`],
+      });
+    },
+    onError: (error) => setAiError(error.message),
+    retry: false,
+  });
+  const latestInbound = messages.data?.items
+    .filter((m) => m.direction === "inbound")
+    .map((m) =>
+      new Date(String(m.provider_occurred_at || m.created_at)).getTime(),
+    )
+    .sort((a, b) => b - a)[0];
+  const currentCustomer = customer.data?.customer;
+  const consent = currentCustomer?.consent_status;
+  const canManage =
+    staff?.role === "admin" || detail.data?.assigned_to === staff?.userId;
+  const availability = manualReplyAvailability({
+    open: detail.data?.status === "open",
+    human: detail.data?.automation_mode === "human",
+    assigned: !!staff?.userId && detail.data?.assigned_to === staff.userId,
+    consent: String(consent || "unknown"),
+    latestInboundAt: latestInbound,
+    now: Date.now(),
+  });
+  const windowOpen =
+    !!latestInbound &&
+    Date.now() - latestInbound < 24 * 60 * 60 * 1000 &&
+    Date.now() >= latestInbound;
+  const canReply = availability.allowed;
+  const mutate = (method: "POST" | "PATCH", suffix: string, body: Row = {}) => {
+    if (!detail.data || action.isPending) return;
+    action.mutate({
+      method,
+      path: `/conversations/${id}/${suffix}`,
+      body: { expectedVersion: detail.data.version, ...body },
+    });
+  };
+  const submitReply = (event: FormEvent) => {
+    event.preventDefault();
+    if (canReply && draft.trim() && !reply.isPending) reply.mutate();
+  };
+  return (
+    <>
+      <section
+        className={`panel message-pane mobile-${view}`}
+        aria-label="Message history"
+      >
+        <State query={detail}>
+          <div className="section-heading">
+            <div>
+              <h2>
+                {string(
+                  currentCustomer?.display_name ||
+                    currentCustomer?.phone_e164 ||
+                    customerId,
+                )}
+              </h2>
+              <p>
+                <Badge>{detail.data?.status}</Badge> ·{" "}
+                {string(detail.data?.automation_mode)} ·{" "}
+                {detail.data?.assigned_to ? "Assigned" : "Unassigned"}
+              </p>
+            </div>
+            <button className="button" onClick={() => onView("context")}>
+              Customer context
+            </button>
+          </div>
+          <div className="head-actions compact-actions">
+            <button
+              className="button"
+              disabled={
+                action.isPending || !canManage || !detail.data?.unread_count
+              }
+              onClick={() => mutate("POST", "read")}
+            >
+              Mark read
+            </button>
+            <button
+              className="button"
+              disabled={action.isPending || !canManage}
+              onClick={() =>
+                mutate("PATCH", "status", {
+                  status: detail.data?.status === "open" ? "closed" : "open",
+                })
+              }
+            >
+              {detail.data?.status === "open" ? "Close" : "Reopen"}
+            </button>
+            {detail.data?.automation_mode === "human" ? (
+              <button
+                className="button"
+                disabled={action.isPending || !canManage}
+                onClick={() => mutate("POST", "return-to-automation")}
+              >
+                Return to automation
+              </button>
+            ) : (
+              <button
+                className="button"
+                disabled={
+                  action.isPending ||
+                  !canManage ||
+                  !reason.trim() ||
+                  !summary.trim()
+                }
+                onClick={() => mutate("POST", "takeover", { reason, summary })}
+              >
+                Human takeover
+              </button>
+            )}
+          </div>
+          {detail.data?.automation_mode !== "human" && (
+            <div className="form-inline">
+              <Field
+                label="Takeover reason"
+                value={reason}
+                onChange={setReason}
+              />
+              <Field
+                label="Handoff summary"
+                value={summary}
+                onChange={setSummary}
+              />
+            </div>
+          )}
+          <Notice action={action} />
+          <div className="messages">
+            <State query={messages}>
+              {messages.data?.items.length ? (
+                [...messages.data.items].reverse().map((m) => (
+                  <article
+                    id={`message-${m.id}`}
+                    key={m.id}
+                    className={`message ${m.direction}`}
+                  >
+                    <small>
+                      {m.direction === "inbound"
+                        ? "Customer"
+                        : string(m.sender_origin || m.sender_type)}{" "}
+                      · {date(m.created_at)}
+                    </small>
+                    <p>
+                      {m.message_type === "template"
+                        ? m.rendered_content ||
+                          `Template ${string((m.template_snapshot as Row | null)?.template_name)} · content unavailable`
+                        : m.body || m.rendered_content || "Content unavailable"}
+                    </p>
+                    <Badge>
+                      {m.status === "uncertain"
+                        ? "Uncertain — verify before retry"
+                        : m.status}
+                    </Badge>
+                  </article>
+                ))
+              ) : (
+                <p>No messages yet.</p>
+              )}
+            </State>
+          </div>
+          <Pager
+            page={page}
+            total={messages.data?.total || 0}
+            pageSize={30}
+            onPage={setPage}
+          />
+          <form className="reply-form" onSubmit={submitReply}>
+            <label className="field">
+              Manual reply
+              <textarea
+                value={draft}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  sendKey.current = crypto.randomUUID();
+                  reply.reset();
+                }}
+                rows={3}
+                maxLength={4096}
+              />
+            </label>
+            <p>{availability.reason}</p>
+            <button
+              className="button primary"
+              disabled={
+                !canReply ||
+                !draft.trim() ||
+                reply.isPending ||
+                reply.data?.outcome === "uncertain" ||
+                reply.data?.duplicate === true
+              }
+            >
+              {reply.isPending ? "Submitting…" : "Send reply"}
+            </button>
+            {reply.isError && (
+              <p className="alert" role="alert">
+                {reply.error instanceof ApiError && reply.error.code}{" "}
+                {reply.error.message}. Keep this draft and retry with the same
+                submission key if appropriate.
+              </p>
+            )}
+            {reply.data?.outcome === "uncertain" && (
+              <p className="alert">
+                Outcome uncertain. Verify provider status before any new
+                message.
+              </p>
+            )}
+            {reply.data?.duplicate === true && (
+              <p className="alert">
+                This submission was already recorded. Check message history
+                before composing another reply.
+              </p>
+            )}
+            {reply.isSuccess &&
+              reply.data?.outcome !== "uncertain" &&
+              reply.data?.duplicate !== true && (
+                <p className="success-note">
+                  Accepted by the provider; delivery is tracked separately.
+                </p>
+              )}
+          </form>
+        </State>
+      </section>
+      <aside
+        className={`panel context-pane mobile-${view}`}
+        aria-label="Customer intelligence"
+      >
+        <h2>Customer intelligence</h2>
+        <p>
+          <Link to={`/customers/${customerId}`}>Open customer profile</Link>
+        </p>
+        <h3>Related leads</h3>
+        <State query={leads}>
+          {leads.data?.items.length ? (
+            leads.data.items.map((l) => (
+              <p key={string(l.id)}>
+                <Link to={`/leads/${l.id}`}>{string(l.status)} lead</Link>
+              </p>
+            ))
+          ) : (
+            <p>No associated leads.</p>
+          )}
+        </State>
+        <p>
+          Consent: <Badge>{string(consent)}</Badge>
+        </p>
+        <p>
+          Service window:{" "}
+          {windowOpen
+            ? "Open based on latest loaded inbound message"
+            : "Closed or unverified"}
+        </p>
+        <p>Automation: {string(detail.data?.automation_mode)}</p>
+        <h3>Marketing restrictions</h3>
+        <State query={restrictions}>
+          {restrictions.data?.restrictions.length ? (
+            restrictions.data.restrictions.map((r) => (
+              <p key={string(r.id)}>
+                {string(r.kind || r.restriction_type)} · {string(r.status)}
+              </p>
+            ))
+          ) : (
+            <p>No restrictions returned.</p>
+          )}
+        </State>
+        {staff?.role === "admin" && (
+          <>
+            <h3>Assignment</h3>
+            <Field label="Staff UUID" value={assignee} onChange={setAssignee} />
+            <button
+              className="button"
+              disabled={action.isPending || !/^[0-9a-f-]{36}$/i.test(assignee)}
+              onClick={() =>
+                mutate("POST", "assignment", { assigneeId: assignee })
+              }
+            >
+              Assign
+            </button>
+          </>
+        )}
+        <h3>AI assistance</h3>
+        <p>Suggestions are advisory and never send a message.</p>
+        <div className="head-actions">
+          {[
+            ["draft-reply", "Draft reply"],
+            ["classify", "Classify"],
+            ["summary", "Summarize"],
+            ["extract", "Extract"],
+            ["decision", "Engagement decision"],
+            ["memory", "Refresh memory"],
+          ].map(([kind, label]) => (
+            <button
+              key={kind}
+              className="button"
+              disabled={aiAction.isPending}
+              onClick={() => aiAction.mutate(kind)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {aiAction.isPending && <p>Working…</p>}
+        {aiError && (
+          <p className="alert" role="alert">
+            {aiError}
+          </p>
+        )}
+        {ai && <pre className="result-json">{JSON.stringify(ai, null, 2)}</pre>}
+        <h3>Current and historical memory</h3>
+        <State query={memories}>
+          {memories.data?.length ? (
+            memories.data.map((m) => (
+              <p key={string(m.id)}>
+                <Badge>{string(m.status)}</Badge> {string(m.kind)}:{" "}
+                {string(m.value)}{" "}
+                {Boolean(m.source_message_id) && (
+                  <a href={`#message-${m.source_message_id}`}>Evidence</a>
+                )}
+              </p>
+            ))
+          ) : (
+            <p>No memory available.</p>
+          )}
+        </State>
+        <h3>Engagement decisions</h3>
+        <State query={decisions}>
+          {decisions.data?.length ? (
+            decisions.data.map((d) => (
+              <p key={string(d.id)}>
+                {string(d.action)} ·{" "}
+                {string((d.reason_codes as string[] | undefined)?.join(", "))}
+              </p>
+            ))
+          ) : (
+            <p>No decisions yet.</p>
+          )}
+        </State>
+      </aside>
+    </>
+  );
+}

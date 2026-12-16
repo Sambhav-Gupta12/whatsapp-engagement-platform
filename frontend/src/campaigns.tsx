@@ -1,0 +1,885 @@
+import { useState, type FormEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { apiGet } from "./api";
+import {
+  useAction,
+  useApi,
+  useList,
+  useRecord,
+  Heading,
+  State,
+  Pager,
+  Select,
+  Field,
+  Badge,
+  Notice,
+  Confirm,
+  date,
+  string,
+  uuid,
+  type Row,
+} from "./feature-core";
+import { futureLocalDate, templateMappingComplete } from "./feature-rules";
+
+type Campaign = Row & {
+  id: string;
+  name: string;
+  status: string;
+  segment_id: string;
+  template_id: string;
+  relevance_topic?: string;
+  parameter_map?: Record<string, string>;
+  scheduled_at?: string;
+};
+type Template = {
+  id: string;
+  name: string;
+  approval_status: string;
+  category: string;
+  language_code: string;
+  components: Row[];
+};
+function TemplatePicker({
+  value,
+  onChange,
+  map,
+  onMap,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  map: Record<string, string>;
+  onMap: (m: Record<string, string>) => void;
+}) {
+  const templates = useRecord<{ templates: Template[] }>(
+    "/whatsapp/templates/stored",
+  );
+  const token = useApi();
+  const cache = useQueryClient();
+  const sync = useMutation({
+    mutationFn: () => apiGet("/whatsapp/templates", token),
+    retry: false,
+    onSuccess: () =>
+      void cache.invalidateQueries({
+        queryKey: ["/whatsapp/templates/stored"],
+      }),
+  });
+  const selected = templates.data?.templates.find((t) => t.id === value);
+  const body = selected?.components.find(
+    (c) => String(c.type).toUpperCase() === "BODY",
+  );
+  const placeholders = [
+    ...new Set(
+      String(body?.text || "")
+        .match(/{{\s*[1-9][0-9]*\s*}}/g)
+        ?.map((s) => s.replace(/[^0-9]/g, "")) || [],
+    ),
+  ];
+  return (
+    <div>
+      <h3>Approved marketing template</h3>
+      <button
+        type="button"
+        className="button"
+        disabled={sync.isPending}
+        onClick={() => sync.mutate()}
+      >
+        Sync templates
+      </button>
+      {sync.isError && (
+        <p className="alert" role="alert">
+          {sync.error.message}
+        </p>
+      )}
+      <State query={templates}>
+        {templates.data?.templates.filter(
+          (t) =>
+            t.approval_status.toUpperCase() === "APPROVED" &&
+            t.category.toUpperCase() === "MARKETING",
+        ).length ? (
+          <>
+            <Select
+              label="Approved template"
+              value={value}
+              onChange={onChange}
+              options={[
+                ["", "Select approved template"],
+                ...(templates.data?.templates
+                  .filter(
+                    (t) =>
+                      t.approval_status.toUpperCase() === "APPROVED" &&
+                      t.category.toUpperCase() === "MARKETING",
+                  )
+                  .map(
+                    (t) =>
+                      [t.id, `${t.name} · ${t.language_code}`] as [
+                        string,
+                        string,
+                      ],
+                  ) || []),
+              ]}
+            />
+          </>
+        ) : (
+          <p>
+            No approved marketing templates are stored. Sync templates before
+            creating a campaign.
+          </p>
+        )}
+      </State>
+      {selected && (
+        <>
+          <pre className="result-json">
+            {JSON.stringify(selected.components, null, 2)}
+          </pre>
+          {placeholders.map((key) => (
+            <Select
+              key={key}
+              label={`Body parameter ${key}`}
+              value={map[key] || ""}
+              onChange={(v) => onMap({ ...map, [key]: v })}
+              options={[
+                ["", "Choose source"],
+                ["display_name", "Customer name"],
+                ["phone_e164", "Phone"],
+                ["current_interest", "Current interest"],
+                ["current_requirement", "Current requirement"],
+              ]}
+            />
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+function CampaignForm({
+  campaign,
+  recurring = false,
+}: {
+  campaign?: Campaign;
+  recurring?: boolean;
+}) {
+  const navigate = useNavigate();
+  const [name, setName] = useState(campaign?.name || "");
+  const [segment, setSegment] = useState(campaign?.segment_id || "");
+  const [template, setTemplate] = useState(campaign?.template_id || "");
+  const [map, setMap] = useState<Record<string, string>>(
+    campaign?.parameter_map || {},
+  );
+  const [topic, setTopic] = useState(campaign?.relevance_topic || "");
+  const [dailyTime, setDailyTime] = useState(
+    String(campaign?.daily_time || "09:00"),
+  );
+  const [timezone, setTimezone] = useState(
+    String(campaign?.timezone || "Asia/Kolkata"),
+  );
+  const [target, setTarget] = useState(String(campaign?.max_recipients || 500));
+  const [startDate, setStartDate] = useState(
+    String(campaign?.start_date || ""),
+  );
+  const [endDate, setEndDate] = useState(String(campaign?.end_date || ""));
+  const segments = useRecord<{ segments: Row[] }>("/segments");
+  const templates = useRecord<{ templates: Template[] }>(
+    "/whatsapp/templates/stored",
+  );
+  const templateReady = templateMappingComplete(
+    templates.data?.templates.find((t) => t.id === template),
+    map,
+  );
+  const action = useAction([
+    "/campaigns",
+    "/campaigns/recurring",
+    ...(campaign
+      ? [`/campaigns/${campaign.id}`, `/campaigns/recurring/${campaign.id}`]
+      : []),
+  ]);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (
+      !uuid.test(template) ||
+      !templateReady ||
+      (recurring && !!endDate && !!startDate && endDate < startDate)
+    )
+      return;
+    const body = {
+      name: name.trim(),
+      segmentId: segment,
+      templateId: template,
+      parameterMap: map,
+      ...(topic.trim() && { relevanceTopic: topic.trim() }),
+      ...(recurring
+        ? {
+            dailyTime,
+            timezone,
+            maxRecipients: Number(target),
+            startDate: startDate || null,
+            endDate: endDate || null,
+          }
+        : {}),
+      ...(campaign && recurring
+        ? { expectedVersion: Number(campaign.version) }
+        : {}),
+    };
+    action.mutate(
+      {
+        method: campaign ? "PUT" : "POST",
+        path: recurring
+          ? campaign
+            ? `/campaigns/recurring/${campaign.id}`
+            : "/campaigns/recurring"
+          : campaign
+            ? `/campaigns/${campaign.id}`
+            : "/campaigns",
+        body,
+      },
+      {
+        onSuccess: (data) =>
+          navigate(
+            recurring
+              ? `/recurring-campaigns/${campaign?.id || data.id}`
+              : `/campaigns/${campaign?.id || data.id}`,
+          ),
+      },
+    );
+  };
+  return (
+    <form className="panel feature-form" onSubmit={submit}>
+      <h2>
+        {campaign ? "Edit" : "Create"}{" "}
+        {recurring ? "recurring campaign" : "campaign"}
+      </h2>
+      <Field label="Campaign name" value={name} onChange={setName} required />
+      <State query={segments}>
+        <Select
+          label="Audience segment"
+          value={segment}
+          onChange={setSegment}
+          options={[
+            ["", "Choose segment"],
+            ...(segments.data?.segments
+              .filter((s) => s.status === "active")
+              .map((s) => [String(s.id), String(s.name)] as [string, string]) ||
+              []),
+          ]}
+        />
+      </State>
+      <TemplatePicker
+        value={template}
+        onChange={(v) => {
+          setTemplate(v);
+          setMap({});
+        }}
+        map={map}
+        onMap={setMap}
+      />
+      <Field
+        label="Relevance topic (optional)"
+        value={topic}
+        onChange={setTopic}
+      />
+      {recurring && (
+        <>
+          <Field
+            label="Daily time"
+            value={dailyTime}
+            onChange={setDailyTime}
+            type="time"
+            required
+          />
+          <Field
+            label="IANA timezone"
+            value={timezone}
+            onChange={setTimezone}
+            required
+          />
+          <Field
+            label="Daily recipient ceiling"
+            value={target}
+            onChange={setTarget}
+            type="number"
+            required
+            min="1"
+          />
+          <Field
+            label="Start date (optional)"
+            value={startDate}
+            onChange={setStartDate}
+            type="date"
+          />
+          <Field
+            label="End date (optional)"
+            value={endDate}
+            onChange={setEndDate}
+            type="date"
+          />
+          {startDate && endDate && endDate < startDate && (
+            <p className="alert" role="alert">
+              End date must follow start date.
+            </p>
+          )}
+          <p>
+            Configured target is a ceiling. Eligibility, capacity, accepted
+            sends, and delivery are separate outcomes.
+          </p>
+        </>
+      )}
+      <button
+        className="button primary"
+        disabled={
+          action.isPending ||
+          !name.trim() ||
+          !uuid.test(segment) ||
+          !uuid.test(template) ||
+          !templateReady ||
+          (recurring && !!endDate && !!startDate && endDate < startDate)
+        }
+      >
+        {recurring ? "Save configuration" : "Save draft"}
+      </button>
+      {template && !templateReady && (
+        <p className="alert">
+          Select an approved marketing template and map every required body
+          parameter.
+        </p>
+      )}
+      <Notice action={action} />
+    </form>
+  );
+}
+export function CampaignsPage() {
+  const [page, setPage] = useState(1);
+  const [scope, setScope] = useState("mock");
+  const list = useList<Campaign>("/campaigns", { page, pageSize: 25 });
+  const end = new Date();
+  end.setUTCHours(0, 0, 0, 0);
+  end.setUTCDate(end.getUTCDate() + 1);
+  const start = new Date(end);
+  start.setUTCDate(start.getUTCDate() - 90);
+  const analytics = useRecord<{ items: Row[] }>("/analytics/campaigns", true, {
+    start: start.toISOString().slice(0, 10),
+    end: end.toISOString().slice(0, 10),
+    timezone: "UTC",
+    scope,
+    page: 1,
+    pageSize: 100,
+  });
+  const byId = new Map(
+    (analytics.data?.items || []).map((item) => [String(item.id), item]),
+  );
+  return (
+    <>
+      <Heading
+        title="Campaigns"
+        description="Approved template outreach and actual dispatch outcomes"
+        action={
+          <Link className="button primary" to="/campaigns/new">
+            Create campaign
+          </Link>
+        }
+      />
+      <section className="panel">
+        <div className="filter-row">
+          <Select
+            label="Send mode"
+            value={scope}
+            onChange={setScope}
+            options={[
+              ["mock", "Simulated mock"],
+              ["live", "Live evidence"],
+            ]}
+          />
+          <p>
+            Lifetime outcomes for campaigns created in the last 90 days; older
+            campaign metrics are available in detail.
+          </p>
+        </div>
+        {analytics.isError && (
+          <p className="alert" role="alert">
+            Campaign metrics unavailable: {analytics.error.message}
+          </p>
+        )}
+        <State query={list}>
+          {list.data?.items.length ? (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Campaign</th>
+                    <th>Status</th>
+                    <th>Segment</th>
+                    <th>Template</th>
+                    <th>Scheduled</th>
+                    <th>Recipients</th>
+                    <th>Accepted</th>
+                    <th>Delivered</th>
+                    <th>Uncertain</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.data.items.map((c) => (
+                    <tr key={c.id}>
+                      <td>
+                        <Link to={`/campaigns/${c.id}`}>{c.name}</Link>
+                      </td>
+                      <td>
+                        <Badge>{c.status}</Badge>
+                      </td>
+                      <td>{c.segment_id}</td>
+                      <td>{c.template_id}</td>
+                      <td>{date(c.scheduled_at)}</td>
+                      <td>{string(byId.get(c.id)?.recipient_count)}</td>
+                      <td>{string(byId.get(c.id)?.accepted)}</td>
+                      <td>{string(byId.get(c.id)?.delivered)}</td>
+                      <td>{string(byId.get(c.id)?.uncertain)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p>No campaigns.</p>
+          )}
+        </State>
+        <Pager
+          page={page}
+          total={list.data?.total || 0}
+          pageSize={25}
+          onPage={setPage}
+        />
+      </section>
+    </>
+  );
+}
+export function CampaignCreatePage() {
+  return (
+    <>
+      <Heading
+        title="Create campaign"
+        description="Choose an audience and approved template"
+      />
+      <CampaignForm />
+    </>
+  );
+}
+export function CampaignPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const detail = useRecord<Campaign>(`/campaigns/${id}`);
+  const preview = useRecord<Row>(`/campaigns/${id}/dry-run`);
+  const [scope, setScope] = useState("mock");
+  const createdAt = Date.parse(String(detail.data?.created_at || ""));
+  const analytics = useRecord<{ campaign: Row }>(
+    `/analytics/campaigns/${id}`,
+    Number.isFinite(createdAt),
+    Number.isFinite(createdAt)
+      ? {
+          start: new Date(createdAt).toISOString(),
+          end: new Date(createdAt + 86400000).toISOString(),
+          scope,
+        }
+      : undefined,
+  );
+  const metrics = analytics.data?.campaign;
+  const [page, setPage] = useState(1);
+  const recipients = useList<Row>(`/campaigns/${id}/recipients`, {
+    page,
+    pageSize: 25,
+  });
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [edit, setEdit] = useState(false);
+  const action = useAction([
+    "/campaigns",
+    `/campaigns/${id}`,
+    `/campaigns/${id}/recipients`,
+    `/campaigns/${id}/dry-run`,
+    `/analytics/campaigns/${id}`,
+  ]);
+  const run = (suffix: string, body?: Row) => {
+    if (!action.isPending)
+      action.mutate({
+        method: "POST",
+        path: `/campaigns/${id}/${suffix}`,
+        body,
+      });
+  };
+  return (
+    <>
+      <Heading
+        title={detail.data?.name || "Campaign"}
+        description="Lifecycle, eligibility and recipient evidence"
+        action={
+          <Link className="button" to="/campaigns">
+            All campaigns
+          </Link>
+        }
+      />
+      <State query={detail}>
+        <div className="feature-grid">
+          <section className="panel">
+            <h2>Summary</h2>
+            <p>
+              Status: <Badge>{string(detail.data?.status)}</Badge>
+            </p>
+            <p>Scheduled: {date(detail.data?.scheduled_at)}</p>
+            <p>Segment: {string(detail.data?.segment_id)}</p>
+            <p>Template: {string(detail.data?.template_id)}</p>
+            <p>Relevance topic: {string(detail.data?.relevance_topic)}</p>
+            <div className="head-actions">
+              {detail.data?.status === "draft" && (
+                <>
+                  <button className="button" onClick={() => setEdit(!edit)}>
+                    Edit draft
+                  </button>
+                  <Confirm
+                    label="Delete draft"
+                    disabled={action.isPending}
+                    onConfirm={() =>
+                      action.mutate(
+                        { method: "DELETE", path: `/campaigns/${id}` },
+                        { onSuccess: () => navigate("/campaigns") },
+                      )
+                    }
+                  />
+                </>
+              )}
+              {detail.data?.status === "scheduled" && (
+                <Confirm
+                  label="Pause campaign"
+                  disabled={action.isPending}
+                  onConfirm={() => run("pause")}
+                />
+              )}
+              {detail.data?.status === "paused" && (
+                <Confirm
+                  label="Resume campaign"
+                  disabled={action.isPending}
+                  onConfirm={() => run("resume")}
+                />
+              )}
+              {["scheduled", "paused"].includes(detail.data?.status || "") && (
+                <Confirm
+                  label="Cancel campaign"
+                  disabled={action.isPending}
+                  onConfirm={() => run("cancel")}
+                />
+              )}
+            </div>
+            <Notice action={action} />
+          </section>
+          <section className="panel">
+            <h2>Eligibility preview</h2>
+            <State query={preview}>
+              <pre className="result-json">
+                {JSON.stringify(preview.data, null, 2)}
+              </pre>
+            </State>
+            <p>
+              Preview is a point-in-time estimate. Dispatch rechecks policy.
+            </p>
+            {detail.data?.status === "draft" && (
+              <div className="feature-form">
+                <Field
+                  label="Schedule time"
+                  value={scheduledAt}
+                  onChange={setScheduledAt}
+                  type="datetime-local"
+                  min={new Date(Date.now() + 60000).toISOString().slice(0, 16)}
+                />
+                <Confirm
+                  label="Schedule campaign"
+                  disabled={
+                    !scheduledAt ||
+                    !futureLocalDate(scheduledAt) ||
+                    action.isPending
+                  }
+                  onConfirm={() =>
+                    run("schedule", {
+                      scheduledAt: new Date(scheduledAt).toISOString(),
+                    })
+                  }
+                />
+              </div>
+            )}
+          </section>
+          <section className="panel">
+            <h2>Analytics</h2>
+            <Select
+              label="Send mode"
+              value={scope}
+              onChange={setScope}
+              options={[
+                ["mock", "Simulated mock"],
+                ["live", "Live evidence"],
+              ]}
+            />
+            <State query={analytics}>
+              {metrics && (
+                <div className="metric-list">
+                  {[
+                    ["Recipient records", "recipient_count"],
+                    ["Eligible now", "eligible"],
+                    ["Pending", "pending"],
+                    ["Deferred", "deferred"],
+                    ["Suppressed", "suppressed"],
+                    ["Failed recipients", "failed_recipients"],
+                    ["Reserved", "reserved"],
+                    ["Accepted", "accepted"],
+                    ["Delivered", "delivered"],
+                    ["Read", "read_count"],
+                    ["Uncertain", "uncertain"],
+                    ["Responses", "responding_customers"],
+                  ].map(([label, key]) => (
+                    <div key={key}>
+                      <span>{label}</span>
+                      <strong>{string(metrics[key])}</strong>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {metrics && (
+                <p>
+                  Suppression reasons:{" "}
+                  {JSON.stringify(metrics.suppression_reasons || {})}
+                </p>
+              )}
+            </State>
+          </section>
+        </div>
+        {edit && detail.data?.status === "draft" && (
+          <CampaignForm campaign={detail.data} />
+        )}
+        <section className="panel">
+          <h2>Recipients</h2>
+          <State query={recipients}>
+            {recipients.data?.items.length ? (
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Customer</th>
+                      <th>Recipient state</th>
+                      <th>Outcome code</th>
+                      <th>Message state</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recipients.data.items.map((r) => (
+                      <tr key={string(r.id)}>
+                        <td>
+                          <Link to={`/customers/${r.customer_id}`}>
+                            {string(r.customer_id)}
+                          </Link>
+                        </td>
+                        <td>
+                          <Badge>{string(r.status)}</Badge>
+                        </td>
+                        <td>{string(r.outcome_code)}</td>
+                        <td>
+                          <Badge>
+                            {string((r.messages as Row | null)?.status)}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p>No recipients yet.</p>
+            )}
+          </State>
+          <Pager
+            page={page}
+            total={recipients.data?.total || 0}
+            pageSize={25}
+            onPage={setPage}
+          />
+        </section>
+      </State>
+    </>
+  );
+}
+export function RecurringPage() {
+  const [page, setPage] = useState(1);
+  const list = useList<Campaign>("/campaigns/recurring", {
+    page,
+    pageSize: 25,
+  });
+  return (
+    <>
+      <Heading
+        title="Recurring campaigns"
+        description="Daily configuration; worker execution remains authoritative"
+        action={
+          <Link className="button primary" to="/recurring-campaigns/new">
+            New recurrence
+          </Link>
+        }
+      />
+      <section className="panel">
+        <State query={list}>
+          {list.data?.items.length ? (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Status</th>
+                    <th>Daily time</th>
+                    <th>Timezone</th>
+                    <th>Target ceiling</th>
+                    <th>Next execution</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.data.items.map((c) => (
+                    <tr key={c.id}>
+                      <td>
+                        <Link to={`/recurring-campaigns/${c.id}`}>
+                          {c.name}
+                        </Link>
+                      </td>
+                      <td>
+                        <Badge>{c.status}</Badge>
+                      </td>
+                      <td>{string(c.daily_time)}</td>
+                      <td>{string(c.timezone)}</td>
+                      <td>{string(c.max_recipients)}</td>
+                      <td>{date(c.next_run_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p>No recurring campaigns.</p>
+          )}
+        </State>
+        <Pager
+          page={page}
+          total={list.data?.total || 0}
+          pageSize={25}
+          onPage={setPage}
+        />
+      </section>
+    </>
+  );
+}
+export function RecurringCreatePage() {
+  return (
+    <>
+      <Heading title="Create recurring campaign" />
+      <CampaignForm recurring />
+    </>
+  );
+}
+export function RecurringDetailPage() {
+  const { id } = useParams();
+  const detail = useRecord<Campaign>(`/campaigns/recurring/${id}`);
+  const [page, setPage] = useState(1);
+  const [edit, setEdit] = useState(false);
+  const occurrences = useList<Row>(`/campaigns/recurring/${id}/occurrences`, {
+    page,
+    pageSize: 25,
+  });
+  const action = useAction([
+    "/campaigns/recurring",
+    `/campaigns/recurring/${id}`,
+  ]);
+  const change = (status: string) =>
+    action.mutate({
+      method: "POST",
+      path: `/campaigns/recurring/${id}/${status}`,
+      body: { expectedVersion: Number(detail.data?.version) },
+    });
+  return (
+    <>
+      <Heading
+        title={detail.data?.name || "Recurring campaign"}
+        action={
+          <Link className="button" to="/recurring-campaigns">
+            All recurrences
+          </Link>
+        }
+      />
+      <State query={detail}>
+        <section className="panel">
+          <p>
+            Status: <Badge>{string(detail.data?.status)}</Badge> · Version{" "}
+            {string(detail.data?.version)}
+          </p>
+          <p>
+            Daily target ceiling: {string(detail.data?.max_recipients)} ·{" "}
+            {string(detail.data?.daily_time)} {string(detail.data?.timezone)}
+          </p>
+          <p>
+            Next execution: {date(detail.data?.next_run_at)} · Last execution:{" "}
+            {date(detail.data?.last_run_at)}
+          </p>
+          <p>
+            Eligible audience, operational capacity, accepted sends and deferred
+            outcomes are determined by backend policy and worker execution.
+          </p>
+          <div className="head-actions">
+            {detail.data?.status !== "disabled" && (
+              <button className="button" onClick={() => setEdit(!edit)}>
+                Edit
+              </button>
+            )}
+            {detail.data?.status === "active" && (
+              <Confirm
+                label="Pause recurrence"
+                disabled={action.isPending}
+                onConfirm={() => change("pause")}
+              />
+            )}
+            {detail.data?.status === "paused" && (
+              <Confirm
+                label="Resume recurrence"
+                disabled={action.isPending}
+                onConfirm={() => change("resume")}
+              />
+            )}
+            {detail.data?.status !== "disabled" && (
+              <Confirm
+                label="Disable recurrence"
+                disabled={action.isPending}
+                onConfirm={() => change("disable")}
+              />
+            )}
+          </div>
+          <Notice action={action} />
+        </section>
+        {edit && detail.data && (
+          <CampaignForm campaign={detail.data} recurring />
+        )}
+        <section className="panel">
+          <h2>Execution history</h2>
+          <State query={occurrences}>
+            {occurrences.data?.items.length ? (
+              occurrences.data.items.map((o) => (
+                <div className="list-row" key={string(o.id)}>
+                  <Link to={`/campaigns/${o.id}`}>
+                    {string(o.occurrence_local_date)} · {string(o.name)}
+                  </Link>{" "}
+                  <Badge>{string(o.status)}</Badge>
+                  <p>
+                    {string(o.recurrence_outcome_code)} · {date(o.scheduled_at)}
+                  </p>
+                </div>
+              ))
+            ) : (
+              <p>No executions recorded.</p>
+            )}
+          </State>
+          <Pager
+            page={page}
+            total={occurrences.data?.total || 0}
+            pageSize={25}
+            onPage={setPage}
+          />
+        </section>
+      </State>
+    </>
+  );
+}

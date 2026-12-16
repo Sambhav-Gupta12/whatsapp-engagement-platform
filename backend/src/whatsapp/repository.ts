@@ -208,6 +208,17 @@ export class WhatsAppRepository {
       );
     }
   }
+
+  async storedTemplates(businessAccountId: string) {
+    const result = await this.db
+      .from('whatsapp_templates')
+      .select(
+        'id,name,language_code,category,approval_status,components,synced_at',
+      )
+      .eq('business_account_id', businessAccountId)
+      .order('name', { ascending: true });
+    return unwrap(result) ?? [];
+  }
 }
 
 export function createWhatsAppRepository(url: string, secretKey: string) {

@@ -1,5 +1,7 @@
 # Campaigns and scheduling (Phase 4)
 
+For frontend template selection, admin-only `GET /api/v1/whatsapp/templates/stored` lists stored templates with local UUIDs and approval/component data. Campaign and recurring mutations require those local UUIDs. `GET /api/v1/whatsapp/templates` still syncs from Meta and returns provider definitions; it is an explicit user action in the frontend.
+
 ## Phase 7.5I daily recurring campaigns
 
 Admins can create, list, read, replace, pause, resume, disable, and inspect occurrences under `/api/v1/campaigns/recurring`. A configuration stores a daily `HH:mm` time, IANA timezone, active segment, approved marketing template, optional relevance topic, parameter map, date bounds, and `maxRecipients` (default 500, maximum 5000). Updates and state changes require `expectedVersion`. The worker atomically generates at most one campaign per configuration and local date. It allows one run within two hours of the due time; older missed runs are recorded and skipped, with the next run moved to the future. Pausing prevents generation; resuming calculates the next future local time. Disabling is terminal. The existing campaign recipient jobs still recheck policy at dispatch.

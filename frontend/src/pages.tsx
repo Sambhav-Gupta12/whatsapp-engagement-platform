@@ -49,6 +49,17 @@ import {
 } from "lucide-react";
 import { apiGet, type Overview, type Trends, type Campaigns } from "./api";
 import { useAuth } from "./auth";
+import { InboxPage } from "./inbox";
+import { CustomersPage, CustomerPage, SegmentsPage } from "./customers";
+import {
+  CampaignsPage,
+  CampaignCreatePage,
+  CampaignPage,
+  RecurringPage,
+  RecurringCreatePage,
+  RecurringDetailPage,
+} from "./campaigns";
+import { LeadsPage, LeadPage, FollowUpsPage } from "./crm";
 const nav = [
   ["/", "Overview", LayoutDashboard, true],
   ["/inbox", "Inbox", Inbox, false],
@@ -315,19 +326,68 @@ function Shell() {
             path="/"
             element={staff?.role === "admin" ? <Dashboard /> : <AgentHome />}
           />
-          {nav.slice(1).map(([path, label, , admin]) => (
-            <Route
-              key={path}
-              path={path}
-              element={
-                admin && staff?.role !== "admin" ? (
-                  <Forbidden />
-                ) : (
-                  <Placeholder title={label} />
-                )
-              }
-            />
-          ))}
+          <Route path="/inbox" element={<InboxPage />} />
+          <Route path="/inbox/:id" element={<InboxPage />} />
+          <Route path="/customers" element={<CustomersPage />} />
+          <Route path="/customers/:id" element={<CustomerPage />} />
+          <Route path="/segments" element={<SegmentsPage />} />
+          <Route path="/leads" element={<LeadsPage />} />
+          <Route path="/leads/:id" element={<LeadPage />} />
+          <Route path="/follow-ups" element={<FollowUpsPage />} />
+          <Route
+            path="/campaigns"
+            element={
+              staff?.role === "admin" ? <CampaignsPage /> : <Forbidden />
+            }
+          />
+          <Route
+            path="/campaigns/new"
+            element={
+              staff?.role === "admin" ? <CampaignCreatePage /> : <Forbidden />
+            }
+          />
+          <Route
+            path="/campaigns/:id"
+            element={staff?.role === "admin" ? <CampaignPage /> : <Forbidden />}
+          />
+          <Route
+            path="/recurring-campaigns"
+            element={
+              staff?.role === "admin" ? <RecurringPage /> : <Forbidden />
+            }
+          />
+          <Route
+            path="/recurring-campaigns/new"
+            element={
+              staff?.role === "admin" ? <RecurringCreatePage /> : <Forbidden />
+            }
+          />
+          <Route
+            path="/recurring-campaigns/:id"
+            element={
+              staff?.role === "admin" ? <RecurringDetailPage /> : <Forbidden />
+            }
+          />
+          {nav
+            .slice(1)
+            .filter(([path]) =>
+              ["/analytics", "/knowledge", "/operations", "/settings"].includes(
+                path,
+              ),
+            )
+            .map(([path, label, , admin]) => (
+              <Route
+                key={path}
+                path={path}
+                element={
+                  admin && staff?.role !== "admin" ? (
+                    <Forbidden />
+                  ) : (
+                    <Placeholder title={label} />
+                  )
+                }
+              />
+            ))}
           <Route path="*" element={<Placeholder title="Page not found" />} />
         </Routes>
       </main>
@@ -461,6 +521,22 @@ function Dashboard() {
         signal,
       ),
   });
+  const review = useQuery({
+    queryKey: ["human-review"],
+    queryFn: ({ signal }) =>
+      apiGet<{ total: number }>(
+        "/conversations",
+        token,
+        {
+          page: 1,
+          pageSize: 1,
+          status: "open",
+          automationMode: "human",
+          unreadOnly: "true",
+        },
+        signal,
+      ),
+  });
   const data = overview.data!;
   if (overview.isPending)
     return (
@@ -507,7 +583,7 @@ function Dashboard() {
           <Link className="button" to="/inbox">
             View inbox
           </Link>
-          <Link className="button primary" to="/campaigns">
+          <Link className="button primary" to="/campaigns/new">
             Create campaign
           </Link>
         </div>
@@ -831,7 +907,7 @@ function Dashboard() {
                 {campaigns.data.items.map((c) => (
                   <tr key={c.id}>
                     <td>
-                      <Link to="/campaigns">{c.name}</Link>
+                      <Link to={`/campaigns/${c.id}`}>{c.name}</Link>
                     </td>
                     <td>
                       <span className={`status-pill ${c.status.toLowerCase()}`}>
@@ -857,8 +933,16 @@ function Dashboard() {
             <h3>
               <UserCircle2 size={17} aria-hidden="true" /> Human review
             </h3>
-            <p>Conversation review queue is planned for Part 2.</p>
-            <Link to="/inbox">Open inbox</Link>
+            <p>
+              {review?.isPending
+                ? "Loading review queue…"
+                : review?.isError
+                  ? "Review queue unavailable."
+                  : `${format(review?.data?.total)} open human conversations with unread messages.`}
+            </p>
+            <Link to="/inbox?status=open&automationMode=human&unreadOnly=true">
+              Open review queue
+            </Link>
           </div>
           <div>
             <h3>

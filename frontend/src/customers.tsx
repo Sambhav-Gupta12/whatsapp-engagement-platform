@@ -1,0 +1,849 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useAuth } from "./auth";
+import { consentEvidenceValid } from "./feature-rules";
+import {
+  useAction,
+  useList,
+  useRecord,
+  Heading,
+  State,
+  Pager,
+  Select,
+  Search,
+  Field,
+  Badge,
+  Notice,
+  Confirm,
+  date,
+  string,
+  uuid,
+  type Row,
+} from "./feature-core";
+
+type Customer = Row & {
+  id: string;
+  display_name: string;
+  phone_e164: string;
+  consent_status: string;
+  status: string;
+  is_test: boolean;
+  tags?: unknown[];
+  interests?: string[];
+  segment_ids?: string[];
+};
+function CustomerForm({
+  customer,
+  onDone,
+}: {
+  customer?: Customer;
+  onDone: () => void;
+}) {
+  const [name, setName] = useState(customer?.display_name || "");
+  const [phone, setPhone] = useState(customer?.phone_e164 || "");
+  const [language, setLanguage] = useState(
+    String(customer?.preferred_language || ""),
+  );
+  const [tags, setTags] = useState(
+    (customer?.tags || [])
+      .map((t) => (typeof t === "string" ? t : String((t as Row).name)))
+      .join(", "),
+  );
+  const [interests, setInterests] = useState(
+    (customer?.interests || []).join(", "),
+  );
+  const [test, setTest] = useState(customer?.is_test ?? true);
+  const [status, setStatus] = useState(customer?.status || "active");
+  const action = useAction([
+    "/customers",
+    ...(customer ? [`/customers/${customer.id}`] : []),
+  ]);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (action.isPending) return;
+    action.mutate(
+      {
+        method: customer ? "PUT" : "POST",
+        path: customer ? `/customers/${customer.id}` : "/customers",
+        body: {
+          phone,
+          displayName: name.trim(),
+          preferredLanguage: language || null,
+          preferences: customer?.preferences || {},
+          tags: tags
+            .split(",")
+            .map((v) => v.trim())
+            .filter(Boolean),
+          interests: interests
+            .split(",")
+            .map((v) => v.trim())
+            .filter(Boolean),
+          isTest: test,
+          ...(customer ? { status } : {}),
+        },
+      },
+      { onSuccess: onDone },
+    );
+  };
+  return (
+    <form className="panel feature-form" onSubmit={submit}>
+      <h2>{customer ? "Edit customer" : "Create customer"}</h2>
+      <Field label="Name" value={name} onChange={setName} required />
+      <Field label="Phone" value={phone} onChange={setPhone} required />
+      <Select
+        label="Language"
+        value={language}
+        onChange={setLanguage}
+        options={[
+          ["", "Unspecified"],
+          ["en", "English"],
+          ["hi", "Hindi"],
+          ["hinglish", "Hinglish"],
+        ]}
+      />
+      <Field label="Tags (comma separated)" value={tags} onChange={setTags} />
+      <Field
+        label="Interests (comma separated)"
+        value={interests}
+        onChange={setInterests}
+      />
+      {customer && (
+        <Select
+          label="Status"
+          value={status}
+          onChange={setStatus}
+          options={[
+            ["active", "Active"],
+            ["archived", "Archived"],
+          ]}
+        />
+      )}
+      <label className="field checkbox">
+        <input
+          type="checkbox"
+          checked={test}
+          onChange={(e) => setTest(e.target.checked)}
+        />
+        Test customer
+      </label>
+      <button className="button primary" disabled={action.isPending}>
+        {action.isPending ? "Saving…" : "Save customer"}
+      </button>
+      <Notice action={action} />
+    </form>
+  );
+}
+export function CustomersPage() {
+  const { staff } = useAuth();
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [consent, setConsent] = useState("");
+  const [segment, setSegment] = useState("");
+  const [form, setForm] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const list = useList<Customer>("/customers", {
+    page,
+    pageSize: 25,
+    ...(search && { search }),
+    ...(status && { status }),
+    ...(consent && { consent }),
+    ...(uuid.test(segment) && { segmentId: segment }),
+  });
+  return (
+    <>
+      <Heading
+        title="Customers"
+        description="Profiles, consent and communication context"
+        action={
+          staff?.role === "admin" && (
+            <div className="head-actions">
+              <button
+                className="button"
+                onClick={() => setImportOpen(!importOpen)}
+              >
+                Import CSV
+              </button>
+              <button className="button primary" onClick={() => setForm(!form)}>
+                New customer
+              </button>
+            </div>
+          )
+        }
+      />
+      {form && <CustomerForm onDone={() => setForm(false)} />}
+      {importOpen && <CsvImport />}
+      <div className="filter-row">
+        <Search
+          value={search}
+          onChange={(v) => {
+            setSearch(v);
+            setPage(1);
+          }}
+          label="Search name or phone"
+        />
+        <Select
+          label="Status"
+          value={status}
+          onChange={(v) => {
+            setStatus(v);
+            setPage(1);
+          }}
+          options={[
+            ["", "All"],
+            ["active", "Active"],
+            ["archived", "Archived"],
+          ]}
+        />
+        <Select
+          label="Consent"
+          value={consent}
+          onChange={(v) => {
+            setConsent(v);
+            setPage(1);
+          }}
+          options={[
+            ["", "All"],
+            ["granted", "Granted"],
+            ["revoked", "Revoked"],
+            ["unknown", "Unknown"],
+          ]}
+        />
+        <Field label="Segment ID" value={segment} onChange={setSegment} />
+      </div>
+      <section className="panel">
+        <State query={list}>
+          {list.data?.items.length ? (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Phone</th>
+                    <th>Status</th>
+                    <th>Consent</th>
+                    <th>Tags</th>
+                    <th>Updated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.data.items.map((c) => (
+                    <tr key={c.id}>
+                      <td>
+                        <Link to={`/customers/${c.id}`}>{c.display_name}</Link>
+                      </td>
+                      <td>{c.phone_e164}</td>
+                      <td>
+                        <Badge>{c.status}</Badge>
+                      </td>
+                      <td>
+                        <Badge>{c.consent_status}</Badge>
+                      </td>
+                      <td>
+                        {(c.tags || [])
+                          .map((t) =>
+                            typeof t === "string" ? t : String((t as Row).name),
+                          )
+                          .join(", ") || "—"}
+                      </td>
+                      <td>{date(c.updated_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p>No customers match these filters.</p>
+          )}
+        </State>
+        <Pager
+          page={page}
+          total={list.data?.total || 0}
+          pageSize={25}
+          onPage={setPage}
+        />
+      </section>
+    </>
+  );
+}
+function CsvImport() {
+  const [file, setFile] = useState<File | null>(null);
+  const [country, setCountry] = useState("");
+  const [test, setTest] = useState(true);
+  const [result, setResult] = useState<Row | null>(null);
+  const [error, setError] = useState("");
+  const action = useAction(["/customers"]);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!file || action.isPending) return;
+    if (file.size > 200 * 1024) {
+      setError("CSV must be at most 200 KB.");
+      return;
+    }
+    const body = await file.text();
+    const lines = body.split(/\r?\n/).filter(Boolean);
+    if (!/^(?:\uFEFF)?phone,display_name(?:,|$)/.test(lines[0] || "")) {
+      setError("CSV must start with phone,display_name headers.");
+      return;
+    }
+    if (lines.length > 501) {
+      setError("CSV supports at most 500 rows.");
+      return;
+    }
+    setError("");
+    action.mutate(
+      {
+        method: "POST",
+        path: "/customers/import",
+        body,
+        contentType: "text/csv",
+        params: {
+          ...(country && { defaultCountry: country }),
+          isTest: String(test),
+        },
+      },
+      { onSuccess: (data) => setResult(data) },
+    );
+  };
+  return (
+    <form className="panel feature-form" onSubmit={submit}>
+      <h2>Import customers</h2>
+      <label className="field">
+        CSV file
+        <input
+          type="file"
+          accept=".csv,text/csv"
+          required
+          onChange={(e) => setFile(e.target.files?.[0] || null)}
+        />
+      </label>
+      <Field
+        label="Default country code (optional)"
+        value={country}
+        onChange={setCountry}
+      />
+      <label className="field checkbox">
+        <input
+          type="checkbox"
+          checked={test}
+          onChange={(e) => setTest(e.target.checked)}
+        />
+        Mark imported customers as test
+      </label>
+      <p>
+        Requires phone,display_name. Up to 500 rows and 200 KB. Import does not
+        grant consent.
+      </p>
+      <button className="button primary" disabled={action.isPending}>
+        Import
+      </button>
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+      <Notice action={action} />
+      {result && (
+        <pre className="result-json">{JSON.stringify(result, null, 2)}</pre>
+      )}
+    </form>
+  );
+}
+function ContactPreferencesForm({
+  customerId,
+  current,
+}: {
+  customerId: string;
+  current: Row;
+}) {
+  const [timezone, setTimezone] = useState(String(current.timezone || ""));
+  const [days, setDays] = useState<number[]>(
+    Array.isArray(current.days) ? (current.days as number[]) : [],
+  );
+  const [start, setStart] = useState(String(current.start || ""));
+  const [end, setEnd] = useState(String(current.end || ""));
+  const action = useAction([
+    `/customers/${customerId}/contact-preferences`,
+    `/customers/${customerId}/activities`,
+  ]);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (action.isPending) return;
+    action.mutate({
+      method: "PUT",
+      path: `/customers/${customerId}/contact-preferences`,
+      body: {
+        timezone: timezone.trim() || null,
+        days: days.length ? days : null,
+        start: start || null,
+        end: end || null,
+      },
+    });
+  };
+  return (
+    <form className="feature-form" onSubmit={submit}>
+      <Field
+        label="Timezone (blank uses business default)"
+        value={timezone}
+        onChange={setTimezone}
+      />
+      <div
+        className="filter-row"
+        role="group"
+        aria-label="Allowed contact days"
+      >
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(
+          (label, index) => (
+            <label className="field checkbox" key={label}>
+              <input
+                type="checkbox"
+                checked={days.includes(index + 1)}
+                onChange={(e) =>
+                  setDays(
+                    e.target.checked
+                      ? [...days, index + 1].sort()
+                      : days.filter((d) => d !== index + 1),
+                  )
+                }
+              />
+              {label}
+            </label>
+          ),
+        )}
+      </div>
+      <Field
+        label="Start time (optional)"
+        value={start}
+        onChange={setStart}
+        type="time"
+      />
+      <Field
+        label="End time (optional)"
+        value={end}
+        onChange={setEnd}
+        type="time"
+      />
+      <button className="button" disabled={action.isPending}>
+        Save contact preferences
+      </button>
+      <Notice action={action} />
+    </form>
+  );
+}
+export function CustomerPage() {
+  const { id } = useParams();
+  const { staff } = useAuth();
+  const navigate = useNavigate();
+  const detail = useRecord<{ customer: Customer }>(`/customers/${id}`);
+  const customer = detail.data?.customer;
+  const consent = useRecord<{ events: Row[] }>(`/customers/${id}/consent`);
+  const restrictions = useRecord<{ restrictions: Row[] }>(
+    `/customers/${id}/marketing-restrictions`,
+  );
+  const preferences = useRecord<{ contactPreferences: Row }>(
+    `/customers/${id}/contact-preferences`,
+  );
+  const activities = useList<Row>(`/customers/${id}/activities`, {
+    page: 1,
+    pageSize: 25,
+  });
+  const messages = useList<Row>(`/customers/${id}/messages`, {
+    page: 1,
+    pageSize: 25,
+  });
+  const leads = useList<Row>("/leads", {
+    page: 1,
+    pageSize: 25,
+    customerId: id || "",
+  });
+  const followUps = useList<Row>("/follow-ups", {
+    page: 1,
+    pageSize: 25,
+    customerId: id || "",
+  });
+  const memories = useRecord<Row[]>(`/engagement/customers/${id}/memories`);
+  const segments = useRecord<{ segments: Row[] }>("/segments");
+  const [edit, setEdit] = useState(false);
+  const [decision, setDecision] = useState("revoked");
+  const [source, setSource] = useState("customer_request");
+  const [evidence, setEvidence] = useState("");
+  const [selectedSegments, setSelectedSegments] = useState<string[]>([]);
+  useEffect(() => {
+    if (customer?.segment_ids) setSelectedSegments(customer.segment_ids);
+  }, [customer?.segment_ids]);
+  const [resolution, setResolution] = useState("");
+  const action = useAction([
+    `/customers/${id}`,
+    `/customers/${id}/consent`,
+    `/customers`,
+    `/segments`,
+    `/customers/${id}/marketing-restrictions`,
+  ]);
+  const submitConsent = (e: FormEvent) => {
+    e.preventDefault();
+    if (
+      !consentEvidenceValid(decision, source, evidence, staff?.role || "") ||
+      action.isPending
+    )
+      return;
+    action.mutate({
+      method: "POST",
+      path: `/customers/${id}/consent`,
+      body: {
+        decision,
+        source,
+        evidenceReference: evidence.trim(),
+        occurredAt: new Date().toISOString(),
+      },
+    });
+  };
+  return (
+    <>
+      <Heading
+        title={customer?.display_name || "Customer"}
+        description={customer?.phone_e164}
+        action={
+          <Link className="button" to="/customers">
+            All customers
+          </Link>
+        }
+      />
+      <State query={detail}>
+        <div className="feature-grid">
+          <section className="panel">
+            <h2>Profile</h2>
+            <p>
+              Status: <Badge>{string(customer?.status)}</Badge> · Consent:{" "}
+              <Badge>{string(customer?.consent_status)}</Badge>
+            </p>
+            <p>
+              Language: {string(customer?.preferred_language)} ·{" "}
+              {customer?.is_test ? "Test customer" : "Live customer"}
+            </p>
+            <p>Tags: {JSON.stringify(customer?.tags || [])}</p>
+            <p>Interests: {(customer?.interests || []).join(", ") || "—"}</p>
+            {staff?.role === "admin" && (
+              <>
+                <button className="button" onClick={() => setEdit(!edit)}>
+                  Edit
+                </button>{" "}
+                <Confirm
+                  label="Archive customer"
+                  disabled={action.isPending}
+                  onConfirm={() =>
+                    action.mutate(
+                      { method: "DELETE", path: `/customers/${id}` },
+                      { onSuccess: () => navigate("/customers") },
+                    )
+                  }
+                />
+                {edit && customer && (
+                  <CustomerForm
+                    customer={customer}
+                    onDone={() => setEdit(false)}
+                  />
+                )}
+              </>
+            )}
+            <Notice action={action} />
+          </section>
+          <section className="panel">
+            <h2>Consent history</h2>
+            <State query={consent}>
+              {consent.data?.events.length ? (
+                consent.data.events.map((e, i) => (
+                  <p key={i}>
+                    {string(e.decision)} · {string(e.source)} ·{" "}
+                    {date(e.occurred_at)} · Evidence:{" "}
+                    {string(e.evidence_reference)}
+                  </p>
+                ))
+              ) : (
+                <p>No consent evidence.</p>
+              )}
+            </State>
+            <form onSubmit={submitConsent} className="feature-form">
+              <Select
+                label="Decision"
+                value={decision}
+                onChange={setDecision}
+                options={
+                  staff?.role === "admin"
+                    ? [
+                        ["revoked", "Revoke"],
+                        ["granted", "Grant"],
+                      ]
+                    : [["revoked", "Revoke"]]
+                }
+              />
+              <Select
+                label="Source"
+                value={source}
+                onChange={setSource}
+                options={[
+                  ["customer_request", "Customer request"],
+                  ["web_form", "Web form"],
+                  ["in_person", "In person"],
+                  ["other", "Other"],
+                ]}
+              />
+              <Field
+                label="Evidence reference"
+                value={evidence}
+                onChange={setEvidence}
+                required
+              />
+              <button
+                className="button primary"
+                disabled={
+                  !consentEvidenceValid(
+                    decision,
+                    source,
+                    evidence,
+                    staff?.role || "",
+                  ) || action.isPending
+                }
+              >
+                Record consent event
+              </button>
+            </form>
+          </section>
+          <section className="panel">
+            <h2>Communication controls</h2>
+            <State query={restrictions}>
+              {restrictions.data?.restrictions.length ? (
+                restrictions.data.restrictions.map((r) => (
+                  <div key={string(r.id)}>
+                    <p>
+                      {string(r.restriction_type || r.kind)} ·{" "}
+                      <Badge>{string(r.status)}</Badge> · source{" "}
+                      {string(r.source_message_id)}
+                    </p>
+                    {staff?.role === "admin" && r.status === "active" && (
+                      <>
+                        <Field
+                          label="Resolution reason"
+                          value={resolution}
+                          onChange={setResolution}
+                        />
+                        <Confirm
+                          label="Resolve restriction"
+                          disabled={
+                            action.isPending || resolution.trim().length < 3
+                          }
+                          onConfirm={() =>
+                            action.mutate({
+                              method: "POST",
+                              path: `/customers/${id}/marketing-restrictions/${r.id}/resolve`,
+                              body: { reason: resolution.trim() },
+                            })
+                          }
+                        />
+                      </>
+                    )}
+                  </div>
+                ))
+              ) : (
+                <p>No restrictions returned.</p>
+              )}
+            </State>
+            <h3>Contact preferences</h3>
+            <State query={preferences}>
+              <pre className="result-json">
+                {JSON.stringify(preferences.data?.contactPreferences, null, 2)}
+              </pre>
+              {staff?.role === "admin" &&
+                preferences.data?.contactPreferences && (
+                  <ContactPreferencesForm
+                    key={JSON.stringify(preferences.data.contactPreferences)}
+                    customerId={id || ""}
+                    current={preferences.data.contactPreferences}
+                  />
+                )}
+            </State>
+          </section>
+          <section className="panel">
+            <h2>Segments</h2>
+            <State query={segments}>
+              {segments.data?.segments.map((s) => (
+                <label key={string(s.id)} className="field checkbox">
+                  <input
+                    type="checkbox"
+                    checked={selectedSegments.includes(String(s.id))}
+                    onChange={(e) =>
+                      setSelectedSegments(
+                        e.target.checked
+                          ? [...selectedSegments, String(s.id)]
+                          : selectedSegments.filter((v) => v !== s.id),
+                      )
+                    }
+                  />
+                  {string(s.name)}
+                </label>
+              ))}
+            </State>
+            {staff?.role === "admin" && (
+              <button
+                className="button"
+                disabled={action.isPending}
+                onClick={() =>
+                  action.mutate({
+                    method: "PUT",
+                    path: `/customers/${id}/segments`,
+                    body: { segmentIds: selectedSegments },
+                  })
+                }
+              >
+                Replace membership
+              </button>
+            )}
+          </section>
+          <section className="panel">
+            <h2>Related leads and follow-ups</h2>
+            <State query={leads}>
+              {leads.data?.items.map((l) => (
+                <p key={string(l.id)}>
+                  <Link to={`/leads/${l.id}`}>Lead · {string(l.status)}</Link>
+                </p>
+              ))}
+            </State>
+            <State query={followUps}>
+              {followUps.data?.items.map((f) => (
+                <p key={string(f.id)}>
+                  <Link to={`/follow-ups?customerId=${id}`}>
+                    Follow-up · {date(f.due_at)}
+                  </Link>
+                </p>
+              ))}
+            </State>
+          </section>
+          <section className="panel">
+            <h2>Customer memory</h2>
+            <State query={memories}>
+              {memories.data?.map((m) => (
+                <p key={string(m.id)}>
+                  <Badge>{string(m.status)}</Badge> {string(m.kind)}:{" "}
+                  {string(m.value)} · source {string(m.source_message_id)}
+                </p>
+              ))}
+            </State>
+          </section>
+          <section className="panel">
+            <h2>Activity</h2>
+            <State query={activities}>
+              {activities.data?.items.map((a) => (
+                <p key={string(a.id)}>
+                  {string(a.activity_type || a.type)} · {date(a.created_at)}
+                </p>
+              ))}
+            </State>
+          </section>
+          <section className="panel">
+            <h2>Conversation history</h2>
+            <State query={messages}>
+              {messages.data?.items.map((m) => (
+                <p key={string(m.id)}>
+                  <Link to={`/inbox/${m.conversation_id}`}>
+                    {date(m.created_at)} · {string(m.direction)} ·{" "}
+                    {string(m.body || m.rendered_content)}
+                  </Link>
+                </p>
+              ))}
+            </State>
+          </section>
+        </div>
+      </State>
+    </>
+  );
+}
+export function SegmentsPage() {
+  const { staff } = useAuth();
+  const segments = useRecord<{ segments: Row[] }>("/segments");
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [status, setStatus] = useState("active");
+  const [editing, setEditing] = useState("");
+  const action = useAction(["/segments"]);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    action.mutate(
+      {
+        method: editing ? "PUT" : "POST",
+        path: editing ? `/segments/${editing}` : "/segments",
+        body: { name: name.trim(), description: description.trim(), status },
+      },
+      {
+        onSuccess: () => {
+          setName("");
+          setDescription("");
+          setEditing("");
+        },
+      },
+    );
+  };
+  return (
+    <>
+      <Heading
+        title="Segments"
+        description="Static targeting groups; membership does not guarantee messaging eligibility."
+      />
+      <div className="feature-grid">
+        <section className="panel">
+          <State query={segments}>
+            {segments.data?.segments.length ? (
+              segments.data.segments.map((s) => (
+                <div key={string(s.id)} className="list-row">
+                  <strong>{string(s.name)}</strong>
+                  <Badge>{string(s.status)}</Badge>
+                  <p>{string(s.description)}</p>
+                  {staff?.role === "admin" && (
+                    <button
+                      className="button"
+                      onClick={() => {
+                        setEditing(String(s.id));
+                        setName(String(s.name));
+                        setDescription(String(s.description || ""));
+                        setStatus(String(s.status));
+                      }}
+                    >
+                      Edit
+                    </button>
+                  )}
+                </div>
+              ))
+            ) : (
+              <p>No segments.</p>
+            )}
+          </State>
+        </section>
+        {staff?.role === "admin" && (
+          <form className="panel feature-form" onSubmit={submit}>
+            <h2>{editing ? "Edit segment" : "Create segment"}</h2>
+            <Field label="Name" value={name} onChange={setName} required />
+            <Field
+              label="Description"
+              value={description}
+              onChange={setDescription}
+            />
+            <Select
+              label="Status"
+              value={status}
+              onChange={setStatus}
+              options={[
+                ["active", "Active"],
+                ["inactive", "Inactive"],
+              ]}
+            />
+            <button
+              className="button primary"
+              disabled={action.isPending || !name.trim()}
+            >
+              Save segment
+            </button>
+            <Notice action={action} />
+          </form>
+        )}
+      </div>
+    </>
+  );
+}
