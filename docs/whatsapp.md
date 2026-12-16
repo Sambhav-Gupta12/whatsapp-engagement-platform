@@ -1,5 +1,9 @@
 # WhatsApp Cloud API and webhooks
 
+## Phase 7.5F dispatch outcomes
+
+All outbound paths record provider acceptance, evidenced rejection, or uncertainty. A timeout, 429, 5xx, malformed success body, or unexplained exception is uncertain. Reservations are idempotent and uncertain messages are never automatically sent again. The worker marks reservations still queued after two minutes uncertain; an already in-flight provider request cannot be recalled after a policy change. A late valid provider status reconciles only a known provider message ID. Admins can list `GET /api/v1/whatsapp/outcomes/uncertain` and record externally verified acceptance or rejection through `POST /api/v1/whatsapp/outcomes/:id/reconcile` with `{resolution, providerMessageId?, evidence}`. Resolution is audited and never sends. Migration: `20261216000600_dispatch_outcomes.sql`.
+
 Phase 3 adds an isolated Graph API client, a mock client, signed webhook intake, durable event jobs, and a separate worker. The backend defaults to `WHATSAPP_MODE=mock`. This phase's verification used fictional customers and mocked HTTP responses. No request was sent to Meta.
 
 Phase 7.5B optionally creates a durable `engagement_process` job in the same webhook completion transaction as a newly persisted inbound message. Enable new job creation with `ENGAGEMENT_AUTO_PROCESS_ENABLED=true` on the worker after applying its migration and configuring Gemini. Existing queued jobs remain eligible if the flag is later disabled. The worker only creates engagement decisions and drafts; it does not send generated replies. See [engagement](engagement.md) for lease, retry, and supersession behaviour.

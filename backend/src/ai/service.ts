@@ -347,6 +347,7 @@ export class AiService {
         .filter((article) => result.citationIds.includes(article.id))
         .map((article) => ({
           id: article.id,
+          version: article.version,
           title: article.title,
           sourceReference: article.source_reference,
         })),

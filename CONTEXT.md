@@ -49,6 +49,8 @@ Build an internship evaluation project for AI-powered WhatsApp customer engageme
 
 ## Assumptions and open requirements
 
+- Revised Phase 7.5 plan: completed A–E retain their identifiers. Consolidated Part 1 implements F (dispatch outcomes), G (safe autonomous replies), and H (lead automation). Part 2 retains I, J, and K and remains pending. F records uncertain reservations without automatic resend; G is independently controlled by a default-off flag and verifies source and knowledge at reservation; H uses explicit purchase evidence without automatic conversion or loss.
+
 - The daily customer volume is a planning target, subject to eligibility and approved sending limits.
 - Phase 4 campaign dispatch uses a configurable global outbound reservation cap per UTC day (default 1000) and a configurable per-customer cooldown (default 24 hours). A scheduled static segment is snapshotted; consent and other eligibility rules are rechecked when each job is reserved. Uncertain Meta send outcomes require reconciliation and are not automatically retried.
 - Phase 5 conversation and CRM updates use optimistic versions, assignment checks, and deterministic lead transitions. Inbound messages update unread state and reopen closed conversations. Human takeover blocks automated outbound reservations. Follow-ups are scheduled CRM tasks without automatic messaging in this phase.

@@ -5,7 +5,7 @@ import type { StaffAuthenticator, StaffIdentity } from '../auth/staff.ts';
 import { HttpError } from '../shared/errors.ts';
 import { validate } from '../shared/validation.ts';
 import type { WhatsAppClient } from '../whatsapp/client.ts';
-import { WhatsAppApiError } from '../whatsapp/client.ts';
+import { sendFailureCode } from '../whatsapp/outcome.ts';
 import type { WhatsAppRepository } from '../whatsapp/repository.ts';
 import type { ConversationRepository } from './repository.ts';
 import {
@@ -216,17 +216,9 @@ export function createConversationRoutes(options: Options) {
           input.body,
         );
       } catch (error) {
-        if (
-          error instanceof WhatsAppApiError &&
-          error.status >= 400 &&
-          error.status < 500 &&
-          error.status !== 429
-        ) {
-          await repository.finishSend(
-            reserved.id,
-            null,
-            error.providerCode?.toString() ?? 'PROVIDER_REJECTED',
-          );
+        const outcome = sendFailureCode(error);
+        if (outcome !== 'UNCERTAIN') {
+          await repository.finishSend(reserved.id, null, outcome);
           throw new HttpError(
             502,
             'META_API_ERROR',

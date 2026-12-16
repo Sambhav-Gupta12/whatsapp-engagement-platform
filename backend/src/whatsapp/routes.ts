@@ -6,7 +6,7 @@ import type { StaffAuthenticator, StaffIdentity } from '../auth/staff.ts';
 import { HttpError } from '../shared/errors.ts';
 import { validate } from '../shared/validation.ts';
 import type { WhatsAppClient } from './client.ts';
-import { WhatsAppApiError } from './client.ts';
+import { sendFailureCode } from './outcome.ts';
 import { parseWebhook, verifySignature } from './events.ts';
 import type { WhatsAppRepository } from './repository.ts';
 
@@ -37,6 +37,11 @@ interface WhatsAppRoutesOptions {
 
 export function createWhatsAppRoutes(options: WhatsAppRoutesOptions) {
   const router = Router();
+  const reconciliationInput = z.strictObject({
+    resolution: z.enum(['accepted', 'rejected']),
+    providerMessageId: z.string().trim().min(1).max(255).optional(),
+    evidence: z.string().trim().min(8).max(500),
+  });
   function db() {
     if (!options.repository)
       throw new HttpError(
@@ -125,6 +130,29 @@ export function createWhatsAppRoutes(options: WhatsAppRoutesOptions) {
     },
   );
 
+  router.get(
+    '/whatsapp/outcomes/uncertain',
+    requireStaff(options.authenticate, 'admin'),
+    async (_request, response) => {
+      response.json({ items: await db().unresolved() });
+    },
+  );
+  router.post(
+    '/whatsapp/outcomes/:id/reconcile',
+    requireStaff(options.authenticate, 'admin'),
+    async (request, response) => {
+      const messageId = validate(z.uuid(), request.params.id);
+      const input = validate(reconciliationInput, request.body);
+      response.json(
+        await db().reconcile({
+          messageId,
+          actor: (response.locals.staff as StaffIdentity).userId,
+          ...input,
+        }),
+      );
+    },
+  );
+
   router.post(
     '/whatsapp/messages',
     requireStaff(options.authenticate, 'admin', 'agent'),
@@ -189,19 +217,19 @@ export function createWhatsAppRoutes(options: WhatsAppRoutesOptions) {
               );
         await db().finishSend(reserved.id, providerId, null);
       } catch (error) {
-        if (error instanceof WhatsAppApiError) {
-          await db().finishSend(
-            reserved.id,
-            null,
-            error.providerCode?.toString() ?? 'META_REQUEST_FAILED',
-          );
+        const outcome = sendFailureCode(error);
+        await db().finishSend(reserved.id, null, outcome);
+        if (outcome !== 'UNCERTAIN') {
           throw new HttpError(
             502,
             'META_API_ERROR',
             'WhatsApp API request failed',
           );
         }
-        throw error;
+        response
+          .status(202)
+          .json({ messageId: reserved.id, outcome: 'uncertain' });
+        return;
       }
       response.status(201).json({ messageId: reserved.id, mode: options.mode });
     },

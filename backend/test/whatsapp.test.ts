@@ -236,7 +236,7 @@ describe('WhatsApp sending', () => {
     expect(client.sendText).not.toHaveBeenCalled();
   });
 
-  it('maps Meta errors without exposing provider details', async () => {
+  it('preserves an ambiguous 429 without exposing provider details', async () => {
     const client = {
       sendText: vi
         .fn()
@@ -254,12 +254,12 @@ describe('WhatsApp sending', () => {
       .set('Authorization', `Bearer ${token}`)
       .set('Idempotency-Key', 'fictional-124')
       .send({ type: 'text', customerId, body: 'Hello' })
-      .expect(502);
-    expect(result.body.error.code).toBe('META_API_ERROR');
+      .expect(202);
+    expect(result.body.outcome).toBe('uncertain');
     expect(repository.finishSend).toHaveBeenCalledWith(
       messageId,
       null,
-      '131000',
+      'UNCERTAIN',
     );
   });
 });

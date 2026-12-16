@@ -122,6 +122,44 @@ export class WhatsAppRepository {
     );
   }
 
+  async unresolved(limit = 50) {
+    return unwrap(
+      await this.db
+        .from('messages')
+        .select(
+          'id,customer_id,conversation_id,send_key,sender_origin,created_at,outcome_recorded_at,outcome_reason_code',
+        )
+        .eq('direction', 'outbound')
+        .eq('submission_outcome', 'uncertain')
+        .order('outcome_recorded_at', { ascending: true })
+        .limit(limit),
+    );
+  }
+
+  async sweepStaleReservations() {
+    return unwrap(
+      await this.db.rpc('sweep_stale_outbound_reservations'),
+    ) as number;
+  }
+
+  async reconcile(input: {
+    messageId: string;
+    actor: string;
+    resolution: 'accepted' | 'rejected';
+    providerMessageId?: string;
+    evidence: string;
+  }) {
+    return unwrap(
+      await this.db.rpc('reconcile_uncertain_message', {
+        p_message_id: input.messageId,
+        p_actor: input.actor,
+        p_resolution: input.resolution,
+        p_provider_message_id: input.providerMessageId ?? null,
+        p_evidence: input.evidence,
+      }),
+    );
+  }
+
   async syncTemplates(
     businessAccountId: string,
     templates: Array<{

@@ -112,6 +112,7 @@ describe('grounded AI service', () => {
     expect(result.sources).toEqual([
       {
         id: articleId,
+        version: article.version,
         title: article.title,
         sourceReference: article.source_reference,
       },

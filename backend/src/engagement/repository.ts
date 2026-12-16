@@ -309,17 +309,25 @@ export class EngagementRepository {
     mode: 'mock' | 'live';
     businessAccountId?: string;
     execution?: EngagementJobExecution;
+    autoEnabled?: boolean;
+    autoCategory?: string;
+    citations?: Array<{ id: string; version: number }>;
+    purchaseInterest?: boolean;
   }) {
     return unwrap(
       await this.db.rpc(
         input.execution
-          ? 'apply_engagement_decision_for_job'
+          ? 'apply_engagement_decision_for_job_with_automation'
           : 'apply_engagement_decision',
         {
           ...(input.execution
             ? {
                 p_job_id: input.execution.jobId,
                 p_lease_token: input.execution.leaseToken,
+                p_auto_enabled: input.autoEnabled ?? false,
+                p_auto_category: input.autoCategory ?? null,
+                p_citations: input.citations ?? [],
+                p_purchase_interest: input.purchaseInterest ?? false,
               }
             : {}),
           p_conversation_id: input.conversationId,
@@ -334,6 +342,35 @@ export class EngagementRepository {
           p_business_account_id: input.businessAccountId ?? null,
         },
       ),
+    );
+  }
+
+  async leadForDecision(decisionId: string): Promise<string | null> {
+    const result = unwrap(
+      await this.db
+        .from('leads')
+        .select('id')
+        .eq('engagement_decision_id', decisionId)
+        .maybeSingle(),
+    );
+    return result?.id ?? null;
+  }
+
+  async qualifyLead(input: {
+    leadId: string;
+    sourceMessageId: string;
+    intent: string;
+    status: string;
+    evidenceMessageIds: string[];
+  }) {
+    return unwrap(
+      await this.db.rpc('apply_automated_lead_qualification', {
+        p_lead_id: input.leadId,
+        p_source_message_id: input.sourceMessageId,
+        p_intent: input.intent,
+        p_status: input.status,
+        p_evidence_ids: input.evidenceMessageIds,
+      }),
     );
   }
 

@@ -8,6 +8,10 @@ import { createFollowUpQueue } from './engagement/queue.ts';
 import { dispatchFollowUpJob } from './engagement/dispatch.ts';
 import { createEngagementProcessQueue } from './engagement/process-queue.ts';
 import { dispatchEngagementProcessJob } from './engagement/process-dispatch.ts';
+import {
+  createAutonomousReplyQueue,
+  dispatchAutonomousReplyJob,
+} from './engagement/auto-reply.ts';
 import { createEngagementRepository } from './engagement/repository.ts';
 import { EngagementService } from './engagement/service.ts';
 import { createAiContextRepository } from './ai/context.ts';
@@ -39,6 +43,10 @@ const engagementQueue = createEngagementProcessQueue(
   env.SUPABASE_URL,
   env.SUPABASE_SECRET_KEY,
 );
+const autonomousReplies = createAutonomousReplyQueue(
+  env.SUPABASE_URL,
+  env.SUPABASE_SECRET_KEY,
+);
 const engagementService =
   env.GEMINI_API_KEY && env.GEMINI_MODEL
     ? new EngagementService(
@@ -59,6 +67,7 @@ const engagementService =
           dailyLimit: env.ENGAGEMENT_CUSTOMER_DAILY_CAP,
           liveEnabled: env.ENGAGEMENT_LIVE_SEND_ENABLED === 'true',
           businessAccountId: env.WHATSAPP_BUSINESS_ACCOUNT_ID,
+          autoReplyEnabled: env.ENGAGEMENT_AUTO_REPLY_ENABLED === 'true',
         },
       )
     : undefined;
@@ -79,6 +88,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 let pollOffset = 0;
 while (!stopping) {
   try {
+    await repository.sweepStaleReservations();
     const polls = [
       async () => {
         const job = await repository.claim();
@@ -109,6 +119,15 @@ while (!stopping) {
         if (handled) log('info', 'engagement.job.handled');
         return handled;
       },
+      async () =>
+        env.WHATSAPP_MODE === 'mock' ||
+        env.ENGAGEMENT_LIVE_SEND_ENABLED === 'true'
+          ? dispatchAutonomousReplyJob(
+              autonomousReplies,
+              client,
+              env.ENGAGEMENT_AUTO_REPLY_ENABLED === 'true',
+            )
+          : false,
       async () =>
         dispatchCampaignJob(
           campaigns,

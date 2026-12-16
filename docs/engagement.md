@@ -1,5 +1,9 @@
 # Phase 7 engagement
 
+## Phase 7.5G autonomous replies
+
+`ENGAGEMENT_AUTO_PROCESS_ENABLED` controls new inbound decision jobs. `ENGAGEMENT_AUTO_REPLY_ENABLED` independently controls autonomous reply creation and dispatch and defaults to `false`. Pending reply jobs stay queued while disabled; decisions made while disabled remain staff-reviewed drafts. Live mode also requires existing live engagement and WhatsApp send controls. The worker sends only source-linked verified answers with unchanged citations, narrowly recognized greetings, or a fixed follow-up time clarification. Low-confidence classifications hand off to staff when autonomous replies are enabled. The database rechecks consent, active mock/live customer, automation ownership, newer inbound or staff reply, service window, knowledge versions, repeated replies, and operational capacity before reservation. Unsafe or unsupported enquiries retain handoff or staff-review behavior. AI does not authorize sends. The exact reserved reply is captured in an immutable snapshot with AI origin and decision attribution. Migration: `20261216000700_autonomous_engagement_leads.sql`.
+
 Apply `20261213000700_intelligent_engagement.sql` after the Phase 6 migration. Start the API and the separate worker. Gemini remains optional for the application overall, but the engagement processing and memory refresh endpoints require `GEMINI_API_KEY` and `GEMINI_MODEL`.
 
 ## Configuration

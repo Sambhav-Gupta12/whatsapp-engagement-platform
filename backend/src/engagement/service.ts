@@ -9,7 +9,7 @@ import { classifyCommunicationRestriction } from '../whatsapp/opt-out.ts';
 
 type AiAdvisor = Pick<
   AiService,
-  'classify' | 'extract' | 'draftReply' | 'summarize'
+  'classify' | 'extract' | 'draftReply' | 'summarize' | 'qualify'
 >;
 type DecisionAction = 'reply' | 'clarify' | 'follow_up' | 'handoff' | 'none';
 export interface EngagementPlan {
@@ -18,6 +18,9 @@ export interface EngagementPlan {
   proposedText?: string;
   requestedAt?: string;
   templateId?: string;
+  autoCategory?: 'verified_answer' | 'greeting' | 'clarification';
+  citations?: Array<{ id: string; version: number }>;
+  purchaseInterest?: boolean;
 }
 
 const humanRequest =
@@ -147,6 +150,7 @@ export class EngagementService {
     dailyLimit: number;
     liveEnabled: boolean;
     businessAccountId?: string;
+    autoReplyEnabled?: boolean;
   };
   private readonly now: () => Date;
   constructor(
@@ -159,6 +163,7 @@ export class EngagementService {
       dailyLimit: number;
       liveEnabled: boolean;
       businessAccountId?: string;
+      autoReplyEnabled?: boolean;
     },
     now: () => Date = () => new Date(),
   ) {
@@ -200,7 +205,7 @@ export class EngagementService {
         plan.proposedText = 'Customer needs review by a human agent.';
       }
     }
-    return this.repository.apply({
+    const decision = await this.repository.apply({
       conversationId,
       sourceMessageId: snapshot.latest.id,
       expectedVersion: snapshot.version,
@@ -212,7 +217,36 @@ export class EngagementService {
       mode: this.options.mode,
       businessAccountId: this.options.businessAccountId,
       execution,
+      autoEnabled: this.options.autoReplyEnabled === true && !!execution,
+      autoCategory: plan.autoCategory,
+      citations: plan.citations,
+      purchaseInterest: plan.purchaseInterest,
     });
+    if (
+      execution &&
+      plan.purchaseInterest &&
+      decision &&
+      typeof decision === 'object' &&
+      'id' in decision &&
+      typeof decision.id === 'string'
+    ) {
+      try {
+        const leadId = await this.repository.leadForDecision(decision.id);
+        if (leadId) {
+          const suggestion = await this.ai.qualify(leadId);
+          await this.repository.qualifyLead({
+            leadId,
+            sourceMessageId: snapshot.latest.id,
+            intent: suggestion.purchaseIntent,
+            status: suggestion.suggestedStatus ?? 'new',
+            evidenceMessageIds: suggestion.evidenceMessageIds,
+          });
+        }
+      } catch {
+        // The evidence-backed lead is durable; qualification remains advisory.
+      }
+    }
+    return decision;
   }
 
   async refreshMemory(conversationId: string) {
@@ -277,6 +311,12 @@ export class EngagementService {
             'interaction',
           ].includes(item.kind),
       );
+      const purchaseInterest = items.some(
+        (item) =>
+          item.kind === 'interest' &&
+          item.polarity === 'positive' &&
+          /\b(buy|purchase|order|kharid|book)\b|खरीद/i.test(latest.body),
+      );
       for (const item of items)
         await this.repository.saveMemory({
           customerId: snapshot.customerId,
@@ -311,12 +351,24 @@ export class EngagementService {
           requestedAt: requested,
           templateId: this.options.followUpTemplateId,
           proposedText: context?.slice(0, 300),
+          purchaseInterest,
         };
       }
       const classification = await this.ai.classify(conversationId);
-      // The model's confidence is intentionally unused. It is not a calibrated probability.
+      // Self-reported confidence is not calibrated, but a low value is sufficient
+      // reason to avoid autonomous sending. Staff drafts retain legacy behavior.
+      if (this.options.autoReplyEnabled && classification.confidence < 0.8)
+        return {
+          action: 'handoff',
+          reasonCodes: ['LOW_CONFIDENCE'],
+          purchaseInterest,
+        };
       if (classification.intent === 'human_request')
-        return { action: 'handoff', reasonCodes: ['AI_HUMAN_REQUEST'] };
+        return {
+          action: 'handoff',
+          reasonCodes: ['AI_HUMAN_REQUEST'],
+          purchaseInterest,
+        };
       if (classification.intent === 'complaint')
         return { action: 'handoff', reasonCodes: ['AI_COMPLAINT'] };
       if (classification.intent === 'sensitive')
@@ -325,11 +377,14 @@ export class EngagementService {
         return {
           action: 'handoff',
           reasonCodes: ['UNSUPPORTED_BUSINESS_QUERY'],
+          purchaseInterest,
         };
       if (classification.intent === 'follow_up')
         return {
           action: 'clarify',
           reasonCodes: ['FOLLOW_UP_TIME_UNCLEAR'],
+          purchaseInterest,
+          autoCategory: 'clarification',
           proposedText:
             classification.language === 'hi'
               ? 'स्वचालित सहायक: हम आपसे किस समय संपर्क करें?'
@@ -339,10 +394,31 @@ export class EngagementService {
         };
       if (classification.intent === 'support')
         return { action: 'handoff', reasonCodes: ['SUPPORT_QUERY'] };
+      if (
+        classification.intent === 'greeting' &&
+        /^\s*(hi|hello|hey|namaste|नमस्ते|नमस्कार)[!. ]*\s*$/i.test(latest.body)
+      ) {
+        const proposedText =
+          classification.language === 'hi'
+            ? 'स्वचालित सहायक: नमस्ते! मैं आपकी कैसे मदद कर सकता हूँ?'
+            : classification.language === 'hinglish'
+              ? 'AI assistant: Namaste! Main aapki kaise madad kar sakta hoon?'
+              : 'Automated assistant: Hello! How can I help?';
+        return {
+          action: 'reply',
+          reasonCodes: ['SAFE_GREETING'],
+          proposedText,
+          autoCategory: 'greeting',
+        };
+      }
       if (snapshot.recentOutboundCount >= this.options.dailyLimit)
-        return { action: 'none', reasonCodes: ['FREQUENCY_CAP'] };
+        return {
+          action: 'none',
+          reasonCodes: ['FREQUENCY_CAP'],
+          purchaseInterest,
+        };
       if (snapshot.recentOutboundCount > 0 && this.options.cooldownHours > 0)
-        return { action: 'none', reasonCodes: ['COOLDOWN'] };
+        return { action: 'none', reasonCodes: ['COOLDOWN'], purchaseInterest };
       const draft = await this.ai.draftReply(
         conversationId,
         relevantMemory(snapshot),
@@ -351,17 +427,28 @@ export class EngagementService {
         draft.kind === 'handoff' ||
         (question.test(latest.body) && draft.sources.length === 0)
       )
-        return { action: 'handoff', reasonCodes: ['KNOWLEDGE_UNAVAILABLE'] };
+        return {
+          action: 'handoff',
+          reasonCodes: ['KNOWLEDGE_UNAVAILABLE'],
+          purchaseInterest,
+        };
       if (draft.kind === 'answer' && draft.sources.length > 0)
         return {
           action: 'reply',
           reasonCodes: ['VERIFIED_ANSWER'],
           proposedText: draft.draftText,
+          autoCategory: 'verified_answer',
+          citations: draft.sources.map((source) => ({
+            id: source.id,
+            version: source.version,
+          })),
+          purchaseInterest,
         };
       return {
         action: 'clarify',
         reasonCodes: ['MORE_DETAIL_NEEDED'],
         proposedText: draft.draftText,
+        purchaseInterest,
       };
     } catch {
       return { action: 'handoff', reasonCodes: ['AI_UNAVAILABLE'] };

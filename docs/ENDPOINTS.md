@@ -1,5 +1,10 @@
 # Backend endpoint quick reference
 
+## Phase 7.5F admin reconciliation
+
+- `GET /api/v1/whatsapp/outcomes/uncertain` lists up to 50 unresolved outbound reservations without message body.
+- `POST /api/v1/whatsapp/outcomes/:id/reconcile` accepts `{ "resolution": "accepted" | "rejected", "providerMessageId"?: string, "evidence": string }`. Acceptance requires a verified provider message ID; rejection requires external evidence. Admin only. Neither endpoint sends.
+
 Base: `http://127.0.0.1:3000`. Every path below includes `/api/v1`. Auth means `Authorization: Bearer <Supabase staff access token>`. Webhook POST instead requires a valid `X-Hub-Signature-256`; webhook GET requires the verify token query value.
 
 **Total: 75 endpoints.** Foundation 1; Auth 2; Customers 18; WhatsApp 4; Campaigns 12; Conversations 10; CRM 13; Knowledge 6; AI 5; Engagement 4.

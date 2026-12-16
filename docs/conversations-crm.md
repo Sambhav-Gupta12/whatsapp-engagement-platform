@@ -1,5 +1,9 @@
 # Conversations and CRM (Phase 5)
 
+## Phase 7.5H lead automation
+
+Automatic inbound engagement can create or associate one active lead for explicit purchase evidence. The source inbound message and decision are recorded in a system activity; reliable campaign recipient attribution is copied only on first acquisition. A per-customer database lock and insert guard prevent new duplicate active leads while preserving historical duplicates. Existing assignment and staff decisions are not overwritten. Existing AI qualification is advisory and may update only a new, unassigned, unchanged lead with current cited evidence. Routine price enquiries, rejection, and reported payment do not convert or lose a lead. Terminal leads remain closed. Migration: `20261216000700_autonomous_engagement_leads.sql`.
+
 All routes use the `/api/v1` prefix and require an active staff bearer token. Admins may assign conversations and leads. Agents may change conversations and leads assigned to them; an agent-created lead or follow-up defaults to that agent. Active staff can read the inbox and CRM worklists. The database checks actor status, assignment, and expected version inside each state-changing transaction.
 
 ## Conversations

@@ -2,6 +2,47 @@
 
 Read CONTEXT.md for project requirements and the roadmap.
 
+## Revised Phase 7.5 roadmap
+
+- Batches 7.5A–E remain complete. Consolidated Part 1 covers 7.5F, 7.5G, and 7.5H in order. Part 2 remains 7.5I, 7.5J, and 7.5K; original identifiers are retained for traceability.
+
+## Phase 7.5F — Implemented (2026-12-16)
+
+- Unified conservative provider outcome classification across direct, manual, campaign, follow-up, and autonomous sends. Ambiguous outcomes remain uncertain and are never automatically resent. Added stale reservation sweep, explicit submission evidence, and an admin-only reconciliation worklist and audited resolution RPC. Late acceptance with a provider ID remains reconcilable.
+- Migration: `20261216000600_dispatch_outcomes.sql`.
+
+### Verification
+
+- Focused backend dispatch tests and embedded F/G/H migration-chain suite passed during implementation. Consolidated results appear below.
+
+## Phase 7.5G — Implemented (2026-12-16)
+
+- Added independent default-off `ENGAGEMENT_AUTO_REPLY_ENABLED`. Automatic engagement decisions create one durable autonomous reply job for eligible cited answers or narrow greetings. The worker reserves a source-linked AI message with an immutable text snapshot, checks current conversation, staff reply, takeover, knowledge versions, service window, and unified policy, then records provider outcome. Disabled pending work remains queued. Existing manual drafts and replies remain available.
+- Migration: `20261216000700_autonomous_engagement_leads.sql`.
+
+### Verification
+
+- Embedded SQL tested source-linked greeting and clarification reservations, snapshots, crash recovery without resend, and late acceptance. Focused backend dispatch tests passed. Consolidated results appear below.
+
+## Phase 7.5H — Implemented (2026-12-16)
+
+- Automatic inbound engagement now associates or creates an active lead for explicit purchase evidence under a per-customer lock, with idempotent system activity and source/campaign attribution. Staff-owned and terminal lead outcomes are preserved. Qualification uses the existing advisory AI path and applies only to a new, unassigned, unchanged lead with current source evidence. No automatic conversion or loss occurs.
+- Migration: `20261216000700_autonomous_engagement_leads.sql`.
+
+### Verification
+
+- Embedded SQL tested purchase lead creation and replay idempotency. Focused backend typecheck passed. Consolidated results appear below.
+
+### Consolidated Part 1 verification
+
+- `npm test` passed **135 tests across 14 files** after one assertion was updated for the additive knowledge version field. `npm run typecheck`, `npm run lint`, and `npm run build` passed. `npm run format:check` passed after formatting the new dispatch test.
+- All ten embedded SQL suites passed: Phase 4, 5, 6, 7, 7.5A, 7.5B, 7.5C, 7.5D, 7.5E, and new 7.5F/G/H. The new suite applies the complete migration chain through `20261216000700_autonomous_engagement_leads.sql` and checks F/G/H behavior with synthetic records. `git diff --check` passed.
+- No hosted Supabase, genuine multi-connection concurrency, real Meta/Gemini API, or live customer send was exercised. No hosted migration, commit, or push was performed.
+
+### Remaining limits
+
+- Provider requests already in flight cannot be recalled after a policy change. Ambiguous submissions without a provider ID require human reconciliation. Embedded PostgreSQL tests do not establish hosted Supabase or genuine multi-connection behavior. Part 2 (7.5I/J/K) remains pending.
+
 ## Phase 7.5E — Implemented (2026-12-16)
 
 - Added reservation-transaction snapshots for direct text and templates, manual replies, campaign recipients, and automated follow-ups. Snapshots retain the reserved text or template identity, original definitions, recipient-specific provider components, rendered content, completeness, and creation time. Updates and deletes are rejected; historical template rows remain explicitly unavailable. Supported rendering includes numbered and named text placeholders, repeated Unicode values, textual headers and footers, and static button labels. Unsupported components are partial rather than fabricated.

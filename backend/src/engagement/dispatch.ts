@@ -1,5 +1,5 @@
 import type { WhatsAppClient } from '../whatsapp/client.ts';
-import { WhatsAppApiError } from '../whatsapp/client.ts';
+import { sendFailureCode } from '../whatsapp/outcome.ts';
 
 export interface FollowUpJob {
   job_id: string;
@@ -65,13 +65,7 @@ export async function dispatchFollowUpJob(
     );
     await queue.finish(job, prepared.message_id, providerId, null);
   } catch (error) {
-    const outcome =
-      error instanceof WhatsAppApiError &&
-      error.status >= 400 &&
-      error.status < 500 &&
-      error.status !== 429
-        ? 'PROVIDER_REJECTED'
-        : 'UNCERTAIN';
+    const outcome = sendFailureCode(error);
     await queue.finish(job, prepared.message_id, null, outcome);
   }
   return true;

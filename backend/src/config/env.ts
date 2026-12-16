@@ -101,6 +101,7 @@ const envSchema = z
     ),
     ENGAGEMENT_LIVE_SEND_ENABLED: z.enum(['true', 'false']).default('false'),
     ENGAGEMENT_AUTO_PROCESS_ENABLED: z.enum(['true', 'false']).default('false'),
+    ENGAGEMENT_AUTO_REPLY_ENABLED: z.enum(['true', 'false']).default('false'),
     ENGAGEMENT_CUSTOMER_DAILY_CAP: z.coerce
       .number()
       .int()

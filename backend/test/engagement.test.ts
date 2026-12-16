@@ -44,7 +44,7 @@ function snapshot(body = 'What is the price?'): EngagementSnapshot {
     memories: [],
   };
 }
-function harness(state = snapshot()) {
+function harness(state = snapshot(), autoReplyEnabled = false) {
   const repo = {
     snapshot: vi.fn().mockResolvedValue(state),
     saveMemory: vi.fn().mockResolvedValue('memory'),
@@ -74,6 +74,7 @@ function harness(state = snapshot()) {
       cooldownHours: 24,
       dailyLimit: 3,
       liveEnabled: false,
+      autoReplyEnabled,
     },
     () => now,
   );
@@ -81,6 +82,13 @@ function harness(state = snapshot()) {
 }
 
 describe('engagement journey', () => {
+  it('hands a low-confidence automatic enquiry to staff', async () => {
+    const h = harness(snapshot('What is the price?'), true);
+    expect(await h.service.process(conversationId)).toMatchObject({
+      action: 'handoff',
+      reasonCodes: ['LOW_CONFIDENCE'],
+    });
+  });
   it('saves explicit interest and a grounded reply decision without using model confidence', async () => {
     const h = harness();
     h.ai.extract.mockResolvedValue({

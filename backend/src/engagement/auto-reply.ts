@@ -1,0 +1,104 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { WhatsAppClient } from '../whatsapp/client.ts';
+import { sendFailureCode } from '../whatsapp/outcome.ts';
+
+interface Job {
+  job_id: string;
+  lease_token: string;
+}
+type Prepared = {
+  action: string;
+  message_id?: string;
+  phone_number_id?: string;
+  phone_e164?: string;
+  body?: string;
+  reason?: string;
+};
+
+export class AutonomousReplyQueue {
+  private readonly db: SupabaseClient;
+  constructor(db: SupabaseClient) {
+    this.db = db;
+  }
+
+  private async rpc<T>(
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<T> {
+    const result = await this.db.rpc(name, args);
+    if (result.error)
+      throw new Error(`Autonomous reply database operation failed: ${name}`);
+    return result.data as T;
+  }
+
+  claim() {
+    return this.rpc<Job | null>('claim_autonomous_reply_job', {
+      p_lease_seconds: 60,
+    });
+  }
+  prepare(job: Job, enabled: boolean) {
+    return this.rpc<Prepared>('prepare_autonomous_reply_job', {
+      p_job_id: job.job_id,
+      p_lease_token: job.lease_token,
+      p_enabled: enabled,
+    });
+  }
+  finish(
+    job: Job,
+    messageId: string,
+    providerId: string | null,
+    outcome: string | null,
+  ) {
+    return this.rpc<void>('finish_autonomous_reply_job', {
+      p_job_id: job.job_id,
+      p_lease_token: job.lease_token,
+      p_message_id: messageId,
+      p_provider_id: providerId,
+      p_outcome: outcome,
+    });
+  }
+}
+
+export function createAutonomousReplyQueue(url: string, key: string) {
+  return new AutonomousReplyQueue(
+    createClient(url, key, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+      db: { retry: false },
+    }),
+  );
+}
+
+export async function dispatchAutonomousReplyJob(
+  queue: AutonomousReplyQueue,
+  client: WhatsAppClient,
+  enabled: boolean,
+) {
+  const job = await queue.claim();
+  if (!job) return false;
+  const prepared = await queue.prepare(job, enabled);
+  if (
+    prepared.action !== 'send' ||
+    !prepared.message_id ||
+    !prepared.phone_number_id ||
+    !prepared.phone_e164 ||
+    !prepared.body
+  )
+    return true;
+  let providerId: string | null = null;
+  let outcome: string | null = null;
+  try {
+    providerId = await client.sendText(
+      prepared.phone_number_id,
+      prepared.phone_e164.slice(1),
+      prepared.body,
+    );
+  } catch (error) {
+    outcome = sendFailureCode(error);
+  }
+  await queue.finish(job, prepared.message_id, providerId, outcome);
+  return true;
+}
