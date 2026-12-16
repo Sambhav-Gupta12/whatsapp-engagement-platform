@@ -44,6 +44,19 @@ export class WhatsAppRepository {
     this.db = db;
   }
 
+  async reservedMode(messageId: string): Promise<'mock' | 'live' | null> {
+    const result = await this.db
+      .from('messages')
+      .select('send_mode')
+      .eq('id', messageId)
+      .single();
+    if (result.error) return null;
+    const row = result.data;
+    return row?.send_mode === 'mock' || row?.send_mode === 'live'
+      ? row.send_mode
+      : null;
+  }
+
   async policySettings() {
     const result = await this.db
       .from('communication_policy_settings')

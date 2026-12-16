@@ -1,5 +1,11 @@
 # Project progress
 
+## Phase 10C — live WhatsApp dispatch safety (2026-12-17)
+
+- Worker campaign (including recurring), follow-up, and autonomous reply dispatch now checks persisted reservation mode against configured provider mode before sending. Mismatches finish as `DISPATCH_MODE_MISMATCH` without provider acceptance or retry. Direct and manual sends retain current-mode reservations; the live Graph client applies a shared recipient allowlist to every send.
+- Added `WHATSAPP_LIVE_TEST_MODE` and `WHATSAPP_LIVE_TEST_RECIPIENTS` validation. Restricted mode requires a nonempty E.164 list. Unrestricted live mode requires production deployment and explicit `WHATSAPP_LIVE_SEND_ENABLED=true`. No frontend setting or migration was added.
+- Verification: backend 153 tests across 20 files, typecheck, lint, format check, build, and `git diff --check` passed. External transport was mocked. No hosted change, live request, message, deployment, commit, or push.
+
 ## Phase 10 — inbox retrieval fix (2026-12-17)
 
 - Hosted read-only diagnostics reproduced the 503: the message-history select embedded `staff_profiles(display_name)`, and PostgREST returned `42501 permission denied for table staff_profiles` for the configured backend key. The inbox never uses that embedded name. Removed the embedding from both conversation and customer message history without changing database grants. The query still returns inbound messages and historical outbound messages without snapshots.

@@ -77,6 +77,10 @@ const client =
     ? new GraphWhatsAppClient(
         env.WHATSAPP_GRAPH_VERSION,
         env.WHATSAPP_ACCESS_TOKEN!,
+        fetch,
+        env.WHATSAPP_LIVE_TEST_MODE === 'true'
+          ? env.WHATSAPP_LIVE_TEST_RECIPIENTS
+          : null,
       )
     : new MockWhatsAppClient();
 let stopping = false;
@@ -131,6 +135,8 @@ while (!stopping) {
               autonomousReplies,
               client,
               env.ENGAGEMENT_AUTO_REPLY_ENABLED === 'true',
+              env.WHATSAPP_MODE,
+              (id) => repository.reservedMode(id),
             )
           : false,
       async () => {
@@ -148,6 +154,8 @@ while (!stopping) {
           client,
           env.CAMPAIGN_DAILY_SEND_LIMIT,
           env.CAMPAIGN_CUSTOMER_COOLDOWN_HOURS,
+          env.WHATSAPP_MODE,
+          (id) => repository.reservedMode(id),
         ),
       async () =>
         env.WHATSAPP_MODE === 'mock' ||
@@ -158,6 +166,8 @@ while (!stopping) {
               env.CAMPAIGN_DAILY_SEND_LIMIT,
               env.CAMPAIGN_CUSTOMER_COOLDOWN_HOURS,
               env.ENGAGEMENT_CUSTOMER_DAILY_CAP,
+              env.WHATSAPP_MODE,
+              (id) => repository.reservedMode(id),
             )
           : false,
     ];

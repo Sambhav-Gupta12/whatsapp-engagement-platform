@@ -11,6 +11,7 @@ const httpOrigin = z.string().refine((value) => {
     return false;
   }
 }, 'Expected an HTTP(S) origin without a path or trailing slash');
+const e164 = z.string().regex(/^\+[1-9]\d{7,14}$/);
 
 function isPublishableKey(value: string): boolean {
   if (/^sb_publishable_[a-zA-Z0-9_-]+$/.test(value)) return true;
@@ -83,6 +84,14 @@ const envSchema = z
     META_WEBHOOK_VERIFY_TOKEN: z.string().min(1).optional(),
     META_APP_SECRET: z.string().min(1).optional(),
     WHATSAPP_LIVE_SEND_ENABLED: z.enum(['true', 'false']).default('false'),
+    WHATSAPP_LIVE_TEST_MODE: z.enum(['true', 'false']).default('false'),
+    WHATSAPP_LIVE_TEST_RECIPIENTS: z
+      .string()
+      .default('')
+      .transform((value) =>
+        value === '' ? [] : value.split(',').map((number) => number.trim()),
+      )
+      .pipe(z.array(e164)),
     CAMPAIGN_DAILY_SEND_LIMIT: z.coerce
       .number()
       .int()
@@ -127,6 +136,27 @@ const envSchema = z
       .default(12000),
   })
   .superRefine((env, context) => {
+    if (
+      env.WHATSAPP_LIVE_TEST_MODE === 'true' &&
+      env.WHATSAPP_LIVE_TEST_RECIPIENTS.length === 0
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['WHATSAPP_LIVE_TEST_RECIPIENTS'],
+        message: 'Required in restricted live testing',
+      });
+    }
+    if (
+      env.WHATSAPP_MODE === 'live' &&
+      env.WHATSAPP_LIVE_TEST_MODE !== 'true' &&
+      env.NODE_ENV !== 'production'
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['WHATSAPP_LIVE_TEST_MODE'],
+        message: 'Unrestricted live operation requires production deployment',
+      });
+    }
     if (
       env.ENGAGEMENT_AUTO_PROCESS_ENABLED === 'true' &&
       (!env.GEMINI_API_KEY || !env.GEMINI_MODEL)

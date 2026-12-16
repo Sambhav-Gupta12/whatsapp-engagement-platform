@@ -93,6 +93,10 @@ const whatsappClient =
     ? new GraphWhatsAppClient(
         env.WHATSAPP_GRAPH_VERSION,
         env.WHATSAPP_ACCESS_TOKEN!,
+        fetch,
+        env.WHATSAPP_LIVE_TEST_MODE === 'true'
+          ? env.WHATSAPP_LIVE_TEST_RECIPIENTS
+          : null,
       )
     : new MockWhatsAppClient();
 const server = createServer(

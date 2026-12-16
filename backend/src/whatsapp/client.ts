@@ -48,14 +48,46 @@ export class WhatsAppApiError extends Error {
   }
 }
 
+export class WhatsAppDispatchRejected extends Error {
+  readonly code:
+    | 'RECIPIENT_NOT_ALLOWLISTED'
+    | 'DISPATCH_MODE_MISMATCH'
+    | 'INVALID_RECIPIENT';
+  constructor(
+    code:
+      | 'RECIPIENT_NOT_ALLOWLISTED'
+      | 'DISPATCH_MODE_MISMATCH'
+      | 'INVALID_RECIPIENT',
+  ) {
+    super(code);
+    this.code = code;
+  }
+}
+
 export class GraphWhatsAppClient implements WhatsAppClient {
   private readonly version: string;
   private readonly token: string;
   private readonly fetcher: typeof fetch;
-  constructor(version: string, token: string, fetcher: typeof fetch = fetch) {
+  private readonly recipients: ReadonlySet<string> | null;
+  constructor(
+    version: string,
+    token: string,
+    fetcher: typeof fetch = fetch,
+    recipients: readonly string[] | null = null,
+  ) {
     this.version = version;
     this.token = token;
     this.fetcher = fetcher;
+    this.recipients = recipients === null ? null : new Set(recipients);
+  }
+
+  private checkRecipient(to: string): string {
+    const number = to.startsWith('+') ? to : `+${to}`;
+    if (!/^\+[1-9]\d{7,14}$/.test(number))
+      throw new WhatsAppDispatchRejected('INVALID_RECIPIENT');
+    if (this.recipients && !this.recipients.has(number))
+      throw new WhatsAppDispatchRejected('RECIPIENT_NOT_ALLOWLISTED');
+    return number.slice(1);
   }
 
   private async request(path: string, init?: RequestInit): Promise<unknown> {
@@ -99,6 +131,7 @@ export class GraphWhatsAppClient implements WhatsAppClient {
   }
 
   async sendText(phoneNumberId: string, to: string, body: string) {
+    to = this.checkRecipient(to);
     const result = await this.request(`${phoneNumberId}/messages`, {
       method: 'POST',
       body: JSON.stringify({
@@ -121,6 +154,7 @@ export class GraphWhatsAppClient implements WhatsAppClient {
     language: string,
     components: unknown[],
   ) {
+    to = this.checkRecipient(to);
     const result = await this.request(`${phoneNumberId}/messages`, {
       method: 'POST',
       body: JSON.stringify({

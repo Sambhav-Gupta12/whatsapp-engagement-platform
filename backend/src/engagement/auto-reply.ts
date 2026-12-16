@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { WhatsAppClient } from '../whatsapp/client.ts';
 import { sendFailureCode } from '../whatsapp/outcome.ts';
+import { WhatsAppDispatchRejected } from '../whatsapp/client.ts';
 
 interface Job {
   job_id: string;
@@ -76,6 +77,8 @@ export async function dispatchAutonomousReplyJob(
   queue: AutonomousReplyQueue,
   client: WhatsAppClient,
   enabled: boolean,
+  mode?: 'mock' | 'live',
+  reservedMode?: (messageId: string) => Promise<'mock' | 'live' | null>,
 ) {
   const job = await queue.claim();
   if (!job) return false;
@@ -91,6 +94,12 @@ export async function dispatchAutonomousReplyJob(
   let providerId: string | null = null;
   let outcome: string | null = null;
   try {
+    if (
+      mode &&
+      reservedMode &&
+      (await reservedMode(prepared.message_id)) !== mode
+    )
+      throw new WhatsAppDispatchRejected('DISPATCH_MODE_MISMATCH');
     providerId = await client.sendText(
       prepared.phone_number_id,
       prepared.phone_e164.slice(1),
