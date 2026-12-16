@@ -60,3 +60,11 @@ The memory inspection response retains its existing fields and additionally expo
 # Phase 7.5E follow-up evidence
 
 An automated follow-up reservation now links its outbound message to the follow-up and, when present, its engagement decision. Its utility template definition, resolved context parameter, and rendered content are stored in the immutable snapshot in the reservation transaction. This does not dispatch autonomous replies or create leads.
+
+## Gemini transient recovery (Phase 10C)
+
+`GEMINI_TIMEOUT_MS` defaults to 30,000 ms per attempt. The shared client permits three total attempts per AI operation, capped at 90,000 ms, and disables SDK retries. For eligible transient errors it uses exponential backoff with jitter and honors valid `Retry-After` delay-seconds or HTTP-date values when the provider exposes them. A delay beyond the remaining deadline is not attempted. WhatsApp dispatch never uses AI retries.
+
+`ENGAGEMENT_AI_PIPELINE_TIMEOUT_MS` defaults to 120,000 ms (validated 30,000–150,000). It begins before the initial engagement snapshot. Classification runs first. Optional extraction is skipped when less than 45 seconds remain and otherwise gets at most 10 seconds; follow-up extraction gets at most 20 seconds. Drafting receives the remaining budget. Handoff summary and optional lead qualification use only remaining time. When essential AI work expires, the service records a human handoff instead of a reply. Database safety writes can finish after the AI deadline.
+
+Engagement jobs retain a renewable 180-second lease with 30-second renewal. Failed renewal aborts in-flight AI and prevents decision application. Before applying, the service checks the latest inbound, consent, takeover mode, conversation/customer state, and version again. The database transaction still checks lease, source, version, consent, and takeover. Autonomous dispatch rechecks these policies, verified citations, and the unique reservation key before sending. Optional extraction failure retains existing memory and does not block a grounded reply.

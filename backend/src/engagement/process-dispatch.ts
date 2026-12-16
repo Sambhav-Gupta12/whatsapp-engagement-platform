@@ -29,9 +29,11 @@ export async function processClaimedJob(
   const state = await queue.prepare(job);
   if (state !== 'process') return;
   let leaseLost = false;
+  const leaseController = new AbortController();
   const heartbeat = setInterval(() => {
     void queue.renew(job).catch(() => {
       leaseLost = true;
+      leaseController.abort();
     });
   }, 30_000);
   heartbeat.unref();
@@ -40,6 +42,7 @@ export async function processClaimedJob(
       jobId: job.job_id,
       leaseToken: job.lease_token,
       sourceMessageId: job.source_message_id,
+      signal: leaseController.signal,
     });
     if (!leaseLost) await queue.complete(job);
   } catch (error) {

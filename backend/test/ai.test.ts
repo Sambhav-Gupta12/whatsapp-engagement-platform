@@ -1,6 +1,10 @@
 import { ApiError } from '@google/genai';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AiProviderError, GeminiJsonClient } from '../src/ai/client.ts';
+import {
+  AiProviderError,
+  GeminiJsonClient,
+  retryAfterMs,
+} from '../src/ai/client.ts';
 import type {
   AiContextRepository,
   ConversationAiContext,
@@ -390,6 +394,108 @@ describe('grounded AI service', () => {
 });
 
 describe('official SDK adapter', () => {
+  it.each([
+    ['delay seconds', '2', 2000],
+    ['HTTP date', 'Thu, 17 Dec 2026 00:00:03 GMT', 3000],
+  ])(
+    'respects Retry-After %s before retrying',
+    async (_label, header, expected) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-17T00:00:00.000Z'));
+      try {
+        const error = Object.assign(
+          new ApiError({ status: 503, message: 'temporary' }),
+          {
+            headers: new Headers({ 'retry-after': header }),
+          },
+        );
+        expect(retryAfterMs(error)).toBe(expected);
+        const generator = vi
+          .fn()
+          .mockRejectedValueOnce(error)
+          .mockResolvedValueOnce({ text: '{"ok":true}' });
+        const result = new GeminiJsonClient(
+          'model',
+          'key',
+          1500,
+          generator,
+        ).generate({
+          task: 'summary',
+          input: {},
+          systemInstruction: 'Test',
+          responseJsonSchema: {},
+        });
+        await vi.advanceTimersByTimeAsync(expected - 1);
+        expect(generator).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1);
+        await expect(result).resolves.toEqual({ ok: true });
+        expect(generator).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+  it('does not retry when Retry-After exceeds the operation deadline', async () => {
+    const error = Object.assign(
+      new ApiError({ status: 503, message: 'temporary' }),
+      {
+        headers: new Headers({ 'retry-after': '120' }),
+      },
+    );
+    const generator = vi.fn().mockRejectedValue(error);
+    await expect(
+      new GeminiJsonClient('model', 'key', 1500, generator).generate({
+        task: 'summary',
+        input: {},
+        systemInstruction: 'Test',
+        responseJsonSchema: {},
+      }),
+    ).rejects.toMatchObject({ code: 'AI_PROVIDER_FAILED' });
+    expect(generator).toHaveBeenCalledTimes(1);
+  });
+  it.each([503, 504])(
+    'retries transient HTTP %i once before success',
+    async (status) => {
+      const generator = vi
+        .fn()
+        .mockRejectedValueOnce(new ApiError({ status, message: 'temporary' }))
+        .mockResolvedValueOnce({ text: '{"ok":true}' });
+      const adapter = new GeminiJsonClient('model', 'key', 1500, generator);
+      await expect(
+        adapter.generate({
+          task: 'summary',
+          input: {},
+          systemInstruction: 'Test',
+          responseJsonSchema: {},
+        }),
+      ).resolves.toEqual({ ok: true });
+      expect(generator).toHaveBeenCalledTimes(2);
+    },
+  );
+  it('exhausts transient failures and never retries permanent requests', async () => {
+    const request = {
+      task: 'summary' as const,
+      input: {},
+      systemInstruction: 'Test',
+      responseJsonSchema: {},
+    };
+    const transient = vi
+      .fn()
+      .mockRejectedValue(new ApiError({ status: 503, message: 'temporary' }));
+    await expect(
+      new GeminiJsonClient('model', 'key', 1500, transient).generate(request),
+    ).rejects.toMatchObject({ code: 'AI_PROVIDER_FAILED' });
+    expect(transient).toHaveBeenCalledTimes(3);
+    const permanent = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError({ status: 401, message: 'invalid credentials' }),
+      );
+    await expect(
+      new GeminiJsonClient('model', 'key', 1500, permanent).generate(request),
+    ).rejects.toMatchObject({ code: 'AI_PROVIDER_FAILED' });
+    expect(permanent).toHaveBeenCalledTimes(1);
+  });
   it('requests JSON output with a timeout and no tools', async () => {
     const generator = vi.fn().mockResolvedValue({ text: '{"ok":true}' });
     const adapter = new GeminiJsonClient(

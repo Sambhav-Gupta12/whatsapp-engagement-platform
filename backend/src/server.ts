@@ -86,6 +86,7 @@ const engagementService =
         dailyLimit: env.ENGAGEMENT_CUSTOMER_DAILY_CAP,
         liveEnabled: env.ENGAGEMENT_LIVE_SEND_ENABLED === 'true',
         businessAccountId: env.WHATSAPP_BUSINESS_ACCOUNT_ID,
+        pipelineTimeoutMs: env.ENGAGEMENT_AI_PIPELINE_TIMEOUT_MS,
       })
     : undefined;
 const whatsappClient =

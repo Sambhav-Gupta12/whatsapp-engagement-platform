@@ -133,7 +133,13 @@ const envSchema = z
       .int()
       .min(1000)
       .max(60000)
-      .default(12000),
+      .default(30000),
+    ENGAGEMENT_AI_PIPELINE_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(30000)
+      .max(150000)
+      .default(120000),
   })
   .superRefine((env, context) => {
     if (

@@ -1,4 +1,7 @@
 import { HttpError } from '../shared/errors.ts';
+import { AiProviderError } from '../ai/client.ts';
+import { createLogger } from '../shared/logger.ts';
+import { remainingAiMs, runWithAiDeadline } from '../ai/deadline.ts';
 import type { AiService } from '../ai/service.ts';
 import type {
   EngagementJobExecution,
@@ -151,6 +154,7 @@ export class EngagementService {
     liveEnabled: boolean;
     businessAccountId?: string;
     autoReplyEnabled?: boolean;
+    pipelineTimeoutMs?: number;
   };
   private readonly now: () => Date;
   constructor(
@@ -164,6 +168,7 @@ export class EngagementService {
       liveEnabled: boolean;
       businessAccountId?: string;
       autoReplyEnabled?: boolean;
+      pipelineTimeoutMs?: number;
     },
     now: () => Date = () => new Date(),
   ) {
@@ -174,6 +179,7 @@ export class EngagementService {
   }
 
   async process(conversationId: string, execution?: EngagementJobExecution) {
+    const deadlineAt = Date.now() + (this.options.pipelineTimeoutMs ?? 120_000);
     const snapshot = await this.repository.snapshot(conversationId);
     if (!snapshot.latest)
       throw new HttpError(409, 'NO_CONTEXT', 'No inbound message to process');
@@ -188,10 +194,24 @@ export class EngagementService {
     if (gate) plan = gate;
     else if (this.options.mode === 'live' && !this.options.liveEnabled)
       plan = { action: 'none', reasonCodes: ['LIVE_ENGAGEMENT_DISABLED'] };
-    else plan = await this.advise(snapshot);
+    else {
+      try {
+        plan = await runWithAiDeadline(
+          deadlineAt,
+          () => this.advise(snapshot),
+          execution?.signal,
+        );
+      } catch {
+        plan = { action: 'handoff', reasonCodes: ['AI_UNAVAILABLE'] };
+      }
+    }
     if (plan.action === 'handoff') {
       try {
-        const summary = await this.ai.summarize(conversationId);
+        const summary = await runWithAiDeadline(
+          deadlineAt,
+          () => this.ai.summarize(conversationId),
+          execution?.signal,
+        );
         plan.proposedText = summary.summary.slice(0, 1200);
         await this.repository.saveMemory({
           customerId: snapshot.customerId,
@@ -205,6 +225,20 @@ export class EngagementService {
         plan.proposedText = 'Customer needs review by a human agent.';
       }
     }
+    if (execution?.signal?.aborted)
+      throw new HttpError(409, 'LEASE_LOST', 'Engagement lease lost');
+    const current = await this.repository.snapshot(conversationId);
+    if (
+      current.version !== snapshot.version ||
+      current.latest?.id !== snapshot.latest.id ||
+      current.consent !== snapshot.consent ||
+      current.automationMode !== snapshot.automationMode ||
+      current.conversationStatus !== snapshot.conversationStatus ||
+      current.customerStatus !== snapshot.customerStatus
+    )
+      throw new HttpError(409, 'STATE_CONFLICT', 'Engagement state changed');
+    if (execution?.signal?.aborted)
+      throw new HttpError(409, 'LEASE_LOST', 'Engagement lease lost');
     const decision = await this.repository.apply({
       conversationId,
       sourceMessageId: snapshot.latest.id,
@@ -224,6 +258,7 @@ export class EngagementService {
     });
     if (
       execution &&
+      Date.now() < deadlineAt &&
       plan.purchaseInterest &&
       decision &&
       typeof decision === 'object' &&
@@ -233,7 +268,11 @@ export class EngagementService {
       try {
         const leadId = await this.repository.leadForDecision(decision.id);
         if (leadId) {
-          const suggestion = await this.ai.qualify(leadId);
+          const suggestion = await runWithAiDeadline(
+            deadlineAt,
+            () => this.ai.qualify(leadId),
+            execution.signal,
+          );
           await this.repository.qualifyLead({
             leadId,
             sourceMessageId: snapshot.latest.id,
@@ -296,8 +335,37 @@ export class EngagementService {
   private async advise(snapshot: EngagementSnapshot): Promise<EngagementPlan> {
     const conversationId = snapshot.conversationId;
     const latest = snapshot.latest!;
+    let operation = 'classification';
+    const started = Date.now();
     try {
-      const extracted = await this.ai.extract(conversationId);
+      const classification = await this.ai.classify(conversationId);
+      operation = 'extraction';
+      const shouldExtract =
+        classification.intent === 'follow_up' || remainingAiMs() > 45_000;
+      const extracted = await (
+        shouldExtract
+          ? runWithAiDeadline(
+              Date.now() +
+                (classification.intent === 'follow_up' ? 20_000 : 10_000),
+              () => this.ai.extract(conversationId),
+            )
+          : Promise.resolve({ items: [] })
+      ).catch((error: unknown) => {
+        createLogger()('warn', 'engagement_optional_ai_failed', {
+          operation: 'extraction',
+          category:
+            error instanceof AiProviderError
+              ? error.code
+              : error instanceof HttpError
+                ? error.code
+                : 'INTERNAL_FAILURE',
+          providerStatus:
+            error instanceof AiProviderError ? (error.status ?? 0) : 0,
+          durationMs: Date.now() - started,
+        });
+        return { items: [] };
+      });
+      operation = 'memory_persistence';
       const items = extracted.items.filter(
         (item) =>
           item.sourceMessageId === latest.id &&
@@ -354,7 +422,7 @@ export class EngagementService {
           purchaseInterest,
         };
       }
-      const classification = await this.ai.classify(conversationId);
+      operation = 'classification';
       // Self-reported confidence is not calibrated, but a low value is sufficient
       // reason to avoid autonomous sending. Staff drafts retain legacy behavior.
       if (this.options.autoReplyEnabled && classification.confidence < 0.8)
@@ -419,6 +487,7 @@ export class EngagementService {
         };
       if (snapshot.recentOutboundCount > 0 && this.options.cooldownHours > 0)
         return { action: 'none', reasonCodes: ['COOLDOWN'], purchaseInterest };
+      operation = 'draft';
       const draft = await this.ai.draftReply(
         conversationId,
         relevantMemory(snapshot),
@@ -450,7 +519,20 @@ export class EngagementService {
         proposedText: draft.draftText,
         purchaseInterest,
       };
-    } catch {
+    } catch (error) {
+      const category =
+        error instanceof AiProviderError
+          ? error.code
+          : error instanceof HttpError && error.code === 'AI_MALFORMED_RESPONSE'
+            ? 'AI_MALFORMED_RESPONSE'
+            : 'INTERNAL_FAILURE';
+      createLogger()('warn', 'engagement_ai_unavailable', {
+        operation,
+        category,
+        providerStatus:
+          error instanceof AiProviderError ? (error.status ?? 0) : 0,
+        durationMs: Date.now() - started,
+      });
       return { action: 'handoff', reasonCodes: ['AI_UNAVAILABLE'] };
     }
   }

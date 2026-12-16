@@ -3,6 +3,32 @@ import {
   GoogleGenAI,
   type GenerateContentParameters,
 } from '@google/genai';
+import { createLogger } from '../shared/logger.ts';
+import { currentAiBudget } from './deadline.ts';
+
+export function retryAfterMs(
+  error: unknown,
+  now = Date.now(),
+): number | undefined {
+  if (!(error instanceof ApiError)) return undefined;
+  const provider = error as ApiError & {
+    headers?: Headers;
+    rawResponse?: { headers?: Headers };
+    response?: { headers?: Headers };
+  };
+  const value =
+    provider.headers?.get('retry-after') ??
+    provider.rawResponse?.headers?.get('retry-after') ??
+    provider.response?.headers?.get('retry-after');
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    const delay = Number(trimmed) * 1000;
+    return Number.isFinite(delay) ? delay : undefined;
+  }
+  const date = Date.parse(trimmed);
+  return Number.isFinite(date) ? Math.max(0, date - now) : undefined;
+}
 
 export type AiTask =
   'intent' | 'reply' | 'summary' | 'extraction' | 'qualification';
@@ -17,6 +43,7 @@ export interface AiJsonClient {
 }
 
 export class AiProviderError extends Error {
+  readonly status?: number;
   readonly code:
     | 'AI_TIMEOUT'
     | 'AI_RATE_LIMIT'
@@ -28,9 +55,11 @@ export class AiProviderError extends Error {
       | 'AI_RATE_LIMIT'
       | 'AI_PROVIDER_FAILED'
       | 'AI_MALFORMED_RESPONSE',
+    status?: number,
   ) {
     super(code);
     this.code = code;
+    this.status = status;
   }
 }
 
@@ -40,6 +69,7 @@ export class GeminiJsonClient implements AiJsonClient {
   ) => Promise<{ text?: string }>;
   private readonly model: string;
   private readonly timeoutMs: number;
+  private readonly attempts: number;
   constructor(
     model: string,
     apiKey: string,
@@ -47,46 +77,124 @@ export class GeminiJsonClient implements AiJsonClient {
     generateContent?: (
       request: GenerateContentParameters,
     ) => Promise<{ text?: string }>,
+    attempts = 3,
   ) {
     this.model = model;
     this.timeoutMs = timeoutMs;
+    this.attempts = attempts;
     const sdk = new GoogleGenAI({ apiKey });
     this.generateContent =
       generateContent ?? ((request) => sdk.models.generateContent(request));
   }
 
   async generate(request: JsonGenerationRequest): Promise<unknown> {
-    let response;
-    try {
-      response = await this.generateContent({
-        model: this.model,
-        contents: JSON.stringify({ task: request.task, data: request.input }),
-        config: {
-          systemInstruction: request.systemInstruction,
-          responseMimeType: 'application/json',
-          responseJsonSchema: request.responseJsonSchema,
-          temperature: 0.1,
-          maxOutputTokens: 2000,
-          httpOptions: {
-            timeout: this.timeoutMs,
-            retryOptions: { attempts: 1 },
+    let response: { text?: string } | undefined;
+    const deadline = Math.min(
+      Date.now() + 90_000,
+      currentAiBudget()?.deadlineAt ?? Infinity,
+    );
+    for (let attempt = 1; attempt <= this.attempts; attempt++) {
+      const started = Date.now();
+      const timeout = Math.min(this.timeoutMs, deadline - started);
+      if (timeout <= 0) throw new AiProviderError('AI_TIMEOUT');
+      try {
+        const signal = currentAiBudget()?.signal;
+        response = await this.generateContent({
+          model: this.model,
+          contents: JSON.stringify({ task: request.task, data: request.input }),
+          config: {
+            systemInstruction: request.systemInstruction,
+            responseMimeType: 'application/json',
+            responseJsonSchema: request.responseJsonSchema,
+            temperature: 0.1,
+            maxOutputTokens: 2000,
+            httpOptions: {
+              timeout,
+              retryOptions: { attempts: 1 },
+            },
+            abortSignal: signal
+              ? AbortSignal.any([AbortSignal.timeout(timeout), signal])
+              : AbortSignal.timeout(timeout),
           },
-          abortSignal: AbortSignal.timeout(this.timeoutMs),
-        },
-      });
-    } catch (error) {
-      if (error instanceof ApiError) {
-        if (error.status === 429) throw new AiProviderError('AI_RATE_LIMIT');
-        if (error.status === 408 || error.status === 504)
+        });
+        createLogger()('info', 'ai_operation', {
+          operation: request.task,
+          model: this.model,
+          attempt,
+          category: 'success',
+          providerStatus: 200,
+          durationMs: Date.now() - started,
+        });
+        break;
+      } catch (error) {
+        const status = error instanceof ApiError ? error.status : 0;
+        const category =
+          status === 429
+            ? 'rate_limited'
+            : status === 504 ||
+                status === 408 ||
+                (error instanceof Error && /timeout|abort/i.test(error.name))
+              ? 'provider_timeout'
+              : status === 401 || status === 403
+                ? 'invalid_configuration'
+                : 'provider_unavailable';
+        createLogger()('warn', 'ai_operation', {
+          operation: request.task,
+          model: this.model,
+          attempt,
+          category,
+          providerStatus: status,
+          durationMs: Date.now() - started,
+        });
+        const transient =
+          error instanceof ApiError
+            ? [408, 503, 504, 529].includes(status) ||
+              (status === 429 &&
+                !/quota|daily|per day|billing/i.test(error.message))
+            : error instanceof Error &&
+              /abort|timeout|fetch|network|ECONNRESET|ETIMEDOUT|EAI_AGAIN/i.test(
+                `${error.name} ${error.message}`,
+              );
+        if (transient && attempt < this.attempts) {
+          const delay = Math.max(
+            250 * 2 ** (attempt - 1) * (0.5 + Math.random()),
+            retryAfterMs(error) ?? 0,
+          );
+          if (delay < deadline - Date.now()) {
+            const waitSignal = currentAiBudget()?.signal;
+            await new Promise<void>((resolve, reject) => {
+              if (waitSignal?.aborted) {
+                reject(new AiProviderError('AI_TIMEOUT'));
+                return;
+              }
+              const timer = setTimeout(() => {
+                waitSignal?.removeEventListener('abort', onAbort);
+                resolve();
+              }, delay);
+              const onAbort = () => {
+                clearTimeout(timer);
+                reject(new AiProviderError('AI_TIMEOUT'));
+              };
+              waitSignal?.addEventListener('abort', onAbort, { once: true });
+            });
+            continue;
+          }
+        }
+        if (error instanceof ApiError) {
+          if (error.status === 429)
+            throw new AiProviderError('AI_RATE_LIMIT', 429);
+          if (error.status === 408 || error.status === 504)
+            throw new AiProviderError('AI_TIMEOUT', error.status);
+          throw new AiProviderError('AI_PROVIDER_FAILED', error.status);
+        }
+        if (error instanceof Error && /timeout|abort/i.test(error.name))
           throw new AiProviderError('AI_TIMEOUT');
+        throw new AiProviderError('AI_PROVIDER_FAILED');
       }
-      if (error instanceof Error && /timeout|abort/i.test(error.name))
-        throw new AiProviderError('AI_TIMEOUT');
-      throw new AiProviderError('AI_PROVIDER_FAILED');
     }
     let rawText: string | undefined;
     try {
-      rawText = response.text;
+      rawText = response?.text;
     } catch {
       throw new AiProviderError('AI_MALFORMED_RESPONSE');
     }

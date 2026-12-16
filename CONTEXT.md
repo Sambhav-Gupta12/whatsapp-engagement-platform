@@ -1,5 +1,7 @@
 # Project context
 
+Phase 10C Gemini reliability hardening now bounds sequential engagement AI work with `ENGAGEMENT_AI_PIPELINE_TIMEOUT_MS` (default 120 seconds), while shared Gemini attempts retain a 30-second default timeout and 90-second per-operation ceiling. Classification precedes optional extraction; the latter is skipped or capped when it would consume drafting time. Valid provider Retry-After values are honored only within the retry and deadline budget. Lease renewal failure aborts AI, and decision application rechecks current state; database reservation remains the final autonomous dispatch policy gate. No migration is required.
+
 The application shell reads an authenticated, no-store messaging mode summary from the backend. It displays Mock / Demo, Restricted Live Test, or Production Live based on backend startup configuration, without exposing credentials or recipient lists. Manual Inbox replies are sent synchronously by the API; the worker is irrelevant to this dispatch. Message `status=queued` can coexist with `submission_outcome=uncertain`, so the Inbox uses the submission outcome for its uncertainty warning.
 
 Phase 10C adds backend-only restricted live testing with validated E.164 recipient allowlisting at the Graph send boundary. The worker compares each prepared outbound reservation's persisted send mode with its configured provider mode before execution; incompatible reservations finish with a sanitized failure code. Inbound webhook and receipt processing remain independent. No migration is required.

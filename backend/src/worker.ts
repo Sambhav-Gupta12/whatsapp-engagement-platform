@@ -69,6 +69,7 @@ const engagementService =
           liveEnabled: env.ENGAGEMENT_LIVE_SEND_ENABLED === 'true',
           businessAccountId: env.WHATSAPP_BUSINESS_ACCOUNT_ID,
           autoReplyEnabled: env.ENGAGEMENT_AUTO_REPLY_ENABLED === 'true',
+          pipelineTimeoutMs: env.ENGAGEMENT_AI_PIPELINE_TIMEOUT_MS,
         },
       )
     : undefined;

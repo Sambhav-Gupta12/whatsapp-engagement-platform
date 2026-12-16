@@ -62,6 +62,7 @@ export interface EngagementJobExecution {
   jobId: string;
   leaseToken: string;
   sourceMessageId: string;
+  signal?: AbortSignal;
 }
 
 function unwrap<T>(result: { data: T; error: { code?: string } | null }): T {

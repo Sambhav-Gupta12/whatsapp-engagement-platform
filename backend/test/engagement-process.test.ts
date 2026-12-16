@@ -39,6 +39,7 @@ describe('automatic engagement dispatch', () => {
       jobId: job.job_id,
       leaseToken: job.lease_token,
       sourceMessageId: job.source_message_id,
+      signal: expect.any(AbortSignal),
     });
     expect(h.queue.complete).toHaveBeenCalledWith(job);
     expect(h.queue.fail).not.toHaveBeenCalled();

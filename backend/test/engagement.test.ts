@@ -15,6 +15,8 @@ import type {
 import type { AiService } from '../src/ai/service.ts';
 import type { WhatsAppClient } from '../src/whatsapp/client.ts';
 import { WhatsAppApiError } from '../src/whatsapp/client.ts';
+import { processClaimedJob } from '../src/engagement/process-dispatch.ts';
+import { dispatchAutonomousReplyJob } from '../src/engagement/auto-reply.ts';
 
 const conversationId = '11111111-1111-4111-8111-111111111111';
 const customerId = '22222222-2222-4222-8222-222222222222';
@@ -44,7 +46,11 @@ function snapshot(body = 'What is the price?'): EngagementSnapshot {
     memories: [],
   };
 }
-function harness(state = snapshot(), autoReplyEnabled = false) {
+function harness(
+  state = snapshot(),
+  autoReplyEnabled = false,
+  pipelineTimeoutMs?: number,
+) {
   const repo = {
     snapshot: vi.fn().mockResolvedValue(state),
     saveMemory: vi.fn().mockResolvedValue('memory'),
@@ -75,6 +81,7 @@ function harness(state = snapshot(), autoReplyEnabled = false) {
       dailyLimit: 3,
       liveEnabled: false,
       autoReplyEnabled,
+      pipelineTimeoutMs,
     },
     () => now,
   );
@@ -82,6 +89,157 @@ function harness(state = snapshot(), autoReplyEnabled = false) {
 }
 
 describe('engagement journey', () => {
+  it('continues from optional extraction failure to a grounded reply', async () => {
+    const h = harness();
+    h.ai.extract.mockRejectedValue(new Error('temporary'));
+    await expect(h.service.process(conversationId)).resolves.toMatchObject({
+      action: 'reply',
+      reasonCodes: ['VERIFIED_ANSWER'],
+    });
+    expect(h.ai.classify).toHaveBeenCalledOnce();
+    expect(h.ai.draftReply).toHaveBeenCalledOnce();
+    expect(h.repo.saveMemory).not.toHaveBeenCalled();
+  });
+  it('hands off when the entire AI pipeline deadline expires', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = harness(snapshot(), false, 1000);
+      h.ai.classify.mockReturnValue(new Promise(() => {}));
+      const result = h.service.process(conversationId);
+      await vi.advanceTimersByTimeAsync(1000);
+      await expect(result).resolves.toMatchObject({
+        action: 'handoff',
+        reasonCodes: ['AI_UNAVAILABLE'],
+      });
+      expect(h.repo.apply).toHaveBeenCalledOnce();
+      expect(h.ai.extract).not.toHaveBeenCalled();
+      expect(h.ai.draftReply).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('skips optional extraction when classification uses most of the deadline', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = harness(snapshot(), false, 120_000);
+      h.ai.classify.mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 80_000));
+        return { intent: 'pricing', confidence: 0.99 };
+      });
+      const pending = h.service.process(conversationId);
+      await vi.advanceTimersByTimeAsync(80_000);
+      await expect(pending).resolves.toMatchObject({ action: 'reply' });
+      expect(h.ai.extract).not.toHaveBeenCalled();
+      expect(h.ai.draftReply).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it.each(['new inbound', 'consent change', 'human takeover'])(
+    'does not apply a stale reply after %s during AI',
+    async (change) => {
+      const initial = snapshot();
+      const h = harness(initial, true);
+      h.ai.classify.mockResolvedValue({ intent: 'pricing', confidence: 0.99 });
+      let finishDraft!: (value: unknown) => void;
+      h.ai.draftReply.mockReturnValue(
+        new Promise((resolve) => {
+          finishDraft = resolve;
+        }),
+      );
+      const current = structuredClone(initial);
+      if (change === 'new inbound')
+        current.latest!.id = '55555555-5555-4555-8555-555555555555';
+      if (change === 'consent change') current.consent = 'revoked';
+      if (change === 'human takeover') current.automationMode = 'human';
+      h.repo.snapshot.mockResolvedValueOnce(initial).mockResolvedValue(current);
+      const pending = h.service.process(conversationId);
+      await vi.waitFor(() => expect(h.ai.draftReply).toHaveBeenCalledOnce());
+      finishDraft({
+        kind: 'answer',
+        draftText: 'Automated assistant: Price is 100.',
+        sources: [{ id: 'verified' }],
+      });
+      await expect(pending).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+      expect(h.repo.apply).not.toHaveBeenCalled();
+    },
+  );
+  it('renews during long AI work and suppresses completion after lease loss', async () => {
+    vi.useFakeTimers();
+    try {
+      const job = {
+        job_id: 'job',
+        lease_token: 'lease',
+        conversation_id: conversationId,
+        customer_id: customerId,
+        source_message_id: messageId,
+      };
+      const queue = {
+        claim: vi.fn(),
+        prepare: vi.fn().mockResolvedValue('process'),
+        renew: vi
+          .fn()
+          .mockResolvedValueOnce(undefined)
+          .mockRejectedValueOnce(new Error('lost')),
+        complete: vi.fn(),
+        fail: vi.fn(),
+      };
+      let finish!: () => void;
+      const service = {
+        process: vi.fn().mockImplementation(
+          () =>
+            new Promise<void>((resolve) => {
+              finish = resolve;
+            }),
+        ),
+      };
+      const pending = processClaimedJob(queue, service, job);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(queue.renew).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(queue.renew).toHaveBeenCalledTimes(2);
+      finish();
+      await pending;
+      expect(queue.complete).not.toHaveBeenCalled();
+      expect(queue.fail).not.toHaveBeenCalled();
+      expect(service.process.mock.calls[0]![1].signal.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('does not process an already decided job or dispatch a duplicate autonomous reservation', async () => {
+    const job = {
+      job_id: 'job',
+      lease_token: 'lease',
+      conversation_id: conversationId,
+      customer_id: customerId,
+      source_message_id: messageId,
+    };
+    const process = vi.fn();
+    await processClaimedJob(
+      {
+        prepare: vi.fn().mockResolvedValue('already_decided'),
+        renew: vi.fn(),
+        complete: vi.fn(),
+        fail: vi.fn(),
+        claim: vi.fn(),
+      },
+      { process },
+      job,
+    );
+    expect(process).not.toHaveBeenCalled();
+    const queue = {
+      claim: vi.fn().mockResolvedValue(job),
+      prepare: vi.fn().mockResolvedValue({ action: 'already_reserved' }),
+      finish: vi.fn(),
+    };
+    const client = { sendText: vi.fn() };
+    await expect(
+      dispatchAutonomousReplyJob(queue as never, client as never, true),
+    ).resolves.toBe(true);
+    expect(client.sendText).not.toHaveBeenCalled();
+    expect(queue.finish).not.toHaveBeenCalled();
+  });
   it('hands a low-confidence automatic enquiry to staff', async () => {
     const h = harness(snapshot('What is the price?'), true);
     expect(await h.service.process(conversationId)).toMatchObject({
