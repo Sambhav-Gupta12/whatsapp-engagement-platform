@@ -4,6 +4,7 @@ import {
   consentEvidenceValid,
   futureLocalDate,
   manualReplyAvailability,
+  messageStatusLabel,
   nextLeadStatuses,
   templateMappingComplete,
 } from "./feature-rules";
@@ -11,19 +12,24 @@ import {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("communication presentation", () => {
+  it("shows uncertain submission evidence over queued reservation status", () => {
+    expect(messageStatusLabel("queued", "uncertain")).toBe(
+      "Uncertain — verify before retry",
+    );
+    expect(messageStatusLabel("queued", "reserved")).toBe("queued");
+  });
   const now = Date.parse("2026-12-16T10:00:00Z");
   const allowed = {
     open: true,
-    human: true,
+    admin: false,
     assigned: true,
     consent: "granted",
     latestInboundAt: now - 60_000,
     now,
   };
-  it("requires an open, assigned human conversation with consent and a current inbound window", () => {
+  it("requires an open conversation, consent, a current inbound window, and agent assignment", () => {
     expect(manualReplyAvailability(allowed).allowed).toBe(true);
     for (const change of [
-      { human: false },
       { assigned: false },
       { open: false },
       { consent: "revoked" },
@@ -33,6 +39,12 @@ describe("communication presentation", () => {
         false,
       );
     }
+  });
+  it("allows an admin to reply without assignment or human takeover", () => {
+    expect(
+      manualReplyAvailability({ ...allowed, admin: true, assigned: false })
+        .allowed,
+    ).toBe(true);
   });
   it("does not treat future or unknown inbound timestamps as a service window", () => {
     expect(

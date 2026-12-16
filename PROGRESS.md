@@ -1,5 +1,16 @@
 # Project progress
 
+## Live mode indicator and manual reply investigation (2026-12-17)
+
+- Replaced the shell's hardcoded mode label with an authenticated, no-store backend contract containing only `mock_demo`, `restricted_live_test`, or `production_live`. The backend derives this from validated startup configuration; the browser receives no credentials or allowlist contents and controls no dispatch policy.
+- Manual replies dispatch synchronously from the API request; the stopped worker does not process them. The reservation starts `queued`, and the completion RPC records accepted sends as `sent`, confirmed rejections as `failed`, and ambiguous outcomes as `submission_outcome=uncertain` while retaining `status=queued`. The Inbox now presents that last state as uncertain. No existing message was retried or altered.
+- Added mode contract, confirmed rejection, and uncertain presentation regression tests. Backend typecheck, lint, 158 tests, and build passed. Frontend typecheck, lint, 25 tests, and build passed. The existing large startup bundle warning remains. No hosted write, real Meta call, automation enablement, or commit.
+
+## Inbox manual reply gate fix (2026-12-17)
+
+- The frontend disabled manual replies for admins unless they were assigned and had taken over the conversation. The backend reply reservation permits active admins on open conversations regardless of assignment or automation mode. Aligned the frontend gate with that contract; agent assignment, consent, and the current inbound service window remain required where applicable. Added a focused admin regression test.
+- Verification: frontend typecheck, lint, focused tests (9), scoped Prettier check, and build passed. Backend typecheck, lint, conversation route tests (6), and build passed. `git diff --check` passed. The existing frontend bundle size warning remains. No live send, hosted write, credential read, environment change, or commit.
+
 ## Phase 10C — live WhatsApp dispatch safety (2026-12-17)
 
 - Worker campaign (including recurring), follow-up, and autonomous reply dispatch now checks persisted reservation mode against configured provider mode before sending. Mismatches finish as `DISPATCH_MODE_MISMATCH` without provider acceptance or retry. Direct and manual sends retain current-mode reservations; the live Graph client applies a shared recipient allowlist to every send.

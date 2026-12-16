@@ -190,6 +190,24 @@ describe('conversation APIs', () => {
     expect(conversations.uncertainReply).toHaveBeenCalledWith(messageId);
     expect(send).toHaveBeenCalledTimes(1);
   });
+  it('finalizes a confirmed provider rejection without worker execution', async () => {
+    const send = vi
+      .spyOn(client, 'sendText')
+      .mockRejectedValueOnce(new WhatsAppApiError(400, false, 131026));
+    const result = await auth(
+      request(app())
+        .post(`/api/v1/conversations/${conversationId}/replies`)
+        .set('Idempotency-Key', 'phase5-reply-rejected')
+        .send({ body: 'Human response' }),
+    );
+    expect(result.status).toBe(502);
+    expect(whatsapp.finishSend).toHaveBeenCalledWith(
+      messageId,
+      null,
+      'PROVIDER_REJECTED_131026',
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('CRM APIs', () => {

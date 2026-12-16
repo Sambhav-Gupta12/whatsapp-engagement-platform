@@ -20,7 +20,7 @@ import {
   type Row,
 } from "./feature-core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { manualReplyAvailability } from "./feature-rules";
+import { manualReplyAvailability, messageStatusLabel } from "./feature-rules";
 
 type Conversation = Row & {
   id: string;
@@ -306,7 +306,7 @@ function ConversationWorkspace({
     staff?.role === "admin" || detail.data?.assigned_to === staff?.userId;
   const availability = manualReplyAvailability({
     open: detail.data?.status === "open",
-    human: detail.data?.automation_mode === "human",
+    admin: staff?.role === "admin",
     assigned: !!staff?.userId && detail.data?.assigned_to === staff.userId,
     consent: String(consent || "unknown"),
     latestInboundAt: latestInbound,
@@ -436,9 +436,10 @@ function ConversationWorkspace({
                         : m.body || m.rendered_content || "Content unavailable"}
                     </p>
                     <Badge>
-                      {m.status === "uncertain"
-                        ? "Uncertain — verify before retry"
-                        : m.status}
+                      {messageStatusLabel(
+                        String(m.status),
+                        String(m.submission_outcome || ""),
+                      )}
                     </Badge>
                   </article>
                 ))

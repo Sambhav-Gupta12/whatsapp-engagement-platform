@@ -108,6 +108,12 @@ const server = createServer(
     corsOrigins: env.CORS_ORIGINS,
     log,
     authenticateStaff,
+    messagingMode:
+      env.WHATSAPP_MODE === 'mock'
+        ? 'mock_demo'
+        : env.WHATSAPP_LIVE_TEST_MODE === 'true'
+          ? 'restricted_live_test'
+          : 'production_live',
     customerRepository,
     conversationRepository,
     crmRepository,

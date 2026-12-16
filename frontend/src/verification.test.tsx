@@ -39,6 +39,14 @@ afterEach(() => {
 });
 
 describe("authenticated routes", () => {
+  it("renders the backend messaging mode", () => {
+    state.auth.session = { access_token: "test" };
+    state.auth.staff = { userId: "1", displayName: "Agent", role: "agent" };
+    state.queries["/config/messaging"] = {
+      data: { mode: "restricted_live_test" },
+    };
+    expect(page("/operations")).toContain("Restricted Live Test");
+  });
   it("shows sign-in without a session", () => {
     expect(page("/operations")).toContain("Welcome back");
   });

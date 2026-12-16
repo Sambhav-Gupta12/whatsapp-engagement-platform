@@ -294,7 +294,23 @@ function SidebarLink({
   );
 }
 function Shell() {
-  const { staff, signOut } = useAuth();
+  const { staff, signOut, session } = useAuth();
+  const messagingMode = useQuery({
+    queryKey: ["/config/messaging"],
+    queryFn: () =>
+      apiGet<{
+        mode: "mock_demo" | "restricted_live_test" | "production_live";
+      }>("/config/messaging", session!.access_token),
+    enabled: !!session,
+  });
+  const modeLabel =
+    messagingMode?.data?.mode === "mock_demo"
+      ? "Mock / Demo"
+      : messagingMode?.data?.mode === "restricted_live_test"
+        ? "Restricted Live Test"
+        : messagingMode?.data?.mode === "production_live"
+          ? "Production Live"
+          : "Mode unavailable";
   const [mobile, setMobile] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const location = useLocation();
@@ -303,7 +319,7 @@ function Shell() {
       <header className="topbar glass">
         <Brand />
         <div className="top-actions">
-          <span className="mode">Mock / demo</span>
+          <span className="mode">{modeLabel}</span>
           <details className="profile">
             <summary aria-label="User profile menu">
               <span className="avatar">

@@ -1,6 +1,6 @@
 export function manualReplyAvailability(input: {
   open: boolean;
-  human: boolean;
+  admin: boolean;
   assigned: boolean;
   consent: string | null | undefined;
   latestInboundAt: number | undefined;
@@ -19,13 +19,8 @@ export function manualReplyAvailability(input: {
     return { allowed: false, reason: "Customer consent is not granted." };
   if (!input.open)
     return { allowed: false, reason: "Open the conversation before replying." };
-  if (!input.human)
-    return {
-      allowed: false,
-      reason: "Take over the conversation before replying.",
-    };
-  if (!input.assigned)
-    return { allowed: false, reason: "An assigned agent is required." };
+  if (!input.admin && !input.assigned)
+    return { allowed: false, reason: "Assignment is required for agents." };
   return { allowed: true, reason: "Review text and policy before sending." };
 }
 export function nextLeadStatuses(status: string) {
@@ -90,4 +85,9 @@ export function templateMappingComplete(
       "current_requirement",
     ].includes(map[key]),
   );
+}
+export function messageStatusLabel(status: string, submissionOutcome?: string) {
+  return submissionOutcome === "uncertain" || status === "uncertain"
+    ? "Uncertain — verify before retry"
+    : status;
 }

@@ -8,6 +8,8 @@ import type { CustomerRepository } from '../customers/repository.ts';
 export function createApiV1(
   authenticateStaff?: StaffAuthenticator,
   customerRepository?: CustomerRepository,
+  messagingMode:
+    'mock_demo' | 'restricted_live_test' | 'production_live' = 'mock_demo',
 ) {
   const apiV1 = Router();
 
@@ -15,6 +17,15 @@ export function createApiV1(
     response.setHeader('Cache-Control', 'no-store');
     response.json({ status: 'ok' });
   });
+
+  apiV1.get(
+    '/config/messaging',
+    requireStaff(authenticateStaff, ...staffRoles),
+    (_request, response) => {
+      response.setHeader('Cache-Control', 'no-store');
+      response.json({ mode: messagingMode });
+    },
+  );
 
   apiV1.get(
     '/auth/me',

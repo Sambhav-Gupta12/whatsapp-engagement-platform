@@ -1,5 +1,7 @@
 # Project context
 
+The application shell reads an authenticated, no-store messaging mode summary from the backend. It displays Mock / Demo, Restricted Live Test, or Production Live based on backend startup configuration, without exposing credentials or recipient lists. Manual Inbox replies are sent synchronously by the API; the worker is irrelevant to this dispatch. Message `status=queued` can coexist with `submission_outcome=uncertain`, so the Inbox uses the submission outcome for its uncertainty warning.
+
 Phase 10C adds backend-only restricted live testing with validated E.164 recipient allowlisting at the Graph send boundary. The worker compares each prepared outbound reservation's persisted send mode with its configured provider mode before execution; incompatible reservations finish with a sanitized failure code. Inbound webhook and receipt processing remain independent. No migration is required.
 
 Phase 10 inbox retrieval investigation found that the backend message-history PostgREST query embedded `staff_profiles`, which the backend key cannot select (`42501`). The unused embedding was removed; hosted read-only checks confirmed history, conversation detail, customer context and a recent inbound service window. Consent for that customer remains unknown, so manual sending is still gated. No migration or hosted write was needed.

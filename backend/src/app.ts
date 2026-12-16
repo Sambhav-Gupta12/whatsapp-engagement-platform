@@ -32,6 +32,7 @@ interface AppOptions {
   corsOrigins: string[];
   log: Logger;
   authenticateStaff?: StaffAuthenticator;
+  messagingMode?: 'mock_demo' | 'restricted_live_test' | 'production_live';
   customerRepository?: CustomerRepository;
   conversationRepository?: ConversationRepository;
   crmRepository?: CrmRepository;
@@ -63,6 +64,7 @@ export function createApp({
   corsOrigins,
   log,
   authenticateStaff,
+  messagingMode,
   customerRepository,
   conversationRepository,
   crmRepository,
@@ -107,7 +109,10 @@ export function createApp({
       authenticate: authenticateStaff,
     }),
   );
-  app.use('/api/v1', createApiV1(authenticateStaff, customerRepository));
+  app.use(
+    '/api/v1',
+    createApiV1(authenticateStaff, customerRepository, messagingMode),
+  );
   app.use(
     '/api/v1',
     createAnalyticsRoutes(authenticateStaff, analyticsRepository),
