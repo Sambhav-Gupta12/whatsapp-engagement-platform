@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { createApp } from './app.ts';
+import { createAnalyticsRepository } from './analytics/repository.ts';
 import { GeminiJsonClient } from './ai/client.ts';
 import { createAiContextRepository } from './ai/context.ts';
 import { AiService } from './ai/service.ts';
@@ -92,6 +93,10 @@ const whatsappClient =
     : new MockWhatsAppClient();
 const server = createServer(
   createApp({
+    analyticsRepository:
+      env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
+        ? createAnalyticsRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
+        : undefined,
     corsOrigins: env.CORS_ORIGINS,
     log,
     authenticateStaff,

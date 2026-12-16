@@ -1,5 +1,9 @@
 # Backend endpoint quick reference
 
+## Phase 8 analytics
+
+Admin-only `GET /api/v1/analytics/{overview,daily-outreach,campaigns,leads,automation,follow-ups,trends}` and `GET /api/v1/analytics/campaigns/:id` provide structured KPI reports. See [analytics-api.md](analytics-api.md) for filters, contracts, metric definitions, and frontend chart mapping. The existing admin operations endpoint remains the operational health source.
+
 ## Phase 7.5I/J additions
 
 - Admin recurring campaigns: `GET` and `POST /campaigns/recurring`; `GET` and `PUT /campaigns/recurring/:id`; `POST /campaigns/recurring/:id/{pause|resume|disable}`; `GET /campaigns/recurring/:id/occurrences`. Create and replace use `name`, `segmentId`, `templateId`, `parameterMap`, optional `relevanceTopic`, `dailyTime` (`HH:mm`), `timezone`, optional `maxRecipients` (default 500), optional `startDate` and `endDate`. Replace and state changes require `expectedVersion`.

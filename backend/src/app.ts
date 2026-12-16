@@ -24,8 +24,11 @@ import { createWhatsAppRoutes } from './whatsapp/routes.ts';
 import type { WhatsAppClient } from './whatsapp/client.ts';
 import { MockWhatsAppClient } from './whatsapp/client.ts';
 import type { WhatsAppRepository } from './whatsapp/repository.ts';
+import { createAnalyticsRoutes } from './analytics/routes.ts';
+import type { AnalyticsRepository } from './analytics/repository.ts';
 
 interface AppOptions {
+  analyticsRepository?: AnalyticsRepository;
   corsOrigins: string[];
   log: Logger;
   authenticateStaff?: StaffAuthenticator;
@@ -56,6 +59,7 @@ interface AppOptions {
 }
 
 export function createApp({
+  analyticsRepository,
   corsOrigins,
   log,
   authenticateStaff,
@@ -104,6 +108,10 @@ export function createApp({
     }),
   );
   app.use('/api/v1', createApiV1(authenticateStaff, customerRepository));
+  app.use(
+    '/api/v1',
+    createAnalyticsRoutes(authenticateStaff, analyticsRepository),
+  );
   app.use(
     '/api/v1',
     createConversationRoutes({

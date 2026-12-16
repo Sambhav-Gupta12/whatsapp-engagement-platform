@@ -43,3 +43,7 @@ See [Database and authentication](docs/database.md) for Supabase setup, role pro
 See [Customer API](docs/customers.md) for the Phase 2 endpoints, CSV format, consent rules, and examples.
 
 See [WhatsApp Cloud API and webhooks](docs/whatsapp.md), [campaigns](docs/campaigns.md), [operations](docs/operations.md), and [KPI data sources](docs/kpi-data-sources.md) for the current backend contracts and limits.
+
+# KPI analytics
+
+Phase 8 backend analytics endpoints and frontend handover: [docs/analytics-api.md](docs/analytics-api.md). Queue health remains at the admin operations endpoint. No frontend dashboard is included in this phase.

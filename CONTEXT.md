@@ -49,6 +49,8 @@ Build an internship evaluation project for AI-powered WhatsApp customer engageme
 
 ## Assumptions and open requirements
 
+- Phase 8 analytics uses bounded, service-role-only PostgreSQL aggregation with admin-only API access. Reporting defaults to seven Asia/Kolkata calendar days in mock scope; outbound live/mock evidence requires explicit `send_mode`. The API guide documents cohort denominators, current snapshots, and unavailable historical eligibility/capacity. Phase 9 frontend remains next.
+
 - Revised Phase 7.5 plan: completed A–E retain their identifiers. Consolidated Part 1 completed F (dispatch outcomes), G (safe autonomous replies), and H (lead automation). Consolidated Part 2 completed I (recurring outreach), J (operational reliability and security), and K (automated integration). F records uncertain reservations without automatic resend; G is independently controlled by a default-off flag and verifies source and knowledge at reservation; H uses explicit purchase evidence without automatic conversion or loss.
 - Phase 7.5I/J/K completes the consolidated backend hardening plan: admin-configured daily recurring campaigns select up to 500 eligible recipients by default with local-time schedules, fair recent-contact ordering, and structured-memory parameters resolved at dispatch. The existing round-robin worker now tolerates a failed poll category, exposes bounded admin-only queue status, and applies process-local actor limits to expensive and outbound APIs. Embedded and mocked cross-module tests cover the final backend workflow. Phase 8 KPI analytics remains deferred; `docs/kpi-data-sources.md` maps its authoritative evidence.
 

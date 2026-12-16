@@ -1,5 +1,13 @@
 # Project progress
 
+## Phase 8 — KPI analytics backend (2026-12-16)
+
+- Added admin-only overview, daily outreach, campaign list/detail, lead, automation, follow-up, and trend endpoints with validated 90-day maximum ranges, reporting timezone, mode, campaign/recurrence/segment filters, pagination, and stable error responses.
+- Added `20261216001000_kpi_analytics.sql`: service-role-only bounded aggregate function with recipient cohorts, provider acceptance and status evidence, explicit/inferred attribution, lead activities and confirmed conversion, decision-linked autonomous replies, follow-up outcomes, and zero-filled local-time trends. Current snapshots and unavailable metrics are labelled in the API guide. The existing operations endpoint remains the queue-health source.
+- Synthetic embedded fixture asserts exact reserved/accepted/delivered/read, failed/uncertain, response deduplication, attribution, conversion, autonomous reply, follow-up overdue, campaign, and scope values. Backend route tests cover admin access and validation.
+- Final backend regression: `npm test` passed **143 tests across 16 files**; `npm run typecheck`, `npm run lint`, `npm run format:check`, and `npm run build` passed. All **11 existing** embedded SQL runners plus the new full-chain Phase 8 runner passed. After final analytics SQL and route refinements, the Phase 8 runner, focused four-test analytics API suite, typecheck, lint, and format check passed again. `git diff --check` passed after removing a README trailing blank line.
+- No hosted Supabase migration or data access, genuine multi-connection concurrency test, real Meta/Gemini call, live send, commit, or push occurred. Historical eligibility, current sending capacity, human response latency, cancellation reasons, and missing legacy evidence remain unavailable; frontend work is Phase 9.
+
 Read CONTEXT.md for project requirements and the roadmap.
 
 ## Hosted migration 007 compatibility fix (2026-12-16)

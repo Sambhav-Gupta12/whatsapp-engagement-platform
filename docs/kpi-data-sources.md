@@ -1,5 +1,7 @@
 # Phase 8 KPI source map
 
+Phase 8 is implemented in `20261216001000_kpi_analytics.sql` and documented in [analytics-api.md](analytics-api.md). The table below remains the authoritative source map. Rates use cohort denominators and null for zero denominators. Historical eligibility and policy capacity are unavailable; mock sends are simulated.
+
 No KPI endpoint is implemented in Phase 7.5. Use the following source records and define reporting windows before presenting figures.
 
 | Metric | Authoritative source and interpretation |
