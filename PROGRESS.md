@@ -2,6 +2,22 @@
 
 Read CONTEXT.md for project requirements and the roadmap.
 
+## Phase 7.5E — Implemented (2026-12-16)
+
+- Added reservation-transaction snapshots for direct text and templates, manual replies, campaign recipients, and automated follow-ups. Snapshots retain the reserved text or template identity, original definitions, recipient-specific provider components, rendered content, completeness, and creation time. Updates and deletes are rejected; historical template rows remain explicitly unavailable. Supported rendering includes numbered and named text placeholders, repeated Unicode values, textual headers and footers, and static button labels. Unsupported components are partial rather than fabricated.
+- Added sender origin, customer-scoped follow-up/decision/reply/campaign relationships, lead evidence fields, and a guarded lead-attribution function. Inbound provider reply context is retained and resolved against the same customer and conversation, including delayed outbound linkage. Without explicit context, the first processed eligible inbound can attach to the latest unique confirmed campaign message in a configurable 72-hour window. The evidence and method are stored; inferred attribution does not establish causality.
+- Added `provider_accepted_at` when the API returns a provider message ID, distinct from reservation and webhook status times. Both history APIs now return consistent additive snapshot, origin, lifecycle, and attribution fields. Existing policy reservation triggers remain in force. No autonomous reply dispatch, automatic lead creation, or KPI calculation was added.
+
+### Verification
+
+- In `backend`, `npm test` passed **127 tests across 13 files**. `npm run typecheck`, `npm run lint`, `npm run format:check`, and `npm run build` passed. The initial format check flagged one edited file; Prettier was applied and the final check passed.
+- Embedded Phase 4, 5, 6, 7, 7.5A, 7.5B, 7.5C, 7.5D, and new 7.5E suites passed. The new disposable PostgreSQL suite exercised direct and manual snapshots, campaign and follow-up reservations, per-recipient rendering, immutable snapshots, explicit/inferred/delayed attribution, expiry, and customer scoping. `git diff --check` passed.
+- No hosted Supabase, genuine multi-connection concurrency, real Meta/Gemini API, or live customer send was exercised. No hosted migration, commit, or push was performed.
+
+### Remaining limits
+
+- Rendering is conservative for unsupported media and dynamic button formats. Historical template content is not reconstructable. Inference uses the provider acceptance time and unique latest candidate; it is temporal evidence only. Out-of-order unreferenced inbound messages are not retrospectively reattributed. Existing ambiguous direct-send handling and provider outcome reconciliation remain Phase 7.5F work. Hosted Supabase and real multi-connection behavior remain unverified.
+
 ## Phase 7.5D — Implemented (2026-12-16)
 
 - Added source-ordered structured customer memory with normalized subjects, polarity, current status, and supersession links. Existing unstructured memory is retained as resolved historical evidence. The transactional resolver checks inbound customer/source identity, serializes per-customer refresh writes, preserves duplicates idempotently, and prevents older source messages from restoring a superseded preference. Ambiguous same-message values are resolved rather than treated as current.

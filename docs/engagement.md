@@ -53,3 +53,6 @@ New structured memories store a normalized subject, explicit value, polarity, in
 Unstructured historical memories from earlier phases remain readable in memory history but are resolved by the migration and do not become verified current interests. A future refresh can create new structured evidence from recent inbound messages; it does not bulk backfill old messages. Current context excludes resolved, superseded, and expired rows and includes source IDs and polarity. Staff-configured contact days, hours, timezone, consent, and marketing restrictions remain authoritative; AI memory never updates them. An expressed contact preference is retained as source-linked evidence for staff confirmation.
 
 The memory inspection response retains its existing fields and additionally exposes nullable `subject`, `polarity`, and `superseded_by`. Historical rows have null structured fields.
+# Phase 7.5E follow-up evidence
+
+An automated follow-up reservation now links its outbound message to the follow-up and, when present, its engagement decision. Its utility template definition, resolved context parameter, and rendered content are stored in the immutable snapshot in the reservation transaction. This does not dispatch autonomous replies or create leads.

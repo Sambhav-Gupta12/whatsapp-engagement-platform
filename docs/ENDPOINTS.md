@@ -83,3 +83,6 @@ Base: `http://127.0.0.1:3000`. Every path below includes `/api/v1`. Auth means `
 | 75 | Customers | `PUT` | `/api/v1/customers/:id/contact-preferences` | Admin | Replace structured contact preferences with audit evidence |
 
 Each method is counted separately, including repeated paths and route loops. See [BACKEND_TESTING_GUIDE.md](BACKEND_TESTING_GUIDE.md) for payloads, responses, prerequisites, and error cases.
+# Phase 7.5E message history additions
+
+`GET /conversations/:id/messages` and `GET /customers/:id/messages` expose matching additive fields: `sender_origin`, `staff_user_id`, staff display name, `template_snapshot`, `rendered_content`, `rendering_status`, `provider_accepted_at`, `campaign_recipient_id`, `follow_up_id`, `engagement_decision_id`, `reply_reference_provider_id`, `reply_to_message_id`, `inferred_campaign_recipient_id`, `attribution_method`, and `attribution_evidence`, along with existing status and lifecycle times. Legacy template rows return null content and `rendering_status: "unavailable"`. The routes retain the same staff authorization and pagination.

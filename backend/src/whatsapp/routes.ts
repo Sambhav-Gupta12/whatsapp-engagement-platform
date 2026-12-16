@@ -165,6 +165,7 @@ export function createWhatsAppRoutes(options: WhatsAppRoutesOptions) {
         mode: options.mode,
         fingerprint,
         businessAccountId: options.businessAccountId,
+        components: input.type === 'template' ? input.components : [],
       });
       if (!reserved.created) {
         response.status(200).json({ messageId: reserved.id, duplicate: true });
@@ -177,14 +178,14 @@ export function createWhatsAppRoutes(options: WhatsAppRoutesOptions) {
             ? await options.client.sendText(
                 options.phoneNumberId,
                 to,
-                input.body,
+                reserved.body!,
               )
             : await options.client.sendTemplate(
                 options.phoneNumberId,
                 to,
                 reserved.template_name!,
                 reserved.template_language!,
-                input.components,
+                reserved.components ?? [],
               );
         await db().finishSend(reserved.id, providerId, null);
       } catch (error) {

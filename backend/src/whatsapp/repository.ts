@@ -32,6 +32,8 @@ export interface ReservedMessage {
   phone_e164?: string;
   template_name?: string;
   template_language?: string;
+  components?: unknown[];
+  body?: string;
 }
 
 export class WhatsAppRepository {
@@ -88,9 +90,10 @@ export class WhatsAppRepository {
     mode: 'mock' | 'live';
     fingerprint: string;
     businessAccountId?: string;
+    components?: unknown[];
   }): Promise<ReservedMessage> {
     return unwrap(
-      await this.db.rpc('reserve_whatsapp_message_with_policy', {
+      await this.db.rpc('reserve_whatsapp_message_with_snapshot', {
         p_customer_id: input.customerId,
         p_phone_number_id: input.phoneNumberId,
         p_template_id: input.templateId ?? null,
@@ -100,6 +103,7 @@ export class WhatsAppRepository {
         p_mode: input.mode,
         p_fingerprint: input.fingerprint,
         p_business_account_id: input.businessAccountId ?? null,
+        p_components: input.components ?? [],
       }),
     ) as ReservedMessage;
   }

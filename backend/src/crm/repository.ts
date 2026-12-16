@@ -103,6 +103,23 @@ export class CrmRepository {
       }),
     );
   }
+  async attributeLead(input: {
+    leadId: string;
+    sourceMessageId: string;
+    engagementDecisionId?: string | null;
+    campaignRecipientId?: string | null;
+    method: 'explicit_reply' | 'recent_submitted' | 'engagement_decision';
+  }) {
+    unwrap(
+      await this.db.rpc('attribute_existing_lead', {
+        p_lead_id: input.leadId,
+        p_source_message_id: input.sourceMessageId,
+        p_decision_id: input.engagementDecisionId ?? null,
+        p_campaign_recipient_id: input.campaignRecipientId ?? null,
+        p_method: input.method,
+      }),
+    );
+  }
   async changeLead(input: {
     id: string;
     actor: string;

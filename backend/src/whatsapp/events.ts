@@ -8,6 +8,7 @@ const inbound = z.object({
   timestamp: z.string().regex(/^\d{10,}$/),
   type: z.string().min(1),
   text: z.object({ body: z.string().max(4096) }).optional(),
+  context: z.object({ id: z.string().min(1) }).optional(),
 });
 const status = z.object({
   id: z.string().min(1),
@@ -44,6 +45,7 @@ export type WebhookEvent = {
   timestamp: string;
   message_type?: string;
   body?: string;
+  reply_to_provider_message_id?: string;
   status?: string;
   failure_code?: string;
   restriction?: 'global_opt_out' | 'marketing_opt_out' | 'marketing_hold';
@@ -82,6 +84,7 @@ export function parseWebhook(rawBody: Buffer): WebhookEvent[] {
           timestamp: message.timestamp,
           message_type: message.type,
           body: message.type === 'text' ? message.text?.body : undefined,
+          reply_to_provider_message_id: message.context?.id,
           restriction:
             message.type === 'text' && message.text?.body
               ? (classifyCommunicationRestriction(message.text.body) ??

@@ -4,6 +4,32 @@ import { policyReasonDetails } from '../shared/policy-reasons.ts';
 import type { z } from 'zod';
 import type { conversationListSchema, pagingSchema } from './validation.ts';
 
+const messageHistoryFields =
+  'id,conversation_id,customer_id,direction,sender_type,sender_origin,message_type,status,body,staff_user_id,staff_profiles(display_name),created_at,updated_at,provider_occurred_at,provider_accepted_at,sent_at,delivered_at,read_at,failed_at,failure_code,campaign_recipient_id,follow_up_id,engagement_decision_id,reply_reference_provider_id,reply_to_message_id,inferred_campaign_recipient_id,attribution_method,attribution_evidence,message_snapshots(snapshot_kind,template_id,provider_template_id,template_name,template_language,template_category,template_components,resolved_components,rendered_content,rendering_status,created_at)';
+
+function historyItems(rows: Record<string, unknown>[] | null) {
+  return (rows ?? []).map((row) => {
+    const snapshot = row.message_snapshots ?? null;
+    const record = Array.isArray(snapshot) ? (snapshot[0] ?? null) : snapshot;
+    return {
+      ...row,
+      template_snapshot: row.message_type === 'template' ? record : null,
+      rendered_content:
+        record && typeof record === 'object'
+          ? (record as Record<string, unknown>).rendered_content
+          : null,
+      rendering_status:
+        record && typeof record === 'object'
+          ? (record as Record<string, unknown>).rendering_status
+          : row.message_type === 'template'
+            ? 'unavailable'
+            : row.direction === 'outbound'
+              ? 'unavailable'
+              : null,
+    };
+  });
+}
+
 function unwrap<T>(result: {
   data: T;
   error: { code?: string; message?: string } | null;
@@ -79,15 +105,12 @@ export class ConversationRepository {
     const start = (input.page - 1) * input.pageSize;
     const result = await this.db
       .from('messages')
-      .select(
-        'id,customer_id,direction,sender_type,message_type,status,body,staff_user_id,created_at,provider_occurred_at,sent_at,delivered_at,read_at,failed_at,failure_code',
-        { count: 'exact' },
-      )
+      .select(messageHistoryFields, { count: 'exact' })
       .eq('conversation_id', id)
       .order('created_at', { ascending: false })
       .range(start, start + input.pageSize - 1);
     if (result.error) unwrap(result);
-    return { items: result.data ?? [], total: result.count ?? 0 };
+    return { items: historyItems(result.data), total: result.count ?? 0 };
   }
 
   async customerMessages(
@@ -97,15 +120,12 @@ export class ConversationRepository {
     const start = (input.page - 1) * input.pageSize;
     const result = await this.db
       .from('messages')
-      .select(
-        'id,conversation_id,direction,sender_type,message_type,status,body,created_at,provider_occurred_at,sent_at',
-        { count: 'exact' },
-      )
+      .select(messageHistoryFields, { count: 'exact' })
       .eq('customer_id', customerId)
       .order('created_at', { ascending: false })
       .range(start, start + input.pageSize - 1);
     if (result.error) unwrap(result);
-    return { items: result.data ?? [], total: result.count ?? 0 };
+    return { items: historyItems(result.data), total: result.count ?? 0 };
   }
 
   async change(input: {
@@ -140,7 +160,7 @@ export class ConversationRepository {
     phoneNumberId: string;
   }) {
     return unwrap(
-      await this.db.rpc('reserve_conversation_reply', {
+      await this.db.rpc('reserve_conversation_reply_with_snapshot', {
         p_conversation_id: input.id,
         p_actor: input.actor,
         p_body: input.body,

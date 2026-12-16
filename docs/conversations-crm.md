@@ -44,3 +44,8 @@ Lead status follows `new → contacted → qualified → converted`; `new`, `con
 ## Verification
 
 Run `npm run test:phase5` at the repository root to apply migrations in disposable embedded PostgreSQL and execute transactional assertions. Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`, and `npm run build` in `backend`. Tests use fictional customer data and mocked WhatsApp responses. No real messages are sent.
+# Phase 7.5E message history and lead evidence
+
+Both message history routes now add the same sender origin, staff sender ID, template snapshot, rendered content and completeness, lifecycle timestamps, failure code, campaign recipient, follow-up, engagement decision, and reply attribution fields. Existing descending creation-time pagination remains. Origins distinguish direct staff sends, manual replies, campaign dispatch, and automated follow-ups; legacy rows have a null origin. An AI draft sent by staff remains a staff-origin message.
+
+Lead records can now retain a source inbound message, engagement decision, campaign recipient, and attribution method. Composite foreign keys enforce customer scope; the evidence attachment function rejects cross-customer or mismatched decision and campaign references and refuses to replace existing source attribution. Existing manually created leads retain their API behavior. Lead creation and qualification remain manual in this phase.

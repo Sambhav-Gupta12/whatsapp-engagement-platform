@@ -34,7 +34,7 @@ export class PostgresFollowUpQueue implements FollowUpQueue {
     customerDailyCap: number,
   ): Promise<PreparedFollowUp> {
     return unwrap(
-      await this.db.rpc('prepare_engagement_follow_up_with_policy', {
+      await this.db.rpc('prepare_engagement_follow_up_with_snapshot', {
         p_job_id: job.job_id,
         p_lease_token: job.lease_token,
         p_daily_limit: dailyLimit,

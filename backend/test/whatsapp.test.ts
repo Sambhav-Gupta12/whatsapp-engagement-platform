@@ -7,6 +7,7 @@ import {
   MockWhatsAppClient,
   WhatsAppApiError,
 } from '../src/whatsapp/client.ts';
+import { parseWebhook } from '../src/whatsapp/events.ts';
 import type { WhatsAppRepository } from '../src/whatsapp/repository.ts';
 
 const userId = 'aa000000-0000-4000-8000-000000000001';
@@ -93,6 +94,16 @@ function signedPost(body: string, signature?: string) {
 }
 
 describe('WhatsApp webhook', () => {
+  it('preserves a provider reply context for later customer-scoped resolution', () => {
+    const payload = structuredClone(inboundPayload);
+    Object.assign(payload.entry[0]!.changes[0]!.value.messages[0]!, {
+      context: { id: 'wamid.referenced' },
+    });
+    expect(
+      parseWebhook(Buffer.from(JSON.stringify(payload)))[0]
+        ?.reply_to_provider_message_id,
+    ).toBe('wamid.referenced');
+  });
   it('echoes a valid Meta verification challenge', async () => {
     await request(app())
       .get(
