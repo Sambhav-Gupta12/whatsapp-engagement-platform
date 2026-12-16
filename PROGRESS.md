@@ -2,6 +2,12 @@
 
 Read CONTEXT.md for project requirements and the roadmap.
 
+## Hosted migration 007 compatibility fix (2026-12-16)
+
+- The reported hosted sync stopped at migration 007 with SQLSTATE 23514; migrations 008 and 009 were not reached. The Phase 5 `lead_activities` constraint and `create_follow_up` / `change_follow_up` functions permit and write `follow_up`, but migration 007 omitted it while adding `system_evidence`. Corrected only the pending 007 constraint to retain all five pre-007 values and add `system_evidence`; no historical rows or earlier migrations were changed.
+- Added an embedded upgrade fixture that inserts all five historical activity types under the pre-007 schema, applies 007, checks their retained types and details, exercises post-upgrade manual note and follow-up writers, and rejects an unsupported type. The existing F/G/H suite also verifies automated `system_evidence` creation. Reviewed pending 007–009 constraints: 007's other added checks accept existing null/default values; 008's campaign recurrence pair check accepts existing rows with both new columns null; 009 adds no check constraints. No other confirmed compatibility defect was found.
+- Focused `run-phase7-5fgh.mjs` passed. `run-phase7-5ijk.mjs` initially failed in its existing webhook-to-lead fixture with `job_lease_lost`, then passed on one rerun; the fixture uses current second-resolution timestamps and remains timing sensitive. `git diff --check` passed. No hosted database access, db push, reset, commit, or push occurred. Hosted migration behavior remains unverified locally.
+
 ## Phase 7.5I — Implemented (2026-12-16)
 
 - Added admin-controlled daily recurring configurations and customer-local-date occurrence uniqueness. The worker creates one bounded occurrence using eligible current segment members, least-recently-contacted ordering, existing campaign recipient jobs, and dispatch-time policy revalidation. Missed runs older than two hours skip to the next future local time with an audit event. Resolved positive interest and requirement subjects can fill approved template parameters; missing values suppress a recipient. Per-recipient snapshots remain immutable.

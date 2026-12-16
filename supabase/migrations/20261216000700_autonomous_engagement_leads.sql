@@ -6,7 +6,7 @@ alter table public.engagement_decisions add column autonomous_category text
   add column autonomous_outcome text;
 alter table public.lead_activities drop constraint lead_activities_activity_type_check;
 alter table public.lead_activities add constraint lead_activities_activity_type_check
-  check(activity_type in ('note','status_change','intent_change','assignment','system_evidence'));
+  check(activity_type in ('note','status_change','intent_change','assignment','follow_up','system_evidence'));
 
 -- Historical duplicate active leads are retained. All new inserts serialize per
 -- customer; automation associates with the oldest existing active lead.

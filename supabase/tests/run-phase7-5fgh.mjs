@@ -20,11 +20,15 @@ try {
     '20261216000400_customer_memory_resolution.sql',
     '20261216000500_message_snapshots_attribution.sql',
     '20261216000600_dispatch_outcomes.sql',
-    '20261216000700_autonomous_engagement_leads.sql',
   ]) {
     await db.exec(await readFile(`supabase/migrations/${file}`, 'utf8'));
     process.stdout.write(`Applied ${file}\n`);
   }
+  await db.exec(await readFile('supabase/tests/phase7-5fgh-upgrade-before.sql', 'utf8'));
+  const migration007 = '20261216000700_autonomous_engagement_leads.sql';
+  await db.exec(await readFile(`supabase/migrations/${migration007}`, 'utf8'));
+  process.stdout.write(`Applied ${migration007}\n`);
+  await db.exec(await readFile('supabase/tests/phase7-5fgh-upgrade-after.sql', 'utf8'));
   await db.exec(await readFile('supabase/tests/phase7-5fgh.sql', 'utf8'));
   process.stdout.write('Phase 7.5F/G/H SQL assertions passed\n');
 } catch (error) {
