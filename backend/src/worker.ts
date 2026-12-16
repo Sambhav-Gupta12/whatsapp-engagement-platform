@@ -138,6 +138,8 @@ while (!stopping) {
               env.ENGAGEMENT_AUTO_REPLY_ENABLED === 'true',
               env.WHATSAPP_MODE,
               (id) => repository.reservedMode(id),
+              env.ENGAGEMENT_REACTIVE_MINUTE_CAP,
+              env.ENGAGEMENT_REACTIVE_HOUR_CAP,
             )
           : false,
       async () => {

@@ -37,11 +37,13 @@ export class AutonomousReplyQueue {
       p_lease_seconds: 60,
     });
   }
-  prepare(job: Job, enabled: boolean) {
+  prepare(job: Job, enabled: boolean, minuteCap = 5, hourCap = 30) {
     return this.rpc<Prepared>('prepare_autonomous_reply_job', {
       p_job_id: job.job_id,
       p_lease_token: job.lease_token,
       p_enabled: enabled,
+      p_minute_cap: minuteCap,
+      p_hour_cap: hourCap,
     });
   }
   finish(
@@ -79,10 +81,12 @@ export async function dispatchAutonomousReplyJob(
   enabled: boolean,
   mode?: 'mock' | 'live',
   reservedMode?: (messageId: string) => Promise<'mock' | 'live' | null>,
+  minuteCap = 5,
+  hourCap = 30,
 ) {
   const job = await queue.claim();
   if (!job) return false;
-  const prepared = await queue.prepare(job, enabled);
+  const prepared = await queue.prepare(job, enabled, minuteCap, hourCap);
   if (
     prepared.action !== 'send' ||
     !prepared.message_id ||

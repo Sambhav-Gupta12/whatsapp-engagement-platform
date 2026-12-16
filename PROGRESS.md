@@ -1,5 +1,12 @@
 # Project progress
 
+## Phase 10C — reactive communication policy correction (2026-12-17)
+
+- Removed legacy all-outbound customer cap and campaign cooldown from engagement reply planning; greetings and grounded answers now use the same reactive eligibility path. Proactive database dispatch limits remain unchanged.
+- Added forward migration `20261217000100_reactive_reply_burst_policy.sql`. The autonomous reservation function retains customer serialization, source/version/lease checks, consent and unified dispatch evaluation, and replaces the one-per-conversation-per-hour gate with one reservation per source inbound plus configurable rolling customer minute/hour limits. Every reservation counts, including uncertain submissions. Defaults are five per minute and thirty per hour via validated worker environment settings; no settings UI or administrative policy API change was needed.
+- Verification: embedded PostgreSQL migration and existing autonomous dispatch assertions passed, including a second distinct turn and minute/hour cap reasons. Backend typecheck, lint, 173 tests across 21 files, formatting check, build, and git diff --check passed. External providers were mocked. No hosted change, live request, message, environment value change, commit, or push.
+- Limitation: embedded PGlite uses one connection, so the advisory-lock concurrency behavior was inspected in SQL but not exercised with simultaneous database connections. Hosted migration and restricted live behavior remain unverified.
+
 ## Live mode indicator and manual reply investigation (2026-12-17)
 
 - Replaced the shell's hardcoded mode label with an authenticated, no-store backend contract containing only `mock_demo`, `restricted_live_test`, or `production_live`. The backend derives this from validated startup configuration; the browser receives no credentials or allowlist contents and controls no dispatch policy.

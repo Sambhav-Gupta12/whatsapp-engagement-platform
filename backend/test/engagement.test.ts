@@ -334,7 +334,7 @@ describe('engagement journey', () => {
     expect(result).toMatchObject({ reasonCodes: [reason] });
     expect(h.ai.extract).not.toHaveBeenCalled();
   });
-  it('suppresses automation during takeover and cooldown', async () => {
+  it('keeps takeover protection while allowing reactive answers after manual replies', async () => {
     const human = snapshot();
     human.automationMode = 'human';
     expect(policyGate(human, 'mock')).toMatchObject({
@@ -342,13 +342,27 @@ describe('engagement journey', () => {
       reasonCodes: ['HUMAN_TAKEOVER'],
     });
     const cooled = snapshot();
-    cooled.recentOutboundCount = 1;
+    cooled.recentOutboundCount = 3;
     const h = harness(cooled);
     expect(await h.service.process(conversationId)).toMatchObject({
-      action: 'none',
-      reasonCodes: ['COOLDOWN'],
+      action: 'reply',
+      reasonCodes: ['VERIFIED_ANSWER'],
     });
-    expect(h.ai.draftReply).not.toHaveBeenCalled();
+    expect(h.ai.draftReply).toHaveBeenCalled();
+  });
+  it('applies the same reactive eligibility to greetings after manual replies', async () => {
+    const greeting = snapshot('hello');
+    greeting.recentOutboundCount = 3;
+    const h = harness(greeting);
+    h.ai.classify.mockResolvedValue({
+      intent: 'greeting',
+      confidence: 0.99,
+      language: 'en',
+    });
+    expect(await h.service.process(conversationId)).toMatchObject({
+      action: 'reply',
+      reasonCodes: ['SAFE_GREETING'],
+    });
   });
   it('does not create a handoff for an archived customer with a complaint', async () => {
     const archived = snapshot('I have a complaint');

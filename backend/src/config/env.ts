@@ -117,6 +117,18 @@ const envSchema = z
       .min(1)
       .max(100)
       .default(3),
+    ENGAGEMENT_REACTIVE_MINUTE_CAP: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .default(5),
+    ENGAGEMENT_REACTIVE_HOUR_CAP: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(1000)
+      .default(30),
     GEMINI_API_KEY: z.preprocess(
       (value) => (value === '' ? undefined : value),
       z.string().min(1).optional(),

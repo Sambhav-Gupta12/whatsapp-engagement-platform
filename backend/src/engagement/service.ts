@@ -479,14 +479,6 @@ export class EngagementService {
           autoCategory: 'greeting',
         };
       }
-      if (snapshot.recentOutboundCount >= this.options.dailyLimit)
-        return {
-          action: 'none',
-          reasonCodes: ['FREQUENCY_CAP'],
-          purchaseInterest,
-        };
-      if (snapshot.recentOutboundCount > 0 && this.options.cooldownHours > 0)
-        return { action: 'none', reasonCodes: ['COOLDOWN'], purchaseInterest };
       operation = 'draft';
       const draft = await this.ai.draftReply(
         conversationId,
