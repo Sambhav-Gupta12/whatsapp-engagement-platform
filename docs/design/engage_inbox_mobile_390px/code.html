@@ -1,0 +1,207 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inbox (Mobile) — Engage</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#261E1B',
+        'on-primary': '#FFFAF5',
+        'primary-hover': '#3B302C',
+        'on-primary-hover': '#FFFAF5',
+        'primary-soft': '#E9DDD2',
+        'on-primary-soft': '#241B17',
+        'background': '#AB8E76',
+        'on-background': '#25201E',
+        'surface': '#F6ECE2',
+        'on-surface': '#25201E',
+        'surface-subtle': '#EDE0D3',
+        'on-surface-subtle': '#25201E',
+        'border': '#D8C6B6',
+        'border-strong': '#BFA995',
+        'text-primary': '#25201E',
+        'text-secondary': '#423731',
+        'text-muted': '#6B5B51',
+        'success': '#09644F',
+        'success-soft': '#DCF0EA',
+        'on-success-soft': '#06493A',
+        'warning': '#956100',
+        'warning-soft': '#F7ECD4',
+        'on-warning-soft': '#6E4600',
+        'error': '#A43C27',
+        'on-error': '#FFFFFF',
+        'error-soft': '#F9E2DC',
+        'on-error-soft': '#7D2A19',
+        'teal-40': '#09644F',
+        'teal-50': '#1E7461',
+        'teal-60': '#3A9381',
+        'teal-80': '#75DAC0',
+        'teal-90': '#B8F1DD',
+        'coral': '#A43C27',
+        'ochre': '#996300',
+        'graph-ink': '#40332D',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '15px',
+        'lg': '20px',
+        'xl': '34px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '16px',
+        'page-margin': '28px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'kpi': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['36px', { lineHeight: '38px', letterSpacing: '-1.6px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-1.0px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.3px', fontWeight: '800' }],
+        'kpi-lg': ['32px', { lineHeight: '34px', letterSpacing: '-1.2px', fontWeight: '800' }],
+        'kpi-md': ['22px', { lineHeight: '26px', letterSpacing: '-0.8px', fontWeight: '800' }],
+        'title-md': ['13px', { lineHeight: '18px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'body-md': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '180ms',
+        'surface-enter': '320ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.24, 0.89, 0.26, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>
+    [hidden] { display: none !important; }
+    .gd-app {
+      --gd-ink: #25201e; --gd-muted: #423731; --gd-rim: rgb(255 253 246 / 62%);
+      --gd-edge-light: rgb(255 254 247 / 88%); --gd-gloss: rgb(255 251 242 / 48%);
+      --gd-frame: rgb(247 234 219 / 54%); --gd-rail: rgb(246 234 222 / 90%); --gd-card: rgb(252 246 239 / 86%);
+      --gd-inner: rgb(255 251 247 / 68%); --gd-dark-shadow: 35 21 14;
+      font-family: "Inter", system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+    }
+    .gd-backdrop { filter: blur(12px) sepia(.18) saturate(.52) brightness(.90); transform: scale(1.06); }
+    .gd-scrim { background: linear-gradient(120deg, rgb(148 124 104 / 38%), rgb(120 98 82 / 26%) 55%, rgb(92 72 58 / 36%)), linear-gradient(0deg, rgb(53 33 25 / 26%), transparent 60%); }
+    .gd-rail { border: 1px solid var(--gd-rim); background: linear-gradient(165deg, var(--gd-gloss), transparent 32% 73%, var(--gd-gloss)), var(--gd-rail); box-shadow: inset 1px 1px 1px var(--gd-edge-light), 0 7px 20px rgb(var(--gd-dark-shadow) / 16%); backdrop-filter: blur(16px) saturate(1.25); }
+    .gd-stage { border: 1px solid var(--gd-rim); background: linear-gradient(148deg, var(--gd-gloss), transparent 19% 77%, rgb(255 251 242 / 26%)), var(--gd-frame); box-shadow: inset 1px 1px 1px var(--gd-edge-light), 0 18px 48px rgb(var(--gd-dark-shadow) / 20%); backdrop-filter: blur(14px) saturate(1.18); }
+    .gd-panel { border: 1px solid rgb(216 198 182 / 75%); background: var(--gd-card); }
+    .gd-inner-well { border: 1px solid rgb(74 49 33 / 14%); background: var(--gd-inner); }
+  </style>
+</head>
+<body class="gd-app bg-background text-text-primary min-h-[884px] relative isolate overflow-x-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <img src="https://lh3.googleusercontent.com/aida/ALJJyrBPr6toVsTu6DNkUWMk-_qiRYZ84eQFZcDSAWsokuqagkip2-T-qKoxDjO7QynHr6tHAwj3p0oeUss9qBTVCcmmPoFwaoMxTjFttyV6QlCBOVhVm5m2NmoX8_qz6eviyXJ4X5Bv2hJ3tDjO4j6kwUMP53t7729C-dWVGVlvrFKXCuokel5lKZ1DJJqDaCJu7olf-_nBqR4Jj_97d5zubcmJ1UDS805SPCTFxS5KkLzju3k78fc-7OGniMk" alt aria-hidden="true" class="gd-backdrop fixed inset-0 w-full h-full object-cover -z-20 pointer-events-none">
+  <div class="gd-scrim fixed inset-0 -z-10 pointer-events-none"></div>
+
+  <div class="w-full max-w-[390px] mx-auto px-3 pt-3 pb-6 flex flex-col gap-3">
+    <!-- Compact Mobile Header -->
+    <header class="gd-rail rounded-full min-h-[52px] px-2.5 py-1 flex items-center justify-between gap-2">
+      <a href="../overview-mobile/OverviewMobile.html" aria-label="Menu" class="w-11 h-11 rounded-full grid place-items-center text-text-primary"><i data-lucide="menu" class="w-5 h-5"></i></a>
+      <strong class="font-label text-label-md">Inbox · 18 unread</strong>
+      <span class="w-10 h-10 rounded-full bg-primary text-on-primary grid place-items-center font-label text-label-md">ER</span>
+    </header>
+
+    <!-- View Switcher: Separate List, Thread, and Context Sheet Views -->
+    <div class="gd-rail rounded-full p-1 grid grid-cols-3 gap-1" role="tablist" aria-label="Mobile inbox views">
+      <button type="button" data-view="list" class="mob-tab min-h-[40px] rounded-full font-label text-label-sm text-text-primary">Chats (18)</button>
+      <button type="button" data-view="thread" class="mob-tab min-h-[40px] rounded-full bg-primary text-on-primary font-label text-label-sm">Mira Sharma</button>
+      <button type="button" data-view="context" class="mob-tab min-h-[40px] rounded-full font-label text-label-sm text-text-primary">Context</button>
+    </div>
+
+    <main class="gd-stage rounded-xl p-3 flex flex-col gap-3 min-h-[680px]">
+      <!-- View 1: Conversation List (separate view) -->
+      <section id="view-list" hidden class="flex flex-col gap-2">
+        <div class="rounded-lg p-3 bg-success-soft/80 border border-success/30 min-h-[56px] flex flex-col justify-center">
+          <div class="flex justify-between font-label text-label-md"><span>Mira Sharma</span><span class="text-body-sm tabular-nums">10:42</span></div>
+          <p class="text-body-sm text-text-secondary truncate">Sounds useful. Can someone contact me...</p>
+        </div>
+        <div class="gd-panel rounded-lg p-3 min-h-[56px] flex flex-col justify-center">
+          <div class="flex justify-between font-label text-label-md"><span>Arnav Mehta</span><span class="text-body-sm tabular-nums">10:28</span></div>
+          <p class="text-body-sm text-text-secondary truncate">Can you share the annual billing...</p>
+        </div>
+        <div class="gd-panel rounded-lg p-3 min-h-[56px] flex flex-col justify-center">
+          <div class="flex justify-between font-label text-label-md"><span>Naina Verma</span><span class="text-body-sm tabular-nums">09:54</span></div>
+          <p class="text-body-sm text-text-secondary truncate">We need 15 seats for our sales team.</p>
+        </div>
+      </section>
+
+      <!-- View 2: Active Conversation (default visible) -->
+      <section id="view-thread" class="gd-panel rounded-lg flex flex-col flex-1 overflow-hidden">
+        <div class="p-3 border-b border-border flex items-center justify-between gap-2">
+          <div><strong class="font-headline text-headline-sm">Mira Sharma</strong><span class="block text-body-sm text-text-secondary">AI managed · Open</span></div>
+          <button type="button" class="rounded-full min-h-[40px] px-3.5 bg-primary text-on-primary font-label text-label-sm">Take over</button>
+        </div>
+        <div class="flex-1 p-3 flex flex-col gap-2.5 text-body-sm">
+          <div class="self-end max-w-[88%] rounded-md bg-success-soft border border-success/20 p-2.5">Hi Mira, based on your interest in our Premium Plan, would you like to explore its features?</div>
+          <div class="self-start max-w-[88%] rounded-md bg-on-primary/95 border border-border p-2.5">Yes, what is the monthly price?</div>
+          <div class="self-end max-w-[88%] rounded-md bg-success-soft border border-success/20 p-2.5">The Premium Plan is ₹999 per month. It includes advanced analytics, automated reports and priority support.</div>
+          <div class="self-start max-w-[88%] rounded-md bg-on-primary/95 border border-border p-2.5">Sounds useful. Can someone contact me tomorrow?</div>
+        </div>
+        <div class="p-2.5 border-t border-border flex items-center gap-2">
+          <input type="text" disabled placeholder="Take over to reply..." class="flex-1 min-h-[44px] rounded-full px-3 bg-surface-subtle/70 border border-border text-body-sm">
+          <button type="button" disabled class="rounded-full min-h-[44px] px-4 bg-primary/45 text-on-primary font-label text-label-md">Send</button>
+        </div>
+      </section>
+
+      <!-- View 3: Dedicated Customer Context Sheet -->
+      <section id="view-context" hidden class="gd-panel rounded-lg p-3.5 flex flex-col gap-3 text-body-sm">
+        <h2 class="font-headline text-headline-sm">Customer context · Mira Sharma</h2>
+        <dl class="gd-inner-well rounded-md p-2.5 flex flex-col gap-1.5">
+          <div class="flex justify-between"><dt class="text-text-secondary">Interest</dt><dd class="font-semibold">Premium Plan</dd></div>
+          <div class="flex justify-between"><dt class="text-text-secondary">Requirement</dt><dd class="font-semibold">Automated reports</dd></div>
+          <div class="flex justify-between"><dt class="text-text-secondary">Lead</dt><dd class="font-semibold text-on-success-soft">Qualified · High</dd></div>
+          <div class="flex justify-between"><dt class="text-text-secondary">Follow-up</dt><dd class="font-semibold">Tomorrow, 11:00 AM</dd></div>
+        </dl>
+      </section>
+    </main>
+  </div>
+  <script>
+    (function(){
+      const tabs = document.querySelectorAll('.mob-tab');
+      const views = { list: document.getElementById('view-list'), thread: document.getElementById('view-thread'), context: document.getElementById('view-context') };
+      tabs.forEach(t => t.addEventListener('click', () => {
+        const key = t.getAttribute('data-view');
+        tabs.forEach(b => {
+          const active = b === t;
+          b.classList.toggle('bg-primary', active);
+          b.classList.toggle('text-on-primary', active);
+        });
+        Object.keys(views).forEach(k => { if(views[k]) views[k].hidden = (k !== key); });
+      }));
+    })();
+  </script>
+
+
+</body></html>

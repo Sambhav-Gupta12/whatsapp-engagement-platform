@@ -1,0 +1,315 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analytics — Engage</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#261E1B',
+        'on-primary': '#FFFAF5',
+        'primary-hover': '#3B302C',
+        'on-primary-hover': '#FFFAF5',
+        'primary-soft': '#E9DDD2',
+        'on-primary-soft': '#241B17',
+        'background': '#AB8E76',
+        'on-background': '#25201E',
+        'surface': '#F6ECE2',
+        'on-surface': '#25201E',
+        'surface-subtle': '#EDE0D3',
+        'on-surface-subtle': '#25201E',
+        'border': '#D8C6B6',
+        'border-strong': '#BFA995',
+        'text-primary': '#25201E',
+        'text-secondary': '#423731',
+        'text-muted': '#6B5B51',
+        'success': '#09644F',
+        'success-soft': '#DCF0EA',
+        'on-success-soft': '#06493A',
+        'warning': '#956100',
+        'warning-soft': '#F7ECD4',
+        'on-warning-soft': '#6E4600',
+        'error': '#A43C27',
+        'on-error': '#FFFFFF',
+        'error-soft': '#F9E2DC',
+        'on-error-soft': '#7D2A19',
+        'teal-40': '#09644F',
+        'teal-50': '#1E7461',
+        'teal-60': '#3A9381',
+        'teal-80': '#75DAC0',
+        'teal-90': '#B8F1DD',
+        'coral': '#A43C27',
+        'ochre': '#996300',
+        'graph-ink': '#40332D',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '15px',
+        'lg': '20px',
+        'xl': '34px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '16px',
+        'page-margin': '28px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'kpi': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['36px', { lineHeight: '38px', letterSpacing: '-1.6px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-1.0px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.3px', fontWeight: '800' }],
+        'kpi-lg': ['32px', { lineHeight: '34px', letterSpacing: '-1.2px', fontWeight: '800' }],
+        'kpi-md': ['22px', { lineHeight: '26px', letterSpacing: '-0.8px', fontWeight: '800' }],
+        'title-md': ['13px', { lineHeight: '18px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'body-md': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '180ms',
+        'surface-enter': '320ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.24, 0.89, 0.26, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>
+    [hidden] { display: none !important; }
+    .gd-app {
+      --gd-ink: #25201e; --gd-muted: #423731; --gd-line: rgb(74 49 33 / 15%); --gd-rim: rgb(255 253 246 / 62%);
+      --gd-edge-light: rgb(255 254 247 / 88%); --gd-edge-shade: rgb(57 40 28 / 16%); --gd-gloss: rgb(255 251 242 / 48%);
+      --gd-frame: rgb(247 234 219 / 54%); --gd-rail: rgb(246 234 222 / 84%); --gd-card: rgb(252 246 239 / 84%);
+      --gd-card-light: rgb(255 252 248 / 52%); --gd-raised: rgb(255 250 245 / 92%); --gd-inner: rgb(255 251 247 / 68%);
+      --gd-track: rgb(81 49 32 / 14%); --gd-dark-shadow: 35 21 14;
+      font-family: "Inter", system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+    }
+    .gd-backdrop { filter: blur(12px) sepia(.18) saturate(.52) brightness(.90); transform: scale(1.06); }
+    .gd-scrim { background: linear-gradient(120deg, rgb(148 124 104 / 38%), rgb(120 98 82 / 26%) 55%, rgb(92 72 58 / 36%)), linear-gradient(0deg, rgb(53 33 25 / 26%), transparent 60%); }
+    .gd-rail { border: 1px solid var(--gd-rim); background: linear-gradient(165deg, var(--gd-gloss), transparent 32% 73%, var(--gd-gloss)), var(--gd-rail); box-shadow: inset 1px 1px 1px var(--gd-edge-light), inset -1px -1px 1px var(--gd-edge-shade), inset 0 -2px 5px var(--gd-gloss), 0 7px 20px rgb(var(--gd-dark-shadow) / 16%); backdrop-filter: blur(16px) saturate(1.25); -webkit-backdrop-filter: blur(16px) saturate(1.25); }
+    .gd-stage { border: 1px solid var(--gd-rim); background: linear-gradient(148deg, var(--gd-gloss), transparent 19% 77%, rgb(255 251 242 / 26%)), var(--gd-frame); box-shadow: inset 1px 1px 1px var(--gd-edge-light), inset -1px -1px 1px var(--gd-edge-shade), inset 0 0 7px var(--gd-gloss), 0 1px 3px rgb(var(--gd-dark-shadow) / 16%), 0 22px 72px rgb(var(--gd-dark-shadow) / 20%); backdrop-filter: blur(14px) saturate(1.18); -webkit-backdrop-filter: blur(14px) saturate(1.18); }
+    .gd-panel { border: 1px solid rgb(216 198 182 / 75%); background: linear-gradient(144deg, var(--gd-card-light), transparent 66%), var(--gd-card); box-shadow: inset 0 1px 1px var(--gd-edge-light), inset -1px -1px 1px var(--gd-edge-shade), 0 4px 14px rgb(var(--gd-dark-shadow) / 8%); }
+    .gd-inner-well { border: 1px solid rgb(74 49 33 / 14%); background: var(--gd-inner); box-shadow: inset 0 1px 0 var(--gd-gloss); }
+    .gd-dock-pill-active { background: #fff9f3; color: #241b17; box-shadow: inset 0 1px 0 white, 0 2px 7px rgb(35 21 14 / 15%); }
+    #sidebar-dock[data-expanded="true"] { width: 196px; border-radius: 22px; align-items: stretch; padding: 8px; }
+    #sidebar-dock[data-expanded="true"] .gd-nav-item { width: 100%; justify-content: flex-start; padding-inline: 12px; gap: 10px; }
+    #sidebar-dock[data-expanded="true"] .gd-nav-label { display: inline-block; }
+    #sidebar-dock[data-expanded="true"] .gd-nav-tip { display: none !important; }
+    #sidebar-dock:not([data-expanded="true"]) .gd-nav-item:hover .gd-nav-tip { display: inline-block; }
+  </style>
+</head>
+<body class="gd-app bg-background text-text-primary min-h-[1024px] relative isolate overflow-x-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <img src="https://lh3.googleusercontent.com/aida/ALJJyrBPr6toVsTu6DNkUWMk-_qiRYZ84eQFZcDSAWsokuqagkip2-T-qKoxDjO7QynHr6tHAwj3p0oeUss9qBTVCcmmPoFwaoMxTjFttyV6QlCBOVhVm5m2NmoX8_qz6eviyXJ4X5Bv2hJ3tDjO4j6kwUMP53t7729C-dWVGVlvrFKXCuokel5lKZ1DJJqDaCJu7olf-_nBqR4Jj_97d5zubcmJ1UDS805SPCTFxS5KkLzju3k78fc-7OGniMk" alt aria-hidden="true" class="gd-backdrop fixed inset-0 w-full h-full object-cover -z-20 pointer-events-none">
+  <div class="gd-scrim fixed inset-0 -z-10 pointer-events-none"></div>
+
+  <div class="w-[min(calc(100%-96px),1380px)] mx-auto pt-6 pb-8">
+    <header class="gd-rail rounded-full min-h-[60px] px-3.5 py-1.5 grid grid-cols-[minmax(0,1fr)_minmax(240px,400px)_minmax(0,1fr)] items-center gap-3">
+      <div class="flex items-center gap-2.5 min-w-0 pl-1">
+        <span class="w-9 h-9 rounded-full bg-on-primary text-on-primary-soft grid place-items-center shrink-0 shadow-sm">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="6" fill="#09644F"></rect>
+            <path d="M7 8.5H17M7 12H14M7 15.5H11.5" stroke="#FFFAF5" stroke-width="2" stroke-linecap="round"></path>
+            <circle cx="16.5" cy="15.5" r="1.5" fill="#B8F1DD"></circle>
+          </svg>
+        </span>
+        <div class="min-w-0">
+          <strong data-design-text-token="label-sm" class="block font-label text-label-sm tracking-widest uppercase text-text-primary leading-tight">ENGAGE</strong>
+          <small data-design-text-token="body-sm" class="block font-body text-body-sm text-text-primary truncate">Northstar Commerce · Demo mode</small>
+        </div>
+      </div>
+      <label class="gd-inner-well rounded-full min-h-10 px-3.5 flex items-center gap-2.5 focus-within:ring-2 focus-within:ring-success">
+        <i data-lucide="search" class="w-4 h-4 text-text-secondary shrink-0" aria-hidden="true"></i>
+        <input type="search" placeholder="Search campaigns, customers, leads..." aria-label="Search workspace" class="w-full bg-transparent border-0 p-0 text-body-sm text-text-primary placeholder:text-text-secondary focus:ring-0">
+      </label>
+      <div class="flex items-center justify-end gap-2">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-on-primary/80 border border-border font-label text-label-md text-text-primary whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-success"></span>Demo mode</span>
+        <button type="button" class="gd-inner-well rounded-full px-3 h-10 inline-flex items-center gap-1.5 text-text-primary hover:bg-on-primary/80"><i data-lucide="calendar" class="w-3.5 h-3.5 text-text-secondary" aria-hidden="true"></i><span data-design-text-token="label-md" class="font-label text-label-md whitespace-nowrap">Dec 10 – Dec 16</span></button>
+        <button type="button" aria-label="Notifications" class="relative w-10 h-10 rounded-full bg-on-primary/85 border border-border grid place-items-center text-text-primary hover:bg-on-primary"><i data-lucide="bell" class="w-4 h-4" aria-hidden="true"></i><span class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-coral"></span></button>
+        <button type="button" aria-label="Account profile" class="w-10 h-10 rounded-full bg-primary text-on-primary grid place-items-center font-label text-label-md"><span data-design-text-token="label-md">ER</span></button>
+      </div>
+    </header>
+
+    <div class="relative mt-3">
+      <!-- Floating Left Sidebar (Analytics Active) -->
+      <nav id="sidebar-dock" data-expanded="false" aria-label="Workspace navigation" class="gd-rail hidden lg:flex flex-col items-center gap-1 p-1.5 rounded-full absolute -left-6 top-16 z-20 transition-all duration-state-change">
+        <a href="../overview/Overview.html" aria-label="Overview" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 shrink-0"><i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i><span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Overview</span><span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Overview</span></a>
+        <a href="../inbox/Inbox.html" aria-label="Inbox (18 unread)" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 shrink-0"><i data-lucide="inbox" class="w-4 h-4 shrink-0"></i><span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Inbox</span><span class="absolute top-1 right-1 px-1 rounded-full bg-success text-on-primary text-[9px] font-bold leading-tight">18</span><span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Inbox · 18</span></a>
+        <a href="../customers/Customers.html" aria-label="Customers" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 shrink-0"><i data-lucide="users" class="w-4 h-4 shrink-0"></i><span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Customers</span><span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Customers</span></a>
+        <a href="../campaigns/Campaigns.html" aria-label="Campaigns" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 shrink-0"><i data-lucide="send" class="w-4 h-4 shrink-0"></i><span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Campaigns</span><span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Campaigns</span></a>
+        <a href="../leads/Leads.html" aria-label="Leads" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 shrink-0"><i data-lucide="target" class="w-4 h-4 shrink-0"></i><span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Leads</span><span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Leads</span></a>
+        <a href="../follow-ups/FollowUps.html" aria-label="Follow-ups" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 shrink-0"><i data-lucide="calendar-clock" class="w-4 h-4 shrink-0"></i><span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Follow-ups</span><span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Follow-ups</span></a>
+        <div class="w-6 h-px bg-border my-0.5"></div>
+        <a href="#" aria-label="Analytics" aria-current="page" class="gd-nav-item relative gd-dock-pill-active w-10 h-10 rounded-full flex items-center justify-center shrink-0"><i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i><span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Analytics</span><span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Analytics</span></a>
+        <a href="../knowledge-base/KnowledgeBase.html" aria-label="Knowledge Base" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 shrink-0"><i data-lucide="book-open" class="w-4 h-4 shrink-0"></i><span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Knowledge Base</span><span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Knowledge Base</span></a>
+        <a href="../operations/Operations.html" aria-label="Operations" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 shrink-0"><i data-lucide="briefcase-business" class="w-4 h-4 shrink-0"></i><span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Operations</span><span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Operations</span></a>
+        <a href="../settings/Settings.html" aria-label="Settings" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 shrink-0"><i data-lucide="settings" class="w-4 h-4 shrink-0"></i><span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Settings</span><span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Settings</span></a>
+        <div class="w-6 h-px bg-border my-0.5"></div>
+        <button id="sidebar-toggle" type="button" aria-label="Expand sidebar" aria-expanded="false" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-secondary hover:bg-on-primary/60 shrink-0"><i data-lucide="panel-left-open" class="w-4 h-4 shrink-0"></i><span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Collapse</span><span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Expand menu</span></button>
+      </nav>
+
+      <main class="gd-stage rounded-xl p-5 lg:p-6 lg:pl-8 flex flex-col gap-4">
+        <!-- Header + Shared Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-text-primary">Analytics</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-text-secondary mt-0.5">Verified outreach, campaign attribution, lead funnel, AI automation and follow-up metrics.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select aria-label="Date range" class="gd-inner-well rounded-full px-3 h-9 text-label-md font-label text-text-primary border-border"><option>Dec 10 – Dec 16, 2026</option><option>Last 30 days</option></select>
+            <select aria-label="Reporting timezone" class="gd-inner-well rounded-full px-3 h-9 text-label-md font-label text-text-primary border-border"><option>Asia/Kolkata (IST)</option><option>UTC</option></select>
+            <select aria-label="Campaign filter" class="gd-inner-well rounded-full px-3 h-9 text-label-md font-label text-text-primary border-border"><option>Campaign: All</option><option>Daily product outreach</option><option>Premium plan campaign</option></select>
+            <select aria-label="Segment filter" class="gd-inner-well rounded-full px-3 h-9 text-label-md font-label text-text-primary border-border"><option>Segment: All</option><option>Interested prospects</option></select>
+            <span class="px-3 h-9 rounded-full bg-success-soft text-on-success-soft inline-flex items-center font-label text-label-md whitespace-nowrap">Scope: Demo data</span>
+          </div>
+        </div>
+
+        <!-- 5 Analytics Tabs -->
+        <div class="flex flex-wrap items-center gap-2 border-b border-border pb-2.5" role="tablist" aria-label="Analytics sections">
+          <button type="button" role="tab" aria-selected="true" class="px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-label text-label-md whitespace-nowrap">Outreach</button>
+          <button type="button" role="tab" aria-selected="false" class="px-3.5 py-1.5 rounded-full gd-inner-well text-text-primary hover:bg-on-primary font-label text-label-md whitespace-nowrap">Campaign performance</button>
+          <button type="button" role="tab" aria-selected="false" class="px-3.5 py-1.5 rounded-full gd-inner-well text-text-primary hover:bg-on-primary font-label text-label-md whitespace-nowrap">Lead funnel</button>
+          <button type="button" role="tab" aria-selected="false" class="px-3.5 py-1.5 rounded-full gd-inner-well text-text-primary hover:bg-on-primary font-label text-label-md whitespace-nowrap">AI automation</button>
+          <button type="button" role="tab" aria-selected="false" class="px-3.5 py-1.5 rounded-full gd-inner-well text-text-primary hover:bg-on-primary font-label text-label-md whitespace-nowrap">Follow-ups</button>
+        </div>
+
+        <!-- KPI Strip with Explicit Metric Definitions & Unavailable State -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="gd-panel rounded-lg p-3.5 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-label text-label-md text-text-secondary">Delivery rate</span>
+              <span title="Delivered / Accepted messages" class="text-text-secondary cursor-help"><i data-lucide="info" class="w-3.5 h-3.5" aria-hidden="true"></i></span>
+            </div>
+            <span class="font-headline text-kpi-md text-text-primary tabular-nums">95.6%</span>
+            <span class="text-body-sm text-text-secondary tabular-nums">451 / 472 accepted</span>
+          </div>
+          <div class="gd-panel rounded-lg p-3.5 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-label text-label-md text-text-secondary">Explicit response rate</span>
+              <span title="Direct replies / Delivered messages" class="text-text-secondary cursor-help"><i data-lucide="info" class="w-3.5 h-3.5" aria-hidden="true"></i></span>
+            </div>
+            <span class="font-headline text-kpi-md text-on-success-soft tabular-nums">21.3%</span>
+            <span class="text-body-sm text-text-secondary tabular-nums">96 / 451 delivered</span>
+          </div>
+          <div class="gd-panel rounded-lg p-3.5 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-label text-label-md text-text-secondary">AI resolution rate</span>
+              <span title="Resolved without human takeover / AI-handled threads" class="text-text-secondary cursor-help"><i data-lucide="info" class="w-3.5 h-3.5" aria-hidden="true"></i></span>
+            </div>
+            <span class="font-headline text-kpi-md text-text-primary tabular-nums">78.4%</span>
+            <span class="text-body-sm text-text-secondary tabular-nums">185 / 236 threads</span>
+          </div>
+          <div class="gd-panel rounded-lg p-3.5 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-label text-label-md text-text-secondary">Revenue attribution</span>
+              <span title="Requires verified order webhook" class="text-text-secondary cursor-help"><i data-lucide="info" class="w-3.5 h-3.5" aria-hidden="true"></i></span>
+            </div>
+            <span class="font-headline text-kpi-md text-text-secondary tabular-nums">—</span>
+            <span class="text-body-sm text-text-secondary">Unavailable · No order sync</span>
+          </div>
+        </section>
+
+        <!-- Charts Grid: Line Chart + Donut + Horizontal Bar -->
+        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.8fr)] gap-4 items-stretch">
+          <!-- Line Chart -->
+          <section class="gd-panel rounded-lg p-4 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">7-day outreach &amp; explicit replies</h2>
+              <span class="text-body-sm text-text-secondary">Daily volume</span>
+            </div>
+            <svg viewBox="0 0 420 140" class="w-full h-36" role="img" aria-label="7-day outreach line chart">
+              <line x1="20" y1="20" x2="400" y2="20" stroke="#D8C6B6" stroke-dasharray="3 3"></line>
+              <line x1="20" y1="65" x2="400" y2="65" stroke="#D8C6B6" stroke-dasharray="3 3"></line>
+              <line x1="20" y1="110" x2="400" y2="110" stroke="#D8C6B6"></line>
+              <polyline fill="none" stroke="#261E1B" stroke-width="2.5" points="28,42 88,36 148,48 208,30 268,34 328,28 388,24"></polyline>
+              <polyline fill="none" stroke="#09644F" stroke-width="2.5" points="28,90 88,84 148,88 208,76 268,80 328,74 388,68"></polyline>
+              <text x="24" y="128" fill="#423731" font-size="10">Dec 10</text>
+              <text x="200" y="128" fill="#423731" font-size="10">Dec 13</text>
+              <text x="366" y="128" fill="#423731" font-size="10">Dec 16</text>
+            </svg>
+            <div class="flex items-center gap-4 text-body-sm text-text-secondary">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-primary"></span>Delivered</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-success"></span>Explicit replies</span>
+            </div>
+          </section>
+
+          <!-- Compact Donut Chart: Attribution Split -->
+          <section class="gd-panel rounded-lg p-4 flex flex-col justify-between gap-3">
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">Attribution split</h2>
+            <div class="flex items-center gap-4">
+              <svg viewBox="0 0 100 100" class="w-24 h-24 shrink-0" role="img" aria-label="Explicit vs inferred attribution donut">
+                <circle cx="50" cy="50" r="36" fill="none" stroke="#EDE0D3" stroke-width="14"></circle>
+                <circle cx="50" cy="50" r="36" fill="none" stroke="#09644F" stroke-width="14" stroke-dasharray="169.6 226.2" transform="rotate(-90 50 50)"></circle>
+                <text x="50" y="54" text-anchor="middle" fill="#25201E" font-size="14" font-weight="700">75%</text>
+              </svg>
+              <div class="flex flex-col gap-1.5 text-body-sm">
+                <div class="flex items-center justify-between gap-2"><span class="text-on-success-soft font-medium">Explicit</span><span class="tabular-nums font-semibold">96</span></div>
+                <div class="flex items-center justify-between gap-2"><span class="text-text-secondary">Inferred</span><span class="tabular-nums">32</span></div>
+              </div>
+            </div>
+            <p class="text-body-sm text-text-secondary">Inferred signals are separated from explicit replies.</p>
+          </section>
+
+          <!-- Horizontal Bar Chart: Lead Funnel -->
+          <section class="gd-panel rounded-lg p-4 flex flex-col justify-between gap-3">
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">Lead funnel</h2>
+            <div class="flex flex-col gap-2 text-body-sm">
+              <div class="flex items-center gap-2"><span class="w-20 text-text-secondary shrink-0">New</span><div class="flex-1 h-2 rounded-full bg-surface-subtle"><div class="h-full rounded-full bg-primary" style="width:100%;"></div></div><span class="w-6 text-right tabular-nums">57</span></div>
+              <div class="flex items-center gap-2"><span class="w-20 text-text-secondary shrink-0">Qualified</span><div class="flex-1 h-2 rounded-full bg-surface-subtle"><div class="h-full rounded-full bg-teal-60" style="width:56%;"></div></div><span class="w-6 text-right tabular-nums">32</span></div>
+              <div class="flex items-center gap-2"><span class="w-20 text-text-secondary shrink-0">Converted</span><div class="flex-1 h-2 rounded-full bg-surface-subtle"><div class="h-full rounded-full bg-success" style="width:31%;"></div></div><span class="w-6 text-right tabular-nums">18</span></div>
+            </div>
+            <span class="text-body-sm text-text-secondary">Staff-confirmed outcomes only</span>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <footer class="flex items-center justify-between pt-5 px-1">
+      <span class="px-2.5 py-1 rounded-full bg-on-primary/85 text-text-primary font-label text-label-md">Engage · Demo mode</span>
+      <span class="px-2.5 py-1 rounded-full bg-on-primary/85 text-text-primary font-label text-label-md">Elena Rostova · Operations Admin</span>
+    </footer>
+  </div>
+  <script>
+    (function () {
+      const dock = document.getElementById('sidebar-dock');
+      const toggle = document.getElementById('sidebar-toggle');
+      if (!dock || !toggle) return;
+      toggle.addEventListener('click', () => {
+        const expanded = dock.getAttribute('data-expanded') === 'true';
+        dock.setAttribute('data-expanded', String(!expanded));
+        toggle.setAttribute('aria-expanded', String(!expanded));
+      });
+    })();
+  </script>
+
+
+</body></html>

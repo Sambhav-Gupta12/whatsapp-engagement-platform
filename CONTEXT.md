@@ -35,6 +35,12 @@ Build an internship evaluation project for AI-powered WhatsApp customer engageme
 
 ## Roadmap
 
+Phase 9 is split into three consolidated parts: Part 1 covers frontend foundation, glass design system, application shell, Supabase Auth, API integration and overview; Part 2 covers inbox, customers, segments, campaigns, recurring campaigns, leads, follow-ups and intelligent engagement; Part 3 covers analytics, knowledge base, operations, settings, responsive refinement and final frontend verification. HTML exports under `docs/design/` are the authoritative visual references. The frontend is a separate Vite application in `frontend/`.
+
+Phase 9 Part 1 automated verification completed on 2026-12-16: frontend typecheck, lint, format check, nine focused Vitest tests, production build, and `git diff --check` passed. Browser automation was unavailable, so authenticated responsive and visual comparison remains unverified. The current layout uses a local CSS background instead of the reference photograph, and Part 2/3 screens remain placeholders.
+
+Phase 9 Part 1 visual refinement keeps the same auth and Phase 8 API wiring. The dashboard now labels the selected 7/30/90-day outreach period accurately, distinguishes period inbound responders from campaign-cohort response rate, and presents independent event counts without a funnel or unsupported capacity target. The shell and cards use layered local CSS glass styling derived from the Stitch export and 21st.dev template; no external photograph was added. Hosted historical campaign acceptance data remains uninspected, so its zero accepted count is not diagnosed as a backend defect.
+
 0. Project foundation
 1. Database and authentication
 2. Customer management

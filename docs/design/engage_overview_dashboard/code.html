@@ -1,0 +1,855 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Overview — Engage</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#261E1B',
+        'on-primary': '#FFFAF5',
+        'primary-hover': '#3B302C',
+        'on-primary-hover': '#FFFAF5',
+        'primary-soft': '#E9DDD2',
+        'on-primary-soft': '#241B17',
+        'background': '#AB8E76',
+        'on-background': '#25201E',
+        'surface': '#F6ECE2',
+        'on-surface': '#25201E',
+        'surface-subtle': '#EDE0D3',
+        'on-surface-subtle': '#25201E',
+        'border': '#D8C6B6',
+        'border-strong': '#BFA995',
+        'text-primary': '#25201E',
+        'text-secondary': '#423731',
+        'text-muted': '#6B5B51',
+        'success': '#09644F',
+        'success-soft': '#DCF0EA',
+        'on-success-soft': '#06493A',
+        'warning': '#956100',
+        'warning-soft': '#F7ECD4',
+        'on-warning-soft': '#6E4600',
+        'error': '#A43C27',
+        'on-error': '#FFFFFF',
+        'error-soft': '#F9E2DC',
+        'on-error-soft': '#7D2A19',
+        'teal-40': '#09644F',
+        'teal-50': '#1E7461',
+        'teal-60': '#3A9381',
+        'teal-80': '#75DAC0',
+        'teal-90': '#B8F1DD',
+        'coral': '#A43C27',
+        'ochre': '#996300',
+        'graph-ink': '#40332D',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '15px',
+        'lg': '20px',
+        'xl': '34px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '16px',
+        'page-margin': '28px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'kpi': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['36px', { lineHeight: '38px', letterSpacing: '-1.6px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-1.0px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.3px', fontWeight: '800' }],
+        'kpi-lg': ['32px', { lineHeight: '34px', letterSpacing: '-1.2px', fontWeight: '800' }],
+        'kpi-md': ['22px', { lineHeight: '26px', letterSpacing: '-0.8px', fontWeight: '800' }],
+        'title-md': ['13px', { lineHeight: '18px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'body-md': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '180ms',
+        'surface-enter': '320ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.24, 0.89, 0.26, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>
+    [hidden] { display: none !important; }
+    .gd-app {
+      --gd-ink: #25201e;
+      --gd-muted: #423731;
+      --gd-line: rgb(74 49 33 / 15%);
+      --gd-rim: rgb(255 253 246 / 62%);
+      --gd-edge-light: rgb(255 254 247 / 88%);
+      --gd-edge-shade: rgb(57 40 28 / 16%);
+      --gd-gloss: rgb(255 251 242 / 48%);
+      --gd-frame: rgb(247 234 219 / 54%);
+      --gd-rail: rgb(246 234 222 / 84%);
+      --gd-card: rgb(252 246 239 / 84%);
+      --gd-card-light: rgb(255 252 248 / 52%);
+      --gd-raised: rgb(255 250 245 / 92%);
+      --gd-inner: rgb(255 251 247 / 68%);
+      --gd-track: rgb(81 49 32 / 14%);
+      --gd-dark-shadow: 35 21 14;
+      font-family: "Inter", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+    }
+    .gd-backdrop {
+      filter: blur(12px) sepia(.18) saturate(.52) brightness(.90);
+      transform: scale(1.06);
+    }
+    .gd-scrim {
+      background:
+        linear-gradient(120deg, rgb(148 124 104 / 38%), rgb(120 98 82 / 26%) 55%, rgb(92 72 58 / 36%)),
+        linear-gradient(0deg, rgb(53 33 25 / 26%), transparent 60%);
+    }
+    .gd-rail {
+      border: 1px solid var(--gd-rim);
+      background: linear-gradient(165deg, var(--gd-gloss), transparent 32% 73%, var(--gd-gloss)), var(--gd-rail);
+      box-shadow: inset 1px 1px 1px var(--gd-edge-light), inset -1px -1px 1px var(--gd-edge-shade),
+        inset 0 -2px 5px var(--gd-gloss), 0 7px 20px rgb(var(--gd-dark-shadow) / 16%);
+      backdrop-filter: blur(16px) saturate(1.25);
+      -webkit-backdrop-filter: blur(16px) saturate(1.25);
+    }
+    .gd-stage {
+      border: 1px solid var(--gd-rim);
+      background: linear-gradient(148deg, var(--gd-gloss), transparent 19% 77%, rgb(255 251 242 / 26%)), var(--gd-frame);
+      box-shadow: inset 1px 1px 1px var(--gd-edge-light), inset -1px -1px 1px var(--gd-edge-shade),
+        inset 0 0 7px var(--gd-gloss), 0 1px 3px rgb(var(--gd-dark-shadow) / 16%), 0 22px 72px rgb(var(--gd-dark-shadow) / 20%);
+      backdrop-filter: blur(14px) saturate(1.18);
+      -webkit-backdrop-filter: blur(14px) saturate(1.18);
+    }
+    .gd-panel {
+      border: 1px solid rgb(216 198 182 / 75%);
+      background: linear-gradient(144deg, var(--gd-card-light), transparent 66%), var(--gd-card);
+      box-shadow: inset 0 1px 1px var(--gd-edge-light), inset -1px -1px 1px var(--gd-edge-shade), 0 4px 14px rgb(var(--gd-dark-shadow) / 8%);
+    }
+    .gd-inner-well {
+      border: 1px solid rgb(74 49 33 / 14%);
+      background: var(--gd-inner);
+      box-shadow: inset 0 1px 0 var(--gd-gloss);
+    }
+    .gd-teal-card {
+      background: radial-gradient(ellipse at 5% -20%, #1d6f5d, transparent 68%), linear-gradient(145deg, #135a4b, #073b32);
+      border: 1px solid rgb(196 248 231 / 55%);
+      box-shadow: inset 0 1px 2px rgb(214 252 240 / 45%), 0 6px 14px rgb(19 78 64 / 17%);
+    }
+    .gd-dock-pill-active {
+      background: #fff9f3;
+      color: #241b17;
+      box-shadow: inset 0 1px 0 white, 0 2px 7px rgb(35 21 14 / 15%);
+    }
+    #sidebar-dock[data-expanded="true"] {
+      width: 196px;
+      border-radius: 22px;
+      align-items: stretch;
+      padding: 8px;
+    }
+    #sidebar-dock[data-expanded="true"] .gd-nav-item {
+      width: 100%;
+      justify-content: flex-start;
+      padding-inline: 12px;
+      gap: 10px;
+    }
+    #sidebar-dock[data-expanded="true"] .gd-nav-label {
+      display: inline-block;
+    }
+    #sidebar-dock[data-expanded="true"] .gd-nav-tip {
+      display: none !important;
+    }
+    #sidebar-dock:not([data-expanded="true"]) .gd-nav-item:hover .gd-nav-tip {
+      display: inline-block;
+    }
+  </style>
+</head>
+<body class="gd-app bg-background text-text-primary min-h-[1024px] relative isolate overflow-x-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <!-- Studio Architectural Backdrop -->
+  <img src="https://lh3.googleusercontent.com/aida/ALJJyrBPr6toVsTu6DNkUWMk-_qiRYZ84eQFZcDSAWsokuqagkip2-T-qKoxDjO7QynHr6tHAwj3p0oeUss9qBTVCcmmPoFwaoMxTjFttyV6QlCBOVhVm5m2NmoX8_qz6eviyXJ4X5Bv2hJ3tDjO4j6kwUMP53t7729C-dWVGVlvrFKXCuokel5lKZ1DJJqDaCJu7olf-_nBqR4Jj_97d5zubcmJ1UDS805SPCTFxS5KkLzju3k78fc-7OGniMk" alt aria-hidden="true" class="gd-backdrop fixed inset-0 w-full h-full object-cover -z-20 pointer-events-none">
+  <div class="gd-scrim fixed inset-0 -z-10 pointer-events-none"></div>
+
+  <!-- Spatial Surround Container -->
+  <div class="w-[min(calc(100%-96px),1380px)] mx-auto pt-6 pb-8">
+
+    <!-- Floating Pill Top Bar -->
+    <header class="gd-rail rounded-full min-h-[60px] px-3.5 py-1.5 grid grid-cols-[minmax(0,1fr)_minmax(240px,400px)_minmax(0,1fr)] items-center gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0 pl-1">
+        <span class="w-9 h-9 rounded-full bg-on-primary text-on-primary-soft grid place-items-center shrink-0 shadow-sm">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="6" fill="#09644F"></rect>
+            <path d="M7 8.5H17M7 12H14M7 15.5H11.5" stroke="#FFFAF5" stroke-width="2" stroke-linecap="round"></path>
+            <circle cx="16.5" cy="15.5" r="1.5" fill="#B8F1DD"></circle>
+          </svg>
+        </span>
+        <div class="min-w-0">
+          <strong data-design-text-token="label-sm" class="block font-label text-label-sm tracking-widest uppercase text-text-primary leading-tight">ENGAGE</strong>
+          <small data-design-text-token="body-sm" class="block font-body text-body-sm text-text-primary truncate">Northstar Commerce · Demo mode</small>
+        </div>
+      </div>
+
+      <!-- Center Compact Workspace Search -->
+      <label class="gd-inner-well rounded-full min-h-10 px-3.5 flex items-center gap-2.5 focus-within:ring-2 focus-within:ring-success">
+        <i data-lucide="search" class="w-4 h-4 text-text-secondary shrink-0" aria-hidden="true"></i>
+        <input type="search" placeholder="Search campaigns, customers, leads..." aria-label="Search workspace" class="w-full bg-transparent border-0 p-0 text-body-sm text-text-primary placeholder:text-text-secondary focus:ring-0">
+      </label>
+
+      <!-- Right Controls -->
+      <div class="flex items-center justify-end gap-2">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-on-primary/80 border border-border font-label text-label-md text-text-primary">
+          <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
+          Demo mode
+        </span>
+
+        <button type="button" class="gd-inner-well rounded-full px-3 h-10 inline-flex items-center gap-1.5 text-text-primary hover:bg-on-primary/80 transition-colors duration-state-change">
+          <i data-lucide="calendar" class="w-3.5 h-3.5 text-text-secondary" aria-hidden="true"></i>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Dec 10 – Dec 16</span>
+        </button>
+
+        <button type="button" aria-label="Notifications" class="relative w-10 h-10 rounded-full bg-on-primary/85 border border-border grid place-items-center text-text-primary hover:bg-on-primary transition-colors duration-state-change">
+          <i data-lucide="bell" class="w-4 h-4" aria-hidden="true"></i>
+          <span class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-coral"></span>
+        </button>
+
+        <button type="button" aria-label="Account profile" class="w-10 h-10 rounded-full bg-primary text-on-primary grid place-items-center font-label text-label-md">
+          <span data-design-text-token="label-md">ER</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Spatial Stage + Expandable Floating Sidebar -->
+    <div class="relative mt-3">
+      <!-- Floating Left Vertical Sidebar (10 Modules + Expandable State + Hover Tooltips) -->
+      <nav id="sidebar-dock" data-expanded="false" aria-label="Workspace navigation" class="gd-rail hidden lg:flex flex-col items-center gap-1 p-1.5 rounded-full absolute -left-6 top-16 z-20 transition-all duration-state-change">
+        <a href="#" aria-label="Overview" aria-current="page" class="gd-nav-item relative gd-dock-pill-active w-10 h-10 rounded-full flex items-center justify-center shrink-0">
+          <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Overview</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Overview</span>
+        </a>
+        <a href="#" aria-label="Inbox (18 unread)" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="inbox" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Inbox</span>
+          <span class="absolute top-1 right-1 px-1 rounded-full bg-success text-white text-[9px] font-bold leading-tight">18</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Inbox · 18</span>
+        </a>
+        <a href="#" aria-label="Customers" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="users" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Customers</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Customers</span>
+        </a>
+        <a href="#" aria-label="Campaigns" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="send" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Campaigns</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Campaigns</span>
+        </a>
+        <a href="#" aria-label="Leads" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="target" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Leads</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Leads</span>
+        </a>
+        <a href="#" aria-label="Follow-ups" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="calendar-clock" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Follow-ups</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Follow-ups</span>
+        </a>
+        <div class="w-6 h-px bg-border my-0.5"></div>
+        <a href="#" aria-label="Analytics" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Analytics</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Analytics</span>
+        </a>
+        <a href="#" aria-label="Knowledge Base" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="book-open" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Knowledge Base</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Knowledge Base</span>
+        </a>
+        <a href="#" aria-label="Operations" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="briefcase-business" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Operations</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Operations</span>
+        </a>
+        <a href="#" aria-label="Settings" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="settings" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Settings</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Settings</span>
+        </a>
+        <div class="w-6 h-px bg-border my-0.5"></div>
+        <button id="sidebar-toggle" type="button" aria-label="Expand sidebar" aria-expanded="false" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-secondary hover:bg-on-primary/60 hover:text-text-primary transition-colors duration-state-change shrink-0">
+          <i data-lucide="panel-left-open" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Collapse</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Expand menu</span>
+        </button>
+      </nav>
+
+      <!-- Main Frosted Glass Stage -->
+      <main class="gd-stage rounded-xl px-8 lg:px-12 pt-8 pb-12">
+        <!-- Stage Header -->
+        <header class="flex flex-wrap items-end justify-between gap-4 mb-6">
+          <div>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-text-primary">Overview</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-text-primary mt-2">
+              Monitor your outreach, customer engagement and business performance.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Period Switcher -->
+            <div class="gd-inner-well inline-flex items-center p-1 rounded-full" role="group" aria-label="Reporting period">
+              <button type="button" aria-pressed="true" class="min-h-8 px-3 rounded-full bg-primary text-on-primary font-label text-label-md">7 days</button>
+              <button type="button" aria-pressed="false" class="min-h-8 px-3 rounded-full text-text-primary hover:bg-on-primary/40 font-label text-label-md">30 days</button>
+              <button type="button" aria-pressed="false" class="min-h-8 px-3 rounded-full text-text-primary hover:bg-on-primary/40 font-label text-label-md">90 days</button>
+            </div>
+
+            <!-- Secondary Action -->
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full bg-on-primary/80 border border-white/60 text-text-primary hover:bg-on-primary transition-colors duration-state-change">
+              <i data-lucide="inbox" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">View inbox</span>
+            </button>
+
+            <!-- Primary Action -->
+            <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full bg-primary text-on-primary hover:bg-primary-hover transition-colors duration-state-change">
+              <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Create campaign</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Bento Grid -->
+        <div class="flex flex-col gap-3">
+          <!-- Row 1: Hero Command Grid (Daily Outreach | 2x2 KPIs | 7-Day Engagement Chart) -->
+          <section aria-label="Daily outreach and executive KPIs" class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+            <!-- Daily Outreach Performance Panel -->
+            <div class="lg:col-span-4 gd-panel rounded-lg p-4 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">Daily outreach</h2>
+                  <span class="px-2 py-1 rounded-sm bg-on-primary/80 font-label text-label-md text-text-primary">486 / 500</span>
+                </div>
+
+                <div class="flex items-baseline gap-2">
+                  <span data-design-text-token="kpi-lg" class="font-kpi text-kpi-lg text-text-primary">486</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">targeted customers</span>
+                </div>
+
+                <div class="flex items-center gap-2 mt-2">
+                  <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm bg-success-soft text-on-success-soft font-label text-label-md">
+                    <i data-lucide="arrow-up-right" class="w-3 h-3" aria-hidden="true"></i>+2.4%
+                  </span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">vs prior 7 days</span>
+                </div>
+
+                <!-- Capacity Track -->
+                <div class="mt-4">
+                  <div class="w-full h-2 rounded-full bg-border/60 overflow-hidden" role="progressbar" aria-valuenow="486" aria-valuemin="0" aria-valuemax="500">
+                    <div class="h-full bg-success rounded-full" style="width: 97.2%;"></div>
+                  </div>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary mt-1.5">
+                    Subject to customer eligibility &amp; communication limits.
+                  </p>
+                </div>
+              </div>
+
+              <!-- 3-Column Sub-Streams -->
+              <div class="gd-inner-well rounded DEFAULT grid grid-cols-3 py-2 px-1 mt-4 divide-x divide-border">
+                <div class="px-2">
+                  <span data-design-text-token="body-sm" class="block font-body text-body-sm text-text-secondary">Accepted</span>
+                  <strong data-design-text-token="title-md" class="block font-title text-title-md text-text-primary mt-0.5">472</strong>
+                </div>
+                <div class="px-2">
+                  <span data-design-text-token="body-sm" class="block font-body text-body-sm text-text-secondary">Delivered</span>
+                  <strong data-design-text-token="title-md" class="block font-title text-title-md text-text-primary mt-0.5">451</strong>
+                </div>
+                <div class="px-2">
+                  <span data-design-text-token="body-sm" class="block font-body text-body-sm text-text-secondary">Responded</span>
+                  <strong data-design-text-token="title-md" class="block font-title text-title-md text-success mt-0.5">128</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2x2 Executive KPI Well -->
+            <div class="lg:col-span-4 gd-inner-well rounded-lg p-1.5 grid grid-cols-2 gap-1.5">
+              <!-- Featured Teal KPI Card -->
+              <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="gd-teal-card rounded-md p-3 flex flex-col justify-between text-white">
+                <div class="flex items-center justify-between gap-1">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-white">Response rate</span>
+                  <span class="w-7 h-7 rounded-sm bg-white/15 grid place-items-center shrink-0">
+                    <i data-lucide="trending-up" class="w-3.5 h-3.5 text-white" aria-hidden="true"></i>
+                  </span>
+                </div>
+                <strong data-design-text-token="kpi-lg" class="font-kpi text-kpi-lg text-white my-1">27.1%</strong>
+                <div class="flex items-center gap-1.5">
+                  <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm bg-white/15 text-white font-label text-label-sm">
+                    <i data-lucide="arrow-up-right" class="w-3 h-3" aria-hidden="true"></i>+2.4%
+                  </span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-white">vs 7d</span>
+                </div>
+              </article>
+
+              <!-- KPI 2 -->
+              <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="gd-panel rounded-md p-3 flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-1">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-text-primary">New leads</span>
+                  <span class="gd-inner-well w-7 h-7 rounded-sm grid place-items-center shrink-0">
+                    <i data-lucide="users" class="w-3.5 h-3.5 text-text-primary" aria-hidden="true"></i>
+                  </span>
+                </div>
+                <strong data-design-text-token="kpi-lg" class="font-kpi text-kpi-lg text-text-primary my-1">42</strong>
+                <div class="flex items-center gap-1.5">
+                  <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm bg-success-soft text-on-success-soft font-label text-label-sm">+8</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">this week</span>
+                </div>
+              </article>
+
+              <!-- KPI 3 -->
+              <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="gd-panel rounded-md p-3 flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-1">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-text-primary">Auto replies</span>
+                  <span class="gd-inner-well w-7 h-7 rounded-sm grid place-items-center shrink-0">
+                    <i data-lucide="zap" class="w-3.5 h-3.5 text-text-primary" aria-hidden="true"></i>
+                  </span>
+                </div>
+                <strong data-design-text-token="kpi-lg" class="font-kpi text-kpi-lg text-text-primary my-1">96</strong>
+                <div class="flex items-center gap-1.5">
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">78.7% resolved</span>
+                </div>
+              </article>
+
+              <!-- KPI 4 -->
+              <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="gd-panel rounded-md p-3 flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-1">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-text-primary">Conversions</span>
+                  <span class="gd-inner-well w-7 h-7 rounded-sm grid place-items-center shrink-0">
+                    <i data-lucide="list-checks" class="w-3.5 h-3.5 text-text-primary" aria-hidden="true"></i>
+                  </span>
+                </div>
+                <strong data-design-text-token="kpi-lg" class="font-kpi text-kpi-lg text-text-primary my-1">12</strong>
+                <div class="flex items-center gap-1.5">
+                  <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm bg-success-soft text-on-success-soft font-label text-label-sm">+3</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">confirmed</span>
+                </div>
+              </article>
+            </div>
+
+            <!-- Engagement Over Time (7-Day Grouped Bar Chart: Accepted vs Responses) -->
+            <div class="lg:col-span-4 gd-panel rounded-lg p-4 flex flex-col justify-between">
+              <div class="flex items-start justify-between gap-2 mb-2">
+                <div>
+                  <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">Engagement over time</h2>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Independent daily accepted &amp; response totals</p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-4 mb-2">
+                <span class="inline-flex items-center gap-1.5 font-label text-label-md text-text-primary">
+                  <i class="w-2.5 h-2.5 rounded-sm bg-graph-ink inline-block"></i>Accepted (472 today)
+                </span>
+                <span class="inline-flex items-center gap-1.5 font-label text-label-md text-text-primary">
+                  <i class="w-2.5 h-2.5 rounded-sm bg-success inline-block"></i>Responses (128 today)
+                </span>
+              </div>
+
+              <!-- 7-Day Grouped Bar Plot (Scale 0-500) -->
+              <div class="grid grid-cols-7 gap-2 h-[146px] items-end border-b border-border pb-1 pt-2">
+                <!-- Dec 10: 418 / 98 -->
+                <div class="flex items-end justify-center gap-1 h-full">
+                  <div class="w-3 bg-graph-ink rounded-t-sm" style="height: 83.6%;" title="Accepted: 418"></div>
+                  <div class="w-3 bg-success rounded-t-sm" style="height: 19.6%;" title="Responses: 98"></div>
+                </div>
+                <!-- Dec 11: 435 / 108 -->
+                <div class="flex items-end justify-center gap-1 h-full">
+                  <div class="w-3 bg-graph-ink rounded-t-sm" style="height: 87.0%;" title="Accepted: 435"></div>
+                  <div class="w-3 bg-success rounded-t-sm" style="height: 21.6%;" title="Responses: 108"></div>
+                </div>
+                <!-- Dec 12: 429 / 104 -->
+                <div class="flex items-end justify-center gap-1 h-full">
+                  <div class="w-3 bg-graph-ink rounded-t-sm" style="height: 85.8%;" title="Accepted: 429"></div>
+                  <div class="w-3 bg-success rounded-t-sm" style="height: 20.8%;" title="Responses: 104"></div>
+                </div>
+                <!-- Dec 13: 392 / 89 -->
+                <div class="flex items-end justify-center gap-1 h-full">
+                  <div class="w-3 bg-graph-ink rounded-t-sm" style="height: 78.4%;" title="Accepted: 392"></div>
+                  <div class="w-3 bg-success rounded-t-sm" style="height: 17.8%;" title="Responses: 89"></div>
+                </div>
+                <!-- Dec 14: 448 / 114 -->
+                <div class="flex items-end justify-center gap-1 h-full">
+                  <div class="w-3 bg-graph-ink rounded-t-sm" style="height: 89.6%;" title="Accepted: 448"></div>
+                  <div class="w-3 bg-success rounded-t-sm" style="height: 22.8%;" title="Responses: 114"></div>
+                </div>
+                <!-- Dec 15: 461 / 121 -->
+                <div class="flex items-end justify-center gap-1 h-full">
+                  <div class="w-3 bg-graph-ink rounded-t-sm" style="height: 92.2%;" title="Accepted: 461"></div>
+                  <div class="w-3 bg-success rounded-t-sm" style="height: 24.2%;" title="Responses: 121"></div>
+                </div>
+                <!-- Dec 16: 472 / 128 -->
+                <div class="flex items-end justify-center gap-1 h-full">
+                  <div class="w-3 bg-graph-ink rounded-t-sm" style="height: 94.4%;" title="Accepted: 472"></div>
+                  <div class="w-3 bg-success rounded-t-sm" style="height: 25.6%;" title="Responses: 128"></div>
+                </div>
+              </div>
+              <div class="grid grid-cols-7 gap-2 text-center pt-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Dec 10</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Dec 11</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Dec 12</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Dec 13</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Dec 14</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Dec 15</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-text-primary">Dec 16</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Row 2: Campaign Performance Funnel | AI Automation | Lead Pipeline -->
+          <section aria-label="Funnel, AI automation, and lead pipeline" class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+            <!-- Campaign Performance -->
+            <div class="lg:col-span-4 gd-panel rounded-lg p-4 flex flex-col justify-between">
+              <div class="mb-3">
+                <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">Campaign performance</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Today&#39;s delivery funnel (of 486 targeted)</p>
+              </div>
+              <div class="flex flex-col gap-2.5">
+                <div>
+                  <div class="flex justify-between mb-1"><span data-design-text-token="body-sm" class="font-body text-body-sm text-text-primary">Targeted</span><span data-design-text-token="label-lg" class="font-label text-label-lg text-text-primary">486 <span class="text-text-secondary font-normal">100%</span></span></div>
+                  <div class="h-1.5 rounded-full bg-border/60 overflow-hidden"><div class="h-full bg-graph-ink rounded-full" style="width: 100%;"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1"><span data-design-text-token="body-sm" class="font-body text-body-sm text-text-primary">Accepted</span><span data-design-text-token="label-lg" class="font-label text-label-lg text-text-primary">472 <span class="text-text-secondary font-normal">97.1%</span></span></div>
+                  <div class="h-1.5 rounded-full bg-border/60 overflow-hidden"><div class="h-full bg-success rounded-full" style="width: 97.1%;"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1"><span data-design-text-token="body-sm" class="font-body text-body-sm text-text-primary">Delivered</span><span data-design-text-token="label-lg" class="font-label text-label-lg text-text-primary">451 <span class="text-text-secondary font-normal">92.8%</span></span></div>
+                  <div class="h-1.5 rounded-full bg-border/60 overflow-hidden"><div class="h-full bg-teal-50 rounded-full" style="width: 92.8%;"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1"><span data-design-text-token="body-sm" class="font-body text-body-sm text-text-primary">Read</span><span data-design-text-token="label-lg" class="font-label text-label-lg text-text-primary">352 <span class="text-text-secondary font-normal">72.4%</span></span></div>
+                  <div class="h-1.5 rounded-full bg-border/60 overflow-hidden"><div class="h-full bg-teal-60 rounded-full" style="width: 72.4%;"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1"><span data-design-text-token="body-sm" class="font-body text-body-sm text-text-primary">Responded</span><span data-design-text-token="label-lg" class="font-label text-label-lg text-text-primary">128 <span class="text-text-secondary font-normal">26.3%</span></span></div>
+                  <div class="h-1.5 rounded-full bg-border/60 overflow-hidden"><div class="h-full bg-coral rounded-full" style="width: 26.3%;"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- AI Automation Donut -->
+            <div class="lg:col-span-4 gd-panel rounded-lg p-4 flex flex-col justify-between">
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <div>
+                  <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">AI automation</h2>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">122 processed enquiries</p>
+                </div>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-text-primary">100%</span>
+              </div>
+
+              <div class="flex items-center gap-4">
+                <div class="relative w-28 h-28 shrink-0">
+                  <svg viewBox="0 0 124 124" class="w-28 h-28 -rotate-90" role="img" aria-label="AI automation breakdown">
+                    <circle cx="62" cy="62" r="47" fill="none" stroke="rgb(81 49 32 / 14%)" stroke-width="14"></circle>
+                    <circle cx="62" cy="62" r="47" pathLength="100" fill="none" stroke="#09644F" stroke-width="14" stroke-dasharray="77.7 100" stroke-dashoffset="0"></circle>
+                    <circle cx="62" cy="62" r="47" pathLength="100" fill="none" stroke="#40332D" stroke-width="14" stroke-dasharray="14.6 100" stroke-dashoffset="-78.7"></circle>
+                    <circle cx="62" cy="62" r="47" pathLength="100" fill="none" stroke="#A43C27" stroke-width="14" stroke-dasharray="4.7 100" stroke-dashoffset="-94.3"></circle>
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <strong data-design-text-token="kpi-md" class="font-kpi text-kpi-md text-text-primary">78.7%</strong>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Auto</span>
+                  </div>
+                </div>
+
+                <div class="flex-1 flex flex-col gap-2">
+                  <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-1.5 font-body text-body-sm text-text-primary"><i class="w-2 h-2 rounded-full bg-success inline-block"></i>Autonomous</span>
+                    <strong data-design-text-token="label-lg" class="font-label text-label-lg text-text-primary">96 <span class="text-text-secondary font-normal">(78.7%)</span></strong>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-1.5 font-body text-body-sm text-text-primary"><i class="w-2 h-2 rounded-full bg-graph-ink inline-block"></i>Handoffs</span>
+                    <strong data-design-text-token="label-lg" class="font-label text-label-lg text-text-primary">19 <span class="text-text-secondary font-normal">(15.6%)</span></strong>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-1.5 font-body text-body-sm text-text-primary"><i class="w-2 h-2 rounded-full bg-coral inline-block"></i>Attention</span>
+                    <strong data-design-text-token="label-lg" class="font-label text-label-lg text-on-error-soft">7 <span class="text-text-secondary font-normal">(5.7%)</span></strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Lead Pipeline (Active vs Outcomes) -->
+            <div class="lg:col-span-4 gd-panel rounded-lg p-4 flex flex-col justify-between">
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <div>
+                  <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">Lead pipeline</h2>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">89 active · 18 closed outcomes</p>
+                </div>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-text-primary">107 total</span>
+              </div>
+
+              <div class="flex flex-col gap-2.5">
+                <div>
+                  <p data-design-text-token="label-md" class="font-label text-label-md text-text-secondary mb-1.5">Active pipeline (89)</p>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <div class="gd-inner-well rounded-sm p-2 text-center">
+                      <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-primary">New</p>
+                      <strong data-design-text-token="kpi-md" class="font-kpi text-kpi-md text-text-primary block mt-0.5">42</strong>
+                    </div>
+                    <div class="gd-inner-well rounded-sm p-2 text-center">
+                      <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-primary">Contacted</p>
+                      <strong data-design-text-token="kpi-md" class="font-kpi text-kpi-md text-text-primary block mt-0.5">28</strong>
+                    </div>
+                    <div class="gd-inner-well rounded-sm p-2 text-center">
+                      <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-primary">Qualified</p>
+                      <strong data-design-text-token="kpi-md" class="font-kpi text-kpi-md text-text-primary block mt-0.5">19</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <p data-design-text-token="label-md" class="font-label text-label-md text-text-secondary mb-1.5">Outcomes (18)</p>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <div class="gd-inner-well rounded-sm px-3 py-1.5 flex items-center justify-between">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-primary">Converted</span>
+                      <strong data-design-text-token="title-md" class="font-title text-title-md text-success">12</strong>
+                    </div>
+                    <div class="gd-inner-well rounded-sm px-3 py-1.5 flex items-center justify-between">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-primary">Lost</span>
+                      <strong data-design-text-token="title-md" class="font-title text-title-md text-text-secondary">6</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Row 3: Recent Campaigns Table + Attention Required -->
+          <section aria-label="Recent campaigns" class="gd-panel rounded-lg p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <div>
+                <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">Recent campaigns</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Scheduled, running, and completed WhatsApp outreach</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="gd-inner-well rounded-sm px-2.5 min-h-8 inline-flex items-center gap-1.5">
+                  <i data-lucide="search" class="w-3.5 h-3.5 text-text-secondary" aria-hidden="true"></i>
+                  <input type="search" placeholder="Search campaigns" aria-label="Search campaigns" class="bg-transparent border-0 p-0 text-body-sm text-text-primary placeholder:text-text-secondary focus:ring-0 w-32">
+                </label>
+                <a href="#" class="inline-flex items-center gap-1 px-3 min-h-8 rounded-full bg-on-primary/80 font-label text-label-md text-text-primary hover:bg-on-primary">
+                  <span data-design-text-token="label-md">View all campaigns</span>
+                  <i data-lucide="arrow-right" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                </a>
+              </div>
+            </div>
+
+            <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="gd-inner-well">
+                    <th scope="col" class="py-2 px-3 font-label text-label-md text-text-secondary rounded-l-sm">Campaign name</th>
+                    <th scope="col" class="py-2 px-3 font-label text-label-md text-text-secondary">Audience</th>
+                    <th scope="col" class="py-2 px-3 font-label text-label-md text-text-secondary text-right">Targeted</th>
+                    <th scope="col" class="py-2 px-3 font-label text-label-md text-text-secondary text-right">Accepted</th>
+                    <th scope="col" class="py-2 px-3 font-label text-label-md text-text-secondary text-right">Response rate</th>
+                    <th scope="col" class="py-2 px-3 font-label text-label-md text-text-secondary">Status</th>
+                    <th scope="col" class="py-2 px-3 font-label text-label-md text-text-secondary">Scheduled time</th>
+                    <th scope="col" class="py-2 px-3 font-label text-label-md text-text-secondary text-right rounded-r-sm">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                  <tr>
+                    <td class="py-2.5 px-3 font-title text-title-md text-text-primary">Daily product outreach</td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-secondary">Active trial accounts</td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-primary text-right">486</td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-primary text-right">472</td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-primary text-right">27.1%</td>
+                    <td class="py-2.5 px-3">
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success-soft text-on-success-soft font-label text-label-md">
+                        <i class="w-1.5 h-1.5 rounded-full bg-success"></i>Running
+                      </span>
+                    </td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-secondary">Today, 09:00</td>
+                    <td class="py-2.5 px-3 text-right">
+                      <button type="button" aria-label="Campaign actions" class="p-1 rounded hover:bg-on-primary/60 text-text-secondary">
+                        <i data-lucide="ellipsis" class="w-4 h-4" aria-hidden="true"></i>
+                      </button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 px-3 font-title text-title-md text-text-primary">Premium plan campaign</td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-secondary">High-usage workspaces</td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-primary text-right">310</td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-primary text-right">304</td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-primary text-right">31.4%</td>
+                    <td class="py-2.5 px-3">
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success-soft text-on-success-soft font-label text-label-md">
+                        <i class="w-1.5 h-1.5 rounded-full bg-success"></i>Completed
+                      </span>
+                    </td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-secondary">Dec 15, 10:30</td>
+                    <td class="py-2.5 px-3 text-right">
+                      <button type="button" aria-label="Campaign actions" class="p-1 rounded hover:bg-on-primary/60 text-text-secondary">
+                        <i data-lucide="ellipsis" class="w-4 h-4" aria-hidden="true"></i>
+                      </button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 px-3 font-title text-title-md text-text-primary">Customer re-engagement</td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-secondary">Inactive 30+ days</td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-primary text-right">420</td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-primary text-right">402</td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-primary text-right">18.9%</td>
+                    <td class="py-2.5 px-3">
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success-soft text-on-success-soft font-label text-label-md">
+                        <i class="w-1.5 h-1.5 rounded-full bg-success"></i>Completed
+                      </span>
+                    </td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-secondary">Dec 14, 14:00</td>
+                    <td class="py-2.5 px-3 text-right">
+                      <button type="button" aria-label="Campaign actions" class="p-1 rounded hover:bg-on-primary/60 text-text-secondary">
+                        <i data-lucide="ellipsis" class="w-4 h-4" aria-hidden="true"></i>
+                      </button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 px-3 font-title text-title-md text-text-primary">Subscription renewal reminder</td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-secondary">Renewals in 7 days</td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-primary text-right">165</td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-secondary text-right">—</td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-secondary text-right">—</td>
+                    <td class="py-2.5 px-3">
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-md">
+                        <i class="w-1.5 h-1.5 rounded-full bg-warning"></i>Scheduled
+                      </span>
+                    </td>
+                    <td class="py-2.5 px-3 font-body text-body-sm text-text-secondary">Dec 17, 08:30</td>
+                    <td class="py-2.5 px-3 text-right">
+                      <button type="button" aria-label="Campaign actions" class="p-1 rounded hover:bg-on-primary/60 text-text-secondary">
+                        <i data-lucide="ellipsis" class="w-4 h-4" aria-hidden="true"></i>
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Row 4: Attention Required -->
+          <section aria-label="Attention required" class="gd-panel rounded-lg p-4">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2">
+                <i data-lucide="triangle-alert" class="w-4 h-4 text-warning" aria-hidden="true"></i>
+                <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">Attention required</h2>
+              </div>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Operational items needing owner review</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="gd-inner-well rounded-md p-3 hover:bg-on-primary/80 transition-colors duration-state-change block">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="w-2 h-2 rounded-full bg-warning"></span>
+                  <strong data-design-text-token="title-md" class="font-title text-title-md text-text-primary">7</strong>
+                </div>
+                <p data-design-text-token="label-lg" class="font-label text-label-lg text-text-primary">Conversations awaiting human review</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary mt-0.5">Escalated from AI queue</p>
+              </a>
+
+              <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="gd-inner-well rounded-md p-3 hover:bg-on-primary/80 transition-colors duration-state-change block">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="w-2 h-2 rounded-full bg-success"></span>
+                  <strong data-design-text-token="title-md" class="font-title text-title-md text-text-primary">14</strong>
+                </div>
+                <p data-design-text-token="label-lg" class="font-label text-label-lg text-text-primary">Upcoming follow-ups</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary mt-0.5">Scheduled for next 4 hours</p>
+              </a>
+
+              <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="gd-inner-well rounded-md p-3 hover:bg-on-primary/80 transition-colors duration-state-change block">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="w-2 h-2 rounded-full bg-warning"></span>
+                  <strong data-design-text-token="title-md" class="font-title text-title-md text-text-primary">4</strong>
+                </div>
+                <p data-design-text-token="label-lg" class="font-label text-label-lg text-text-primary">Uncertain message outcomes</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary mt-0.5">Pending provider webhook</p>
+              </a>
+
+              <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="gd-inner-well rounded-md p-3 hover:bg-on-primary/80 transition-colors duration-state-change block">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="w-2 h-2 rounded-full bg-coral"></span>
+                  <strong data-design-text-token="title-md" class="font-title text-title-md text-text-primary">1</strong>
+                </div>
+                <p data-design-text-token="label-lg" class="font-label text-label-lg text-text-primary">Failed background jobs</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary mt-0.5">CRM contact sync retry</p>
+              </a>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- Mobile/Tablet Bottom Pill Dock (hidden on desktop) -->
+      <nav aria-label="Workspace views" class="gd-rail flex lg:hidden items-center gap-1 p-1 rounded-full w-fit mx-auto -mt-6 relative z-20">
+        <a href="#" aria-current="page" class="gd-dock-pill-active inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full font-label text-label-md">
+          <i data-lucide="layout-dashboard" class="w-4 h-4" aria-hidden="true"></i>
+          <span>Overview</span>
+        </a>
+        <a href="#" class="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full text-text-primary hover:bg-on-primary/40 font-label text-label-md">
+          <i data-lucide="inbox" class="w-4 h-4" aria-hidden="true"></i>
+          <span>Inbox · 18</span>
+        </a>
+        <a href="#" class="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full text-text-primary hover:bg-on-primary/40 font-label text-label-md">
+          <i data-lucide="send" class="w-4 h-4" aria-hidden="true"></i>
+          <span>Campaigns</span>
+        </a>
+        <a href="#" class="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full text-text-primary hover:bg-on-primary/40 font-label text-label-md">
+          <i data-lucide="briefcase-business" class="w-4 h-4" aria-hidden="true"></i>
+          <span>Operations</span>
+        </a>
+      </nav>
+    </div>
+
+    <!-- Footer Pill Credits -->
+    <footer class="flex items-center justify-between pt-5 px-1">
+      <span class="px-2.5 py-1 rounded-full bg-on-primary/85 text-text-primary font-label text-label-md">Engage · Demo mode</span>
+      <span class="px-2.5 py-1 rounded-full bg-on-primary/85 text-text-primary font-label text-label-md">Elena Rostova · Operations Admin</span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const dock = document.getElementById('sidebar-dock');
+      const toggle = document.getElementById('sidebar-toggle');
+      if (!dock || !toggle) return;
+      toggle.addEventListener('click', () => {
+        const expanded = dock.getAttribute('data-expanded') === 'true';
+        dock.setAttribute('data-expanded', String(!expanded));
+        toggle.setAttribute('aria-expanded', String(!expanded));
+      });
+    })();
+  </script>
+
+
+</body></html>

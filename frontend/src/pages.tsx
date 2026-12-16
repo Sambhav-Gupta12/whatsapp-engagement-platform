@@ -1,0 +1,915 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
+import {
+  Link,
+  NavLink,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+  Tooltip,
+  Legend,
+} from "recharts";
+import {
+  LayoutDashboard,
+  Inbox,
+  Users,
+  Send,
+  CalendarClock,
+  ChartNoAxesCombined,
+  BookOpen,
+  Settings,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+  CircleHelp,
+  ListFilter,
+  Sparkles,
+  UserRoundPlus,
+  CheckCheck,
+  TrendingUp,
+  ArrowUpRight,
+  Clock3,
+  ShieldAlert,
+  Bot,
+  Layers3,
+  UserCircle2,
+  Menu,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
+import { apiGet, type Overview, type Trends, type Campaigns } from "./api";
+import { useAuth } from "./auth";
+const nav = [
+  ["/", "Overview", LayoutDashboard, true],
+  ["/inbox", "Inbox", Inbox, false],
+  ["/customers", "Customers", Users, false],
+  ["/segments", "Segments", ListFilter, false],
+  ["/campaigns", "Campaigns", Send, true],
+  ["/recurring-campaigns", "Recurring campaigns", CalendarClock, true],
+  ["/leads", "Leads", TrendingUp, false],
+  ["/follow-ups", "Follow-ups", Clock3, false],
+  ["/analytics", "Analytics", ChartNoAxesCombined, true],
+  ["/knowledge", "Knowledge base", BookOpen, true],
+  ["/operations", "Operations", ShieldAlert, true],
+  ["/settings", "Settings", Settings, true],
+] as const;
+const format = (value: number | null | undefined) =>
+  value == null ? "—" : new Intl.NumberFormat("en-IN").format(value);
+const rate = (value: number | null | undefined) =>
+  value == null ? "—" : `${value.toFixed(1)}%`;
+function Login() {
+  const { signIn, session, staff, loading, error } = useAuth();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (session && staff) return <Navigate to="/" replace />;
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    try {
+      await signIn(email, password);
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Sign in failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="login-stage stage">
+      <section className="panel login-panel">
+        <div>
+          <Brand />
+          <h1>Welcome back</h1>
+          <p>
+            Sign in with your authorized business staff credentials to access
+            the WhatsApp engagement workspace.
+          </p>
+          {(message || error) && (
+            <p className="alert" role="alert">
+              {message || error}
+            </p>
+          )}
+          <form onSubmit={submit}>
+            <label>
+              Work email
+              <input
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+            <label>
+              Password
+              <input
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </label>
+            <button className="button primary" disabled={busy || loading}>
+              {busy ? "Signing in…" : "Sign in"}
+            </button>
+          </form>
+        </div>
+        <small>Access is provisioned by your Operations Admin.</small>
+      </section>
+      <section className="panel login-visual">
+        <span className="eyebrow">ENGAGE WORKSPACE</span>
+        <h2>Every conversation, closer to a meaningful outcome.</h2>
+        <p>
+          Customer engagement, outreach and lead intelligence in one calm
+          workspace.
+        </p>
+        <div className="visual-orb" aria-hidden="true" />
+      </section>
+    </main>
+  );
+}
+function Brand() {
+  return (
+    <Link to="/" className="brand">
+      <span className="brand-mark">E</span>
+      <span>
+        <strong>ENGAGE</strong>
+        <small>Workspace</small>
+      </span>
+    </Link>
+  );
+}
+function SidebarLink({
+  path,
+  label,
+  Icon,
+  expanded,
+  mobile,
+  closeMobile,
+}: {
+  path: string;
+  label: string;
+  Icon: LucideIcon;
+  expanded: boolean;
+  mobile: boolean;
+  closeMobile: () => void;
+}) {
+  const linkRef = useRef<HTMLAnchorElement>(null);
+  const tooltipId = useId();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [position, setPosition] = useState<{
+    left: number;
+    top: number;
+  } | null>(null);
+  const visible = !expanded && !mobile && (hovered || focused);
+
+  useEffect(() => {
+    if (!visible) return;
+    const update = () => {
+      const bounds = linkRef.current?.getBoundingClientRect();
+      if (!bounds || bounds.bottom < 0 || bounds.top > window.innerHeight) {
+        setPosition(null);
+        return;
+      }
+      setPosition({
+        left: Math.min(bounds.right + 14, window.innerWidth - 190),
+        top: Math.max(
+          18,
+          Math.min(bounds.top + bounds.height / 2, window.innerHeight - 18),
+        ),
+      });
+    };
+    update();
+    window.addEventListener("scroll", update, true);
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", update);
+    };
+  }, [visible]);
+
+  return (
+    <>
+      <NavLink
+        ref={linkRef}
+        to={path}
+        end={path === "/"}
+        aria-label={expanded || mobile ? undefined : label}
+        aria-describedby={visible && position ? tooltipId : undefined}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onClick={() => {
+          setHovered(false);
+          closeMobile();
+        }}
+        className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+      >
+        <Icon size={19} aria-hidden="true" />
+        <span className="nav-label">{label}</span>
+      </NavLink>
+      {visible &&
+        position &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <span
+            id={tooltipId}
+            className="nav-tooltip-portal"
+            role="tooltip"
+            style={position}
+          >
+            {label}
+          </span>,
+          document.body,
+        )}
+    </>
+  );
+}
+function Shell() {
+  const { staff, signOut } = useAuth();
+  const [mobile, setMobile] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const location = useLocation();
+  return (
+    <div className={`app-wrap ${expanded ? "rail-expanded" : ""}`}>
+      <header className="topbar glass">
+        <Brand />
+        <div className="top-actions">
+          <span className="mode">Mock / demo</span>
+          <details className="profile">
+            <summary aria-label="User profile menu">
+              <span className="avatar">
+                {(staff?.displayName || "P").slice(0, 1).toUpperCase()}
+              </span>
+              <span className="profile-name">
+                {staff?.displayName || "Profile"}
+              </span>
+            </summary>
+            <div className="profile-menu">
+              <strong>{staff?.displayName || "Profile"}</strong>
+              <span>{staff?.role} account</span>
+              <button onClick={signOut}>
+                <LogOut size={15} /> Log out
+              </button>
+            </div>
+          </details>
+          <button
+            className="mobile-menu"
+            aria-label="Toggle navigation"
+            aria-expanded={mobile}
+            onClick={() => setMobile(!mobile)}
+          >
+            <Menu />
+          </button>
+        </div>
+      </header>
+      <aside className={`rail glass ${mobile ? "open" : ""}`}>
+        <button
+          className="rail-toggle"
+          onClick={() => setExpanded(!expanded)}
+          aria-label={expanded ? "Collapse navigation" : "Expand navigation"}
+          aria-expanded={expanded}
+          type="button"
+        >
+          {expanded ? (
+            <PanelLeftClose size={18} />
+          ) : (
+            <PanelLeftOpen size={18} />
+          )}
+          {expanded && <span>Collapse</span>}
+        </button>
+        <nav aria-label="Main navigation">
+          {nav
+            .filter(([, , , admin]) => !admin || staff?.role === "admin")
+            .map(([path, label, Icon]) => (
+              <SidebarLink
+                key={path}
+                path={path}
+                label={label}
+                Icon={Icon}
+                expanded={expanded}
+                mobile={mobile}
+                closeMobile={() => setMobile(false)}
+              />
+            ))}
+        </nav>
+      </aside>
+      <main className="stage content" key={location.pathname}>
+        <Routes>
+          <Route
+            path="/"
+            element={staff?.role === "admin" ? <Dashboard /> : <AgentHome />}
+          />
+          {nav.slice(1).map(([path, label, , admin]) => (
+            <Route
+              key={path}
+              path={path}
+              element={
+                admin && staff?.role !== "admin" ? (
+                  <Forbidden />
+                ) : (
+                  <Placeholder title={label} />
+                )
+              }
+            />
+          ))}
+          <Route path="*" element={<Placeholder title="Page not found" />} />
+        </Routes>
+      </main>
+    </div>
+  );
+}
+function Placeholder({ title }: { title: string }) {
+  return (
+    <>
+      <h1>{title}</h1>
+      <div className="panel placeholder">
+        <p>This screen is scheduled for Phase 9 Parts 2–3.</p>
+        <Link to="/">Return to overview</Link>
+      </div>
+    </>
+  );
+}
+function Forbidden() {
+  return (
+    <div className="panel placeholder">
+      <h1>Access denied</h1>
+      <p>Your staff role cannot access this page.</p>
+    </div>
+  );
+}
+function AgentHome() {
+  return (
+    <>
+      <h1>Workspace</h1>
+      <p>Use the navigation to open your worklists.</p>
+      <div className="panel placeholder">
+        <Link to="/inbox">Open inbox</Link>
+      </div>
+    </>
+  );
+}
+function Metric({
+  label,
+  value,
+  note,
+  Icon,
+}: {
+  label: string;
+  value: number | string | null | undefined;
+  note?: string;
+  Icon: typeof Users;
+}) {
+  return (
+    <div className="panel metric">
+      <div className="metric-head">
+        <span>{label}</span>
+        <Icon size={18} aria-hidden="true" />
+      </div>
+      <strong>{typeof value === "string" ? value : format(value)}</strong>
+      {note && <small>{note}</small>}
+    </div>
+  );
+}
+const shortDate = (value: string) =>
+  new Date(`${value.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+const statusLabel = (value: string) => value.replaceAll("_", " ");
+const barWidth = (value: number, max: number) =>
+  `${Math.max(value > 0 ? 3 : 0, max > 0 ? (value / max) * 100 : 0)}%`;
+function VisualRow({
+  label,
+  value,
+  max,
+  tone = "teal",
+}: {
+  label: string;
+  value: number;
+  max: number;
+  tone?: "teal" | "clay" | "gold";
+}) {
+  return (
+    <div className="visual-row">
+      <div className="visual-row-label">
+        <span>{label}</span>
+        <strong>{format(value)}</strong>
+      </div>
+      <div className="bar-track" aria-hidden="true">
+        <span
+          className={`bar-fill ${tone}`}
+          style={{ width: barWidth(value, max) }}
+        />
+      </div>
+    </div>
+  );
+}
+function Dashboard() {
+  const { session } = useAuth();
+  const [days, setDays] = useState(7);
+  const token = session!.access_token;
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const startDate = new Date(today + "T00:00:00Z");
+  startDate.setUTCDate(startDate.getUTCDate() - days + 1);
+  const params = {
+    start: startDate.toISOString().slice(0, 10),
+    end: new Date(new Date(today + "T00:00:00Z").getTime() + 86400000)
+      .toISOString()
+      .slice(0, 10),
+    timezone: "Asia/Kolkata",
+    scope: "mock",
+  };
+  const overview = useQuery({
+    queryKey: ["overview", days],
+    queryFn: ({ signal }) =>
+      apiGet<Overview>("/analytics/overview", token, params, signal),
+  });
+  const trends = useQuery({
+    queryKey: ["trends", days],
+    queryFn: ({ signal }) =>
+      apiGet<Trends>("/analytics/trends", token, params, signal),
+  });
+  const campaigns = useQuery({
+    queryKey: ["campaigns", days],
+    queryFn: ({ signal }) =>
+      apiGet<Campaigns>(
+        "/analytics/campaigns",
+        token,
+        { ...params, page: 1, pageSize: 5 },
+        signal,
+      ),
+  });
+  const data = overview.data!;
+  if (overview.isPending)
+    return (
+      <>
+        <h1>Overview</h1>
+        <div className="dashboard-grid">
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="panel skeleton" />
+          ))}
+        </div>
+      </>
+    );
+  if (overview.isError)
+    return (
+      <div className="panel placeholder" role="alert">
+        <h1>Overview unavailable</h1>
+        <p>{overview.error.message}</p>
+        <button className="button" onClick={() => overview.refetch()}>
+          Try again
+        </button>
+      </div>
+    );
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Overview</h1>
+          <p>
+            Monitor your outreach, customer engagement and business performance.
+          </p>
+        </div>
+        <div className="head-actions">
+          <div className="period" role="group" aria-label="Reporting period">
+            {[7, 30, 90].map((n) => (
+              <button
+                key={n}
+                aria-pressed={days === n}
+                onClick={() => setDays(n)}
+              >
+                {n} days
+              </button>
+            ))}
+          </div>
+          <Link className="button" to="/inbox">
+            View inbox
+          </Link>
+          <Link className="button primary" to="/campaigns">
+            Create campaign
+          </Link>
+        </div>
+      </div>
+      <p className="report-note">
+        <span className="report-dot" /> Simulated mock data ·{" "}
+        {data.filters.timezone} · {shortDate(data.filters.start)} to{" "}
+        {shortDate(data.filters.end)} (end exclusive) · {days} day reporting
+        period
+      </p>
+      <section
+        className="dashboard-grid"
+        aria-label="Outreach and executive KPIs"
+      >
+        <div className="panel outreach">
+          <div className="card-heading">
+            <h2>Outreach in period</h2>
+            <Send size={18} aria-hidden="true" />
+          </div>
+          <strong className="hero-number">
+            {format(data.outreach.uniqueTargetedCustomers)}
+          </strong>
+          <span>targeted customers</span>
+          <p>Distinct campaign recipients created in this reporting period.</p>
+          <div className="mini-grid">
+            {[
+              ["Reserved", data.outreach.reservedMessages],
+              ["Accepted", data.outreach.acceptedMessages],
+              ["Delivered", data.outreach.deliveredMessages],
+              ["Inbound responders", data.engagement.uniqueRespondingCustomers],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <small>{label}</small>
+                <strong>{format(value as number)}</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="kpis">
+          <Metric
+            label="Response rate"
+            value={rate(data.engagement.campaignResponseRate)}
+            note="Targeted recipient cohort"
+            Icon={TrendingUp}
+          />
+          <Metric
+            label="New leads"
+            value={data.crm.newLeads}
+            Icon={UserRoundPlus}
+          />
+          <Metric
+            label="Autonomous replies"
+            value={data.automation.acceptedAutonomousReplies}
+            Icon={Sparkles}
+          />
+          <Metric
+            label="Conversions"
+            value={data.crm.convertedTransitions}
+            Icon={CheckCheck}
+          />
+        </div>
+        <div className="panel chart-card">
+          <h2>Engagement over time</h2>
+          <p>
+            Independent daily accepted campaign sends and responding customers
+          </p>
+          {trends.isPending ? (
+            <div className="skeleton chart-skeleton" />
+          ) : trends.isError ? (
+            <p role="alert">
+              Trends unavailable.{" "}
+              <button onClick={() => trends.refetch()}>Retry</button>
+            </p>
+          ) : trends.data.buckets.length === 0 ? (
+            <p>No engagement data in this period.</p>
+          ) : (
+            <ResponsiveContainer width="100%" height={212}>
+              <BarChart
+                data={trends.data.buckets}
+                barGap={3}
+                margin={{ top: 12, right: 4, bottom: 0, left: -24 }}
+              >
+                <CartesianGrid
+                  stroke="rgba(74,49,33,.13)"
+                  vertical={false}
+                  strokeDasharray="3 4"
+                />
+                <XAxis
+                  dataKey="date"
+                  tickFormatter={shortDate}
+                  tick={{ fontSize: 10, fill: "#6b5b51" }}
+                  tickLine={false}
+                  axisLine={false}
+                  minTickGap={16}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fontSize: 10, fill: "#6b5b51" }}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <Tooltip
+                  labelFormatter={(label) => shortDate(String(label))}
+                  contentStyle={{
+                    background: "#fffaf5",
+                    border: "1px solid #d8c6b6",
+                    borderRadius: 12,
+                    boxShadow: "0 12px 30px #23150e26",
+                    fontSize: 12,
+                  }}
+                />
+                <Legend
+                  wrapperStyle={{ fontSize: 11, paddingTop: 4 }}
+                  iconType="circle"
+                  iconSize={7}
+                />
+                <Bar
+                  dataKey="acceptedCampaignMessages"
+                  name="Accepted campaign sends"
+                  fill="#09644F"
+                  radius={[5, 5, 0, 0]}
+                  maxBarSize={18}
+                />
+                <Bar
+                  dataKey="uniqueRespondingCustomers"
+                  name="Responding customers"
+                  fill="#bb9b81"
+                  radius={[5, 5, 0, 0]}
+                  maxBarSize={18}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+      </section>
+      <section className="lower-grid">
+        <div className="panel">
+          <div className="card-heading">
+            <h2>Campaign performance</h2>
+            <ChartNoAxesCombined size={18} aria-hidden="true" />
+          </div>
+          <p className="card-subtitle">Independent period events</p>
+          <div className="visual-list">
+            <VisualRow
+              label="Targeted customers"
+              value={data.outreach.uniqueTargetedCustomers}
+              max={Math.max(
+                data.outreach.uniqueTargetedCustomers,
+                data.outreach.reservedMessages,
+                data.outreach.acceptedMessages,
+                data.outreach.deliveredMessages,
+                1,
+              )}
+            />
+            <VisualRow
+              label="Reserved messages"
+              value={data.outreach.reservedMessages}
+              max={Math.max(
+                data.outreach.uniqueTargetedCustomers,
+                data.outreach.reservedMessages,
+                data.outreach.acceptedMessages,
+                data.outreach.deliveredMessages,
+                1,
+              )}
+              tone="clay"
+            />
+            <VisualRow
+              label="Accepted messages"
+              value={data.outreach.acceptedMessages}
+              max={Math.max(
+                data.outreach.uniqueTargetedCustomers,
+                data.outreach.reservedMessages,
+                data.outreach.acceptedMessages,
+                data.outreach.deliveredMessages,
+                1,
+              )}
+            />
+            <VisualRow
+              label="Delivered messages"
+              value={data.outreach.deliveredMessages}
+              max={Math.max(
+                data.outreach.uniqueTargetedCustomers,
+                data.outreach.reservedMessages,
+                data.outreach.acceptedMessages,
+                data.outreach.deliveredMessages,
+                1,
+              )}
+              tone="gold"
+            />
+          </div>
+          <small className="card-footnote">
+            Different event times and populations; bar lengths compare counts
+            only.
+          </small>
+        </div>
+        <div className="panel">
+          <div className="card-heading">
+            <h2>AI automation</h2>
+            <Bot size={18} aria-hidden="true" />
+          </div>
+          <p className="card-subtitle">
+            Independent response and handoff events
+          </p>
+          <div className="visual-list">
+            <VisualRow
+              label="Autonomous accepted"
+              value={data.automation.acceptedAutonomousReplies}
+              max={Math.max(
+                data.automation.acceptedAutonomousReplies,
+                data.automation.humanReplies,
+                data.automation.handoffs,
+                1,
+              )}
+            />
+            <VisualRow
+              label="Human replies"
+              value={data.automation.humanReplies}
+              max={Math.max(
+                data.automation.acceptedAutonomousReplies,
+                data.automation.humanReplies,
+                data.automation.handoffs,
+                1,
+              )}
+              tone="clay"
+            />
+            <VisualRow
+              label="Handoffs"
+              value={data.automation.handoffs}
+              max={Math.max(
+                data.automation.acceptedAutonomousReplies,
+                data.automation.humanReplies,
+                data.automation.handoffs,
+                1,
+              )}
+              tone="gold"
+            />
+          </div>
+          <div className="card-summary">
+            <span>Inbound decision coverage</span>
+            <strong>{rate(data.automation.handlingRate)}</strong>
+          </div>
+          <small className="card-footnote">
+            Coverage measures decisions, not successful replies.
+          </small>
+        </div>
+        <div className="panel">
+          <div className="card-heading">
+            <h2>Lead pipeline</h2>
+            <Layers3 size={18} aria-hidden="true" />
+          </div>
+          <div className="card-summary pipeline-summary">
+            <span>Active leads now</span>
+            <strong>{format(data.crm.currentActiveLeads)}</strong>
+          </div>
+          <div className="visual-list">
+            {Object.entries(data.crm.currentStatusDistribution).length === 0 ? (
+              <p>No lead statuses available.</p>
+            ) : (
+              Object.entries(data.crm.currentStatusDistribution).map(
+                ([label, value]) => (
+                  <VisualRow
+                    key={label}
+                    label={statusLabel(label)}
+                    value={value}
+                    max={Math.max(
+                      ...Object.values(data.crm.currentStatusDistribution),
+                      1,
+                    )}
+                    tone={
+                      label === "lost"
+                        ? "gold"
+                        : label === "converted"
+                          ? "clay"
+                          : "teal"
+                    }
+                  />
+                ),
+              )
+            )}
+          </div>
+          <small className="card-footnote">
+            Current status snapshot includes converted and lost outcomes.
+          </small>
+          <div className="card-summary">
+            <span>Created cohort conversion</span>
+            <strong>{rate(data.crm.cohortConversionRate)}</strong>
+          </div>
+        </div>
+      </section>
+      <section className="panel table-panel">
+        <div className="section-heading">
+          <div>
+            <h2>Recent campaigns</h2>
+            <p>Campaigns created in the selected period · lifetime outcomes</p>
+          </div>
+          <Link to="/campaigns">
+            View campaigns <ArrowUpRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+        {campaigns.isPending ? (
+          <div className="skeleton" />
+        ) : campaigns.isError ? (
+          <p role="alert">
+            Campaigns unavailable.{" "}
+            <button onClick={() => campaigns.refetch()}>Retry</button>
+          </p>
+        ) : campaigns.data.items.length === 0 ? (
+          <p>No campaigns in this period.</p>
+        ) : (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Campaign</th>
+                  <th>Status</th>
+                  <th>Accepted</th>
+                  <th>Response rate</th>
+                </tr>
+              </thead>
+              <tbody>
+                {campaigns.data.items.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <Link to="/campaigns">{c.name}</Link>
+                    </td>
+                    <td>
+                      <span className={`status-pill ${c.status.toLowerCase()}`}>
+                        {statusLabel(c.status)}
+                      </span>
+                    </td>
+                    <td>{format(c.accepted)}</td>
+                    <td>{rate(c.response_rate)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      <section className="panel attention">
+        <div className="card-heading">
+          <h2>Attention required</h2>
+          <TriangleAlert size={18} aria-hidden="true" />
+        </div>
+        <div className="attention-grid">
+          <div>
+            <h3>
+              <UserCircle2 size={17} aria-hidden="true" /> Human review
+            </h3>
+            <p>Conversation review queue is planned for Part 2.</p>
+            <Link to="/inbox">Open inbox</Link>
+          </div>
+          <div>
+            <h3>
+              <CalendarClock size={17} aria-hidden="true" /> Upcoming follow-ups
+            </h3>
+            <p>
+              <strong>{format(data.followUps.overdueCurrent)}</strong> overdue ·{" "}
+              {format(data.followUps.scheduledCurrent)} scheduled
+            </p>
+            <Link to="/follow-ups">Open follow-ups</Link>
+          </div>
+          <div>
+            <h3>
+              <CircleHelp size={17} aria-hidden="true" /> Uncertain outcomes
+            </h3>
+            <p>
+              <strong>{format(data.outreach.uncertainMessages)}</strong> in
+              period
+            </p>
+          </div>
+          <div>
+            <h3>
+              <ShieldAlert size={17} aria-hidden="true" /> Failed background
+              jobs
+            </h3>
+            <p>Operations details are planned for Part 3.</p>
+            <Link to="/operations">Open operations</Link>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
+export function App() {
+  const { session, staff, loading, error, signOut } = useAuth();
+  if (loading) return <div className="center-state">Loading workspace…</div>;
+  if (!session)
+    return (
+      <Routes>
+        <Route path="*" element={<Login />} />
+      </Routes>
+    );
+  if (error || !staff)
+    return (
+      <div className="center-state panel" role="alert">
+        <h1>Workspace access unavailable</h1>
+        <p>{error || "No active staff profile was found."}</p>
+        <button className="button" onClick={signOut}>
+          Sign out
+        </button>
+      </div>
+    );
+  return <Shell />;
+}

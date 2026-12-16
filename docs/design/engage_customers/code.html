@@ -1,0 +1,474 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Customers — Engage</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#261E1B',
+        'on-primary': '#FFFAF5',
+        'primary-hover': '#3B302C',
+        'on-primary-hover': '#FFFAF5',
+        'primary-soft': '#E9DDD2',
+        'on-primary-soft': '#241B17',
+        'background': '#AB8E76',
+        'on-background': '#25201E',
+        'surface': '#F6ECE2',
+        'on-surface': '#25201E',
+        'surface-subtle': '#EDE0D3',
+        'on-surface-subtle': '#25201E',
+        'border': '#D8C6B6',
+        'border-strong': '#BFA995',
+        'text-primary': '#25201E',
+        'text-secondary': '#423731',
+        'text-muted': '#6B5B51',
+        'success': '#09644F',
+        'success-soft': '#DCF0EA',
+        'on-success-soft': '#06493A',
+        'warning': '#956100',
+        'warning-soft': '#F7ECD4',
+        'on-warning-soft': '#6E4600',
+        'error': '#A43C27',
+        'on-error': '#FFFFFF',
+        'error-soft': '#F9E2DC',
+        'on-error-soft': '#7D2A19',
+        'teal-40': '#09644F',
+        'teal-50': '#1E7461',
+        'teal-60': '#3A9381',
+        'teal-80': '#75DAC0',
+        'teal-90': '#B8F1DD',
+        'coral': '#A43C27',
+        'ochre': '#996300',
+        'graph-ink': '#40332D',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '15px',
+        'lg': '20px',
+        'xl': '34px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '16px',
+        'page-margin': '28px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'kpi': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['36px', { lineHeight: '38px', letterSpacing: '-1.6px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-1.0px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.3px', fontWeight: '800' }],
+        'kpi-lg': ['32px', { lineHeight: '34px', letterSpacing: '-1.2px', fontWeight: '800' }],
+        'kpi-md': ['22px', { lineHeight: '26px', letterSpacing: '-0.8px', fontWeight: '800' }],
+        'title-md': ['13px', { lineHeight: '18px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'body-md': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '180ms',
+        'surface-enter': '320ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.24, 0.89, 0.26, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>
+    [hidden] { display: none !important; }
+    .gd-app {
+      --gd-ink: #25201e;
+      --gd-muted: #423731;
+      --gd-line: rgb(74 49 33 / 15%);
+      --gd-rim: rgb(255 253 246 / 62%);
+      --gd-edge-light: rgb(255 254 247 / 88%);
+      --gd-edge-shade: rgb(57 40 28 / 16%);
+      --gd-gloss: rgb(255 251 242 / 48%);
+      --gd-frame: rgb(247 234 219 / 54%);
+      --gd-rail: rgb(246 234 222 / 84%);
+      --gd-card: rgb(252 246 239 / 84%);
+      --gd-card-light: rgb(255 252 248 / 52%);
+      --gd-raised: rgb(255 250 245 / 92%);
+      --gd-inner: rgb(255 251 247 / 68%);
+      --gd-track: rgb(81 49 32 / 14%);
+      --gd-dark-shadow: 35 21 14;
+      font-family: "Inter", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+    }
+    .gd-backdrop { filter: blur(12px) sepia(.18) saturate(.52) brightness(.90); transform: scale(1.06); }
+    .gd-scrim { background: linear-gradient(120deg, rgb(148 124 104 / 38%), rgb(120 98 82 / 26%) 55%, rgb(92 72 58 / 36%)), linear-gradient(0deg, rgb(53 33 25 / 26%), transparent 60%); }
+    .gd-rail { border: 1px solid var(--gd-rim); background: linear-gradient(165deg, var(--gd-gloss), transparent 32% 73%, var(--gd-gloss)), var(--gd-rail); box-shadow: inset 1px 1px 1px var(--gd-edge-light), inset -1px -1px 1px var(--gd-edge-shade), inset 0 -2px 5px var(--gd-gloss), 0 7px 20px rgb(var(--gd-dark-shadow) / 16%); backdrop-filter: blur(16px) saturate(1.25); -webkit-backdrop-filter: blur(16px) saturate(1.25); }
+    .gd-stage { border: 1px solid var(--gd-rim); background: linear-gradient(148deg, var(--gd-gloss), transparent 19% 77%, rgb(255 251 242 / 26%)), var(--gd-frame); box-shadow: inset 1px 1px 1px var(--gd-edge-light), inset -1px -1px 1px var(--gd-edge-shade), inset 0 0 7px var(--gd-gloss), 0 1px 3px rgb(var(--gd-dark-shadow) / 16%), 0 22px 72px rgb(var(--gd-dark-shadow) / 20%); backdrop-filter: blur(14px) saturate(1.18); -webkit-backdrop-filter: blur(14px) saturate(1.18); }
+    .gd-panel { border: 1px solid rgb(216 198 182 / 75%); background: linear-gradient(144deg, var(--gd-card-light), transparent 66%), var(--gd-card); box-shadow: inset 0 1px 1px var(--gd-edge-light), inset -1px -1px 1px var(--gd-edge-shade), 0 4px 14px rgb(var(--gd-dark-shadow) / 8%); }
+    .gd-inner-well { border: 1px solid rgb(74 49 33 / 14%); background: var(--gd-inner); box-shadow: inset 0 1px 0 var(--gd-gloss); }
+    .gd-dock-pill-active { background: #fff9f3; color: #241b17; box-shadow: inset 0 1px 0 white, 0 2px 7px rgb(35 21 14 / 15%); }
+    #sidebar-dock[data-expanded="true"] { width: 196px; border-radius: 22px; align-items: stretch; padding: 8px; }
+    #sidebar-dock[data-expanded="true"] .gd-nav-item { width: 100%; justify-content: flex-start; padding-inline: 12px; gap: 10px; }
+    #sidebar-dock[data-expanded="true"] .gd-nav-label { display: inline-block; }
+    #sidebar-dock[data-expanded="true"] .gd-nav-tip { display: none !important; }
+    #sidebar-dock:not([data-expanded="true"]) .gd-nav-item:hover .gd-nav-tip { display: inline-block; }
+  </style>
+</head>
+<body class="gd-app bg-background text-text-primary min-h-[1024px] relative isolate overflow-x-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <img src="https://lh3.googleusercontent.com/aida/ALJJyrBPr6toVsTu6DNkUWMk-_qiRYZ84eQFZcDSAWsokuqagkip2-T-qKoxDjO7QynHr6tHAwj3p0oeUss9qBTVCcmmPoFwaoMxTjFttyV6QlCBOVhVm5m2NmoX8_qz6eviyXJ4X5Bv2hJ3tDjO4j6kwUMP53t7729C-dWVGVlvrFKXCuokel5lKZ1DJJqDaCJu7olf-_nBqR4Jj_97d5zubcmJ1UDS805SPCTFxS5KkLzju3k78fc-7OGniMk" alt aria-hidden="true" class="gd-backdrop fixed inset-0 w-full h-full object-cover -z-20 pointer-events-none">
+  <div class="gd-scrim fixed inset-0 -z-10 pointer-events-none"></div>
+
+  <div class="w-[min(calc(100%-96px),1380px)] mx-auto pt-6 pb-8">
+    <!-- Floating Pill Top Bar -->
+    <header class="gd-rail rounded-full min-h-[60px] px-3.5 py-1.5 grid grid-cols-[minmax(0,1fr)_minmax(240px,400px)_minmax(0,1fr)] items-center gap-3">
+      <div class="flex items-center gap-2.5 min-w-0 pl-1">
+        <span class="w-9 h-9 rounded-full bg-on-primary text-on-primary-soft grid place-items-center shrink-0 shadow-sm">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="6" fill="#09644F"></rect>
+            <path d="M7 8.5H17M7 12H14M7 15.5H11.5" stroke="#FFFAF5" stroke-width="2" stroke-linecap="round"></path>
+            <circle cx="16.5" cy="15.5" r="1.5" fill="#B8F1DD"></circle>
+          </svg>
+        </span>
+        <div class="min-w-0">
+          <strong data-design-text-token="label-sm" class="block font-label text-label-sm tracking-widest uppercase text-text-primary leading-tight">ENGAGE</strong>
+          <small data-design-text-token="body-sm" class="block font-body text-body-sm text-text-primary truncate">Northstar Commerce · Demo mode</small>
+        </div>
+      </div>
+
+      <label class="gd-inner-well rounded-full min-h-10 px-3.5 flex items-center gap-2.5 focus-within:ring-2 focus-within:ring-success">
+        <i data-lucide="search" class="w-4 h-4 text-text-secondary shrink-0" aria-hidden="true"></i>
+        <input type="search" placeholder="Search campaigns, customers, leads..." aria-label="Search workspace" class="w-full bg-transparent border-0 p-0 text-body-sm text-text-primary placeholder:text-text-secondary focus:ring-0">
+      </label>
+
+      <div class="flex items-center justify-end gap-2">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-on-primary/80 border border-border font-label text-label-md text-text-primary whitespace-nowrap">
+          <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
+          Demo mode
+        </span>
+        <button type="button" class="gd-inner-well rounded-full px-3 h-10 inline-flex items-center gap-1.5 text-text-primary hover:bg-on-primary/80 transition-colors duration-state-change">
+          <i data-lucide="calendar" class="w-3.5 h-3.5 text-text-secondary" aria-hidden="true"></i>
+          <span data-design-text-token="label-md" class="font-label text-label-md whitespace-nowrap">Dec 10 – Dec 16</span>
+        </button>
+        <button type="button" aria-label="Notifications" class="relative w-10 h-10 rounded-full bg-on-primary/85 border border-border grid place-items-center text-text-primary hover:bg-on-primary transition-colors duration-state-change">
+          <i data-lucide="bell" class="w-4 h-4" aria-hidden="true"></i>
+          <span class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-coral"></span>
+        </button>
+        <button type="button" aria-label="Account profile" class="w-10 h-10 rounded-full bg-primary text-on-primary grid place-items-center font-label text-label-md">
+          <span data-design-text-token="label-md">ER</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="relative mt-3">
+      <!-- Floating Left Vertical Sidebar (Customers Active) -->
+      <nav id="sidebar-dock" data-expanded="false" aria-label="Workspace navigation" class="gd-rail hidden lg:flex flex-col items-center gap-1 p-1.5 rounded-full absolute -left-6 top-16 z-20 transition-all duration-state-change">
+        <a href="../overview/Overview.html" aria-label="Overview" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Overview</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Overview</span>
+        </a>
+        <a href="../inbox/Inbox.html" aria-label="Inbox (18 unread)" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="inbox" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Inbox</span>
+          <span class="absolute top-1 right-1 px-1 rounded-full bg-success text-on-primary text-[9px] font-bold leading-tight">18</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Inbox · 18</span>
+        </a>
+        <a href="#" aria-label="Customers" aria-current="page" class="gd-nav-item relative gd-dock-pill-active w-10 h-10 rounded-full flex items-center justify-center shrink-0">
+          <i data-lucide="users" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Customers</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Customers</span>
+        </a>
+        <a href="../campaigns/Campaigns.html" aria-label="Campaigns" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="send" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Campaigns</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Campaigns</span>
+        </a>
+        <a href="../leads/Leads.html" aria-label="Leads" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="target" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Leads</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Leads</span>
+        </a>
+        <a href="../follow-ups/FollowUps.html" aria-label="Follow-ups" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="calendar-clock" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Follow-ups</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Follow-ups</span>
+        </a>
+        <div class="w-6 h-px bg-border my-0.5"></div>
+        <a href="../analytics/Analytics.html" aria-label="Analytics" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Analytics</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Analytics</span>
+        </a>
+        <a href="../knowledge-base/KnowledgeBase.html" aria-label="Knowledge Base" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="book-open" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Knowledge Base</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Knowledge Base</span>
+        </a>
+        <a href="../operations/Operations.html" aria-label="Operations" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="briefcase-business" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Operations</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Operations</span>
+        </a>
+        <a href="../settings/Settings.html" aria-label="Settings" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-primary hover:bg-on-primary/60 transition-colors duration-state-change shrink-0">
+          <i data-lucide="settings" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Settings</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Settings</span>
+        </a>
+        <div class="w-6 h-px bg-border my-0.5"></div>
+        <button id="sidebar-toggle" type="button" aria-label="Expand sidebar" aria-expanded="false" class="gd-nav-item relative w-10 h-10 rounded-full flex items-center justify-center text-text-secondary hover:bg-on-primary/60 hover:text-text-primary transition-colors duration-state-change shrink-0">
+          <i data-lucide="panel-left-open" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span class="gd-nav-label hidden font-label text-label-md whitespace-nowrap">Collapse</span>
+          <span class="gd-nav-tip hidden absolute left-full ml-2.5 px-2.5 py-1 rounded-sm bg-on-primary text-text-primary border border-border shadow-sm font-label text-label-md whitespace-nowrap z-30">Expand menu</span>
+        </button>
+      </nav>
+
+      <!-- Main Frosted Glass Stage -->
+      <main class="gd-stage rounded-xl p-5 lg:p-6 lg:pl-8 flex flex-col gap-4">
+        <!-- Header -->
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-text-primary">Customers</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-text-secondary mt-0.5">Directory of WhatsApp contacts, consent records, segments and structured memory.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="gd-inner-well rounded-full min-h-10 px-3.5 inline-flex items-center gap-1.5 font-label text-label-md text-text-primary hover:bg-on-primary whitespace-nowrap transition-colors duration-state-change">
+              <i data-lucide="tags" class="w-3.5 h-3.5 text-text-secondary" aria-hidden="true"></i>
+              <span>Manage segments</span>
+            </button>
+            <button type="button" class="gd-inner-well rounded-full min-h-10 px-3.5 inline-flex items-center gap-1.5 font-label text-label-md text-text-primary hover:bg-on-primary whitespace-nowrap transition-colors duration-state-change">
+              <i data-lucide="upload" class="w-3.5 h-3.5 text-text-secondary" aria-hidden="true"></i>
+              <span>Import CSV</span>
+            </button>
+            <button type="button" class="rounded-full min-h-10 px-4 inline-flex items-center gap-1.5 bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md whitespace-nowrap transition-colors duration-state-change">
+              <i data-lucide="user-plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span>Add customer</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Two-Column Workspace: Directory Table + Customer Detail Drawer -->
+        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-4 items-start">
+
+          <!-- Left: Search, Filters & Customer Directory Table -->
+          <section aria-label="Customer directory" class="gd-panel rounded-lg p-4 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="gd-inner-well rounded-full px-3 min-h-9 flex items-center gap-2 flex-1 min-w-[200px] focus-within:ring-2 focus-within:ring-success">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-text-secondary shrink-0" aria-hidden="true"></i>
+                <input type="search" placeholder="Search name or WhatsApp number..." aria-label="Search customers" class="w-full bg-transparent border-0 p-0 text-body-sm text-text-primary placeholder:text-text-secondary focus:ring-0">
+              </label>
+              <div class="flex flex-wrap items-center gap-2">
+                <select aria-label="Segment filter" class="gd-inner-well rounded-full px-3 h-9 text-label-md font-label text-text-primary border-border">
+                  <option>Segment: All</option>
+                  <option>Interested prospects</option>
+                  <option>High-intent leads</option>
+                  <option>Active subscribers</option>
+                </select>
+                <select aria-label="Customer status filter" class="gd-inner-well rounded-full px-3 h-9 text-label-md font-label text-text-primary border-border">
+                  <option>Status: All</option>
+                  <option>Active</option>
+                  <option>Dormant</option>
+                </select>
+                <select aria-label="Consent filter" class="gd-inner-well rounded-full px-3 h-9 text-label-md font-label text-text-primary border-border">
+                  <option>Consent: All</option>
+                  <option>WhatsApp opt-in</option>
+                  <option>Marketing restricted</option>
+                  <option>Missing consent</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto rounded-md border border-border bg-on-primary/50">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-border bg-surface-subtle/60">
+                    <th data-design-text-token="label-sm" class="py-2.5 px-3 font-label text-label-sm text-text-secondary whitespace-nowrap">Customer</th>
+                    <th data-design-text-token="label-sm" class="py-2.5 px-3 font-label text-label-sm text-text-secondary whitespace-nowrap">WhatsApp</th>
+                    <th data-design-text-token="label-sm" class="py-2.5 px-3 font-label text-label-sm text-text-secondary whitespace-nowrap">Segments</th>
+                    <th data-design-text-token="label-sm" class="py-2.5 px-3 font-label text-label-sm text-text-secondary whitespace-nowrap">Consent</th>
+                    <th data-design-text-token="label-sm" class="py-2.5 px-3 font-label text-label-sm text-text-secondary whitespace-nowrap">Current interest</th>
+                    <th data-design-text-token="label-sm" class="py-2.5 px-3 font-label text-label-sm text-text-secondary whitespace-nowrap">Last contact</th>
+                    <th data-design-text-token="label-sm" class="py-2.5 px-3 font-label text-label-sm text-text-secondary whitespace-nowrap">Status</th>
+                    <th data-design-text-token="label-sm" class="py-2.5 px-3 font-label text-label-sm text-text-secondary text-right whitespace-nowrap">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border/70 text-body-sm">
+                  <tr class="bg-success-soft/45">
+                    <td class="py-2.5 px-3 font-label text-label-md text-text-primary whitespace-nowrap">Mira Sharma</td>
+                    <td class="py-2.5 px-3 tabular-nums text-text-secondary whitespace-nowrap">+91 98204 51190</td>
+                    <td class="py-2.5 px-3 text-text-primary whitespace-nowrap">Interested prospects</td>
+                    <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full bg-success-soft text-on-success-soft font-label text-label-sm">Opt-in</span></td>
+                    <td class="py-2.5 px-3 text-text-primary whitespace-nowrap">Premium Plan</td>
+                    <td class="py-2.5 px-3 tabular-nums text-text-secondary whitespace-nowrap">Today, 10:42</td>
+                    <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full bg-success-soft text-on-success-soft font-label text-label-sm">Active</span></td>
+                    <td class="py-2.5 px-3 text-right whitespace-nowrap"><a href="../inbox/Inbox.html" class="font-label text-label-md text-on-success-soft hover:underline">Inbox</a></td>
+                  </tr>
+                  <tr class="hover:bg-on-primary/70">
+                    <td class="py-2.5 px-3 font-label text-label-md text-text-primary whitespace-nowrap">Arnav Mehta</td>
+                    <td class="py-2.5 px-3 tabular-nums text-text-secondary whitespace-nowrap">+91 98112 73041</td>
+                    <td class="py-2.5 px-3 text-text-primary whitespace-nowrap">Active subscribers</td>
+                    <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full bg-success-soft text-on-success-soft font-label text-label-sm">Opt-in</span></td>
+                    <td class="py-2.5 px-3 text-text-primary whitespace-nowrap">Annual billing</td>
+                    <td class="py-2.5 px-3 tabular-nums text-text-secondary whitespace-nowrap">Today, 10:28</td>
+                    <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full bg-success-soft text-on-success-soft font-label text-label-sm">Active</span></td>
+                    <td class="py-2.5 px-3 text-right whitespace-nowrap"><a href="../inbox/Inbox.html" class="font-label text-label-md text-text-primary hover:underline">View</a></td>
+                  </tr>
+                  <tr class="hover:bg-on-primary/70">
+                    <td class="py-2.5 px-3 font-label text-label-md text-text-primary whitespace-nowrap">Naina Verma</td>
+                    <td class="py-2.5 px-3 tabular-nums text-text-secondary whitespace-nowrap">+91 99103 44812</td>
+                    <td class="py-2.5 px-3 text-text-primary whitespace-nowrap">High-intent leads</td>
+                    <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full bg-success-soft text-on-success-soft font-label text-label-sm">Opt-in</span></td>
+                    <td class="py-2.5 px-3 text-text-primary whitespace-nowrap">15-seat team plan</td>
+                    <td class="py-2.5 px-3 tabular-nums text-text-secondary whitespace-nowrap">Today, 09:54</td>
+                    <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full bg-success-soft text-on-success-soft font-label text-label-sm">Active</span></td>
+                    <td class="py-2.5 px-3 text-right whitespace-nowrap"><a href="../inbox/Inbox.html" class="font-label text-label-md text-text-primary hover:underline">View</a></td>
+                  </tr>
+                  <tr class="hover:bg-on-primary/70">
+                    <td class="py-2.5 px-3 font-label text-label-md text-text-primary whitespace-nowrap">Rahul Kapoor</td>
+                    <td class="py-2.5 px-3 tabular-nums text-text-secondary whitespace-nowrap">+91 98450 22918</td>
+                    <td class="py-2.5 px-3 text-text-primary whitespace-nowrap">Interested prospects</td>
+                    <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-sm">Marketing off</span></td>
+                    <td class="py-2.5 px-3 text-text-secondary whitespace-nowrap">API webhooks</td>
+                    <td class="py-2.5 px-3 tabular-nums text-text-secondary whitespace-nowrap">Today, 09:15</td>
+                    <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full gd-inner-well text-text-secondary font-label text-label-sm">Service only</span></td>
+                    <td class="py-2.5 px-3 text-right whitespace-nowrap"><a href="../inbox/Inbox.html" class="font-label text-label-md text-text-primary hover:underline">View</a></td>
+                  </tr>
+                  <tr class="hover:bg-on-primary/70">
+                    <td class="py-2.5 px-3 font-label text-label-md text-text-primary whitespace-nowrap">Simran Singh</td>
+                    <td class="py-2.5 px-3 tabular-nums text-text-secondary whitespace-nowrap">+91 97118 60234</td>
+                    <td class="py-2.5 px-3 text-text-primary whitespace-nowrap">Dormant 30d</td>
+                    <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full bg-error-soft text-on-error-soft font-label text-label-sm">Missing opt-in</span></td>
+                    <td class="py-2.5 px-3 text-text-secondary whitespace-nowrap">—</td>
+                    <td class="py-2.5 px-3 tabular-nums text-text-secondary whitespace-nowrap">Nov 12, 2026</td>
+                    <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full gd-inner-well text-text-secondary font-label text-label-sm">Dormant</span></td>
+                    <td class="py-2.5 px-3 text-right whitespace-nowrap"><a href="../inbox/Inbox.html" class="font-label text-label-md text-text-primary hover:underline">View</a></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="flex items-center justify-between text-body-sm text-text-secondary pt-1">
+              <span class="tabular-nums">Showing 1–5 of 1,420 customers</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" disabled class="gd-inner-well rounded-full px-3 h-8 font-label text-label-md text-text-secondary cursor-not-allowed">Previous</button>
+                <button type="button" class="gd-inner-well rounded-full px-3 h-8 font-label text-label-md text-text-primary hover:bg-on-primary">Next</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Right: Customer Detail Panel -->
+          <aside aria-label="Customer detail" class="gd-panel rounded-lg p-4 flex flex-col gap-3">
+            <!-- Profile & Consent -->
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-border">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-9 h-9 rounded-full bg-success text-on-primary flex items-center justify-center shrink-0 font-label text-label-md">MS</span>
+                <div class="min-w-0">
+                  <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary truncate">Mira Sharma</h2>
+                  <p class="text-body-sm text-text-secondary tabular-nums">+91 98204 51190</p>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full bg-success-soft text-on-success-soft font-label text-label-sm whitespace-nowrap">Active</span>
+            </div>
+
+            <dl class="grid grid-cols-2 gap-y-1.5 gap-x-2 text-body-sm pb-3 border-b border-border">
+              <dt class="text-text-secondary">Consent</dt>
+              <dd class="text-on-success-soft font-medium text-right">WhatsApp opt-in</dd>
+              <dt class="text-text-secondary">Restrictions</dt>
+              <dd class="text-text-primary text-right">None</dd>
+              <dt class="text-text-secondary">Timezone</dt>
+              <dd class="text-text-primary text-right">Asia/Kolkata</dd>
+              <dt class="text-text-secondary">Permitted hours</dt>
+              <dd class="text-text-primary text-right tabular-nums">09:00 – 20:00</dd>
+              <dt class="text-text-secondary">Segments</dt>
+              <dd class="text-text-primary text-right">Interested prospects</dd>
+            </dl>
+
+            <!-- Current Structured Memory (Clearly Distinguished from Historical) -->
+            <section class="pb-3 border-b border-border flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-text-primary">Current memory</h3>
+                <span class="px-2 py-0.5 rounded-full bg-success-soft text-on-success-soft font-label text-label-sm whitespace-nowrap">Active preferences</span>
+              </div>
+              <dl class="gd-inner-well rounded-sm p-2.5 flex flex-col gap-1.5 text-body-sm">
+                <div class="flex justify-between gap-2"><dt class="text-text-secondary">Interest</dt><dd class="font-semibold text-text-primary">Premium Plan</dd></div>
+                <div class="flex justify-between gap-2"><dt class="text-text-secondary">Requirement</dt><dd class="font-semibold text-text-primary">Automated reports</dd></div>
+                <div class="flex justify-between gap-2"><dt class="text-text-secondary">Budget</dt><dd class="font-semibold text-text-primary tabular-nums">₹1,000/month</dd></div>
+              </dl>
+
+              <details class="gd-inner-well rounded-sm p-2.5 text-body-sm">
+                <summary class="font-label text-label-md text-text-secondary cursor-pointer">Historical &amp; superseded memory (2)</summary>
+                <ul class="mt-2 flex flex-col gap-1 text-text-secondary border-t border-border pt-2">
+                  <li><span class="line-through">Starter Plan interest</span> · Superseded Dec 16</li>
+                  <li><span class="line-through">Manual CSV exports</span> · Superseded Dec 16</li>
+                </ul>
+              </details>
+            </section>
+
+            <!-- Linked CRM Records & Activity -->
+            <section class="flex flex-col gap-2 text-body-sm">
+              <div class="flex items-center justify-between">
+                <span class="font-label text-label-md text-text-primary">Leads &amp; follow-ups</span>
+                <a href="../leads/Leads.html" class="font-label text-label-md text-on-success-soft hover:underline">View lead</a>
+              </div>
+              <div class="gd-inner-well rounded-sm p-2.5 flex flex-col gap-1">
+                <div class="flex justify-between"><span class="text-text-primary font-medium">Qualified lead · High intent</span><span class="text-text-secondary">Elena R.</span></div>
+                <div class="flex justify-between text-text-secondary"><span>Follow-up: Tomorrow, 11:00 AM</span><span>Scheduled</span></div>
+              </div>
+              <div class="flex flex-col gap-1 pt-1">
+                <span class="font-label text-label-md text-text-primary">Activity timeline</span>
+                <div class="flex justify-between text-text-secondary"><span>Follow-up scheduled</span><span class="tabular-nums">10:42</span></div>
+                <div class="flex justify-between text-text-secondary"><span>Inbound WhatsApp reply</span><span class="tabular-nums">09:18</span></div>
+                <div class="flex justify-between text-text-secondary"><span>Daily product outreach</span><span class="tabular-nums">09:04</span></div>
+              </div>
+            </section>
+          </aside>
+
+        </div>
+      </main>
+    </div>
+
+    <footer class="flex items-center justify-between pt-5 px-1">
+      <span class="px-2.5 py-1 rounded-full bg-on-primary/85 text-text-primary font-label text-label-md">Engage · Demo mode</span>
+      <span class="px-2.5 py-1 rounded-full bg-on-primary/85 text-text-primary font-label text-label-md">Elena Rostova · Operations Admin</span>
+    </footer>
+  </div>
+  <script>
+    (function () {
+      const dock = document.getElementById('sidebar-dock');
+      const toggle = document.getElementById('sidebar-toggle');
+      if (!dock || !toggle) return;
+      toggle.addEventListener('click', () => {
+        const expanded = dock.getAttribute('data-expanded') === 'true';
+        dock.setAttribute('data-expanded', String(!expanded));
+        toggle.setAttribute('aria-expanded', String(!expanded));
+      });
+    })();
+  </script>
+
+
+</body></html>

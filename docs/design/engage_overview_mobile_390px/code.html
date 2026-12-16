@@ -1,0 +1,196 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Overview (Mobile) — Engage</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#261E1B',
+        'on-primary': '#FFFAF5',
+        'primary-hover': '#3B302C',
+        'on-primary-hover': '#FFFAF5',
+        'primary-soft': '#E9DDD2',
+        'on-primary-soft': '#241B17',
+        'background': '#AB8E76',
+        'on-background': '#25201E',
+        'surface': '#F6ECE2',
+        'on-surface': '#25201E',
+        'surface-subtle': '#EDE0D3',
+        'on-surface-subtle': '#25201E',
+        'border': '#D8C6B6',
+        'border-strong': '#BFA995',
+        'text-primary': '#25201E',
+        'text-secondary': '#423731',
+        'text-muted': '#6B5B51',
+        'success': '#09644F',
+        'success-soft': '#DCF0EA',
+        'on-success-soft': '#06493A',
+        'warning': '#956100',
+        'warning-soft': '#F7ECD4',
+        'on-warning-soft': '#6E4600',
+        'error': '#A43C27',
+        'on-error': '#FFFFFF',
+        'error-soft': '#F9E2DC',
+        'on-error-soft': '#7D2A19',
+        'teal-40': '#09644F',
+        'teal-50': '#1E7461',
+        'teal-60': '#3A9381',
+        'teal-80': '#75DAC0',
+        'teal-90': '#B8F1DD',
+        'coral': '#A43C27',
+        'ochre': '#996300',
+        'graph-ink': '#40332D',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '15px',
+        'lg': '20px',
+        'xl': '34px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '16px',
+        'page-margin': '28px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'kpi': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['36px', { lineHeight: '38px', letterSpacing: '-1.6px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-1.0px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.3px', fontWeight: '800' }],
+        'kpi-lg': ['32px', { lineHeight: '34px', letterSpacing: '-1.2px', fontWeight: '800' }],
+        'kpi-md': ['22px', { lineHeight: '26px', letterSpacing: '-0.8px', fontWeight: '800' }],
+        'title-md': ['13px', { lineHeight: '18px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'body-md': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '180ms',
+        'surface-enter': '320ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.24, 0.89, 0.26, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>
+    [hidden] { display: none !important; }
+    .gd-app {
+      --gd-ink: #25201e; --gd-muted: #423731; --gd-rim: rgb(255 253 246 / 62%);
+      --gd-edge-light: rgb(255 254 247 / 88%); --gd-edge-shade: rgb(57 40 28 / 16%); --gd-gloss: rgb(255 251 242 / 48%);
+      --gd-frame: rgb(247 234 219 / 54%); --gd-rail: rgb(246 234 222 / 90%); --gd-card: rgb(252 246 239 / 86%);
+      --gd-card-light: rgb(255 252 248 / 52%); --gd-inner: rgb(255 251 247 / 68%); --gd-dark-shadow: 35 21 14;
+      font-family: "Inter", system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+    }
+    .gd-backdrop { filter: blur(12px) sepia(.18) saturate(.52) brightness(.90); transform: scale(1.06); }
+    .gd-scrim { background: linear-gradient(120deg, rgb(148 124 104 / 38%), rgb(120 98 82 / 26%) 55%, rgb(92 72 58 / 36%)), linear-gradient(0deg, rgb(53 33 25 / 26%), transparent 60%); }
+    .gd-rail { border: 1px solid var(--gd-rim); background: linear-gradient(165deg, var(--gd-gloss), transparent 32% 73%, var(--gd-gloss)), var(--gd-rail); box-shadow: inset 1px 1px 1px var(--gd-edge-light), 0 7px 20px rgb(var(--gd-dark-shadow) / 16%); backdrop-filter: blur(16px) saturate(1.25); }
+    .gd-stage { border: 1px solid var(--gd-rim); background: linear-gradient(148deg, var(--gd-gloss), transparent 19% 77%, rgb(255 251 242 / 26%)), var(--gd-frame); box-shadow: inset 1px 1px 1px var(--gd-edge-light), 0 18px 48px rgb(var(--gd-dark-shadow) / 20%); backdrop-filter: blur(14px) saturate(1.18); }
+    .gd-panel { border: 1px solid rgb(216 198 182 / 75%); background: linear-gradient(144deg, var(--gd-card-light), transparent 66%), var(--gd-card); }
+  </style>
+</head>
+<body class="gd-app bg-background text-text-primary min-h-[884px] relative isolate overflow-x-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <img src="https://lh3.googleusercontent.com/aida/ALJJyrBPr6toVsTu6DNkUWMk-_qiRYZ84eQFZcDSAWsokuqagkip2-T-qKoxDjO7QynHr6tHAwj3p0oeUss9qBTVCcmmPoFwaoMxTjFttyV6QlCBOVhVm5m2NmoX8_qz6eviyXJ4X5Bv2hJ3tDjO4j6kwUMP53t7729C-dWVGVlvrFKXCuokel5lKZ1DJJqDaCJu7olf-_nBqR4Jj_97d5zubcmJ1UDS805SPCTFxS5KkLzju3k78fc-7OGniMk" alt aria-hidden="true" class="gd-backdrop fixed inset-0 w-full h-full object-cover -z-20 pointer-events-none">
+  <div class="gd-scrim fixed inset-0 -z-10 pointer-events-none"></div>
+
+  <div class="w-full max-w-[390px] mx-auto px-3 pt-3 pb-6 flex flex-col gap-3">
+    <!-- Compact Mobile Header -->
+    <header class="gd-rail rounded-full min-h-[52px] px-2.5 py-1 flex items-center justify-between gap-2">
+      <button id="drawer-open" type="button" aria-label="Open navigation menu" class="w-11 h-11 rounded-full grid place-items-center text-text-primary hover:bg-on-primary/60">
+        <i data-lucide="menu" class="w-5 h-5" aria-hidden="true"></i>
+      </button>
+      <div class="flex items-center gap-2">
+        <span class="w-7 h-7 rounded-full bg-on-primary grid place-items-center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="20" height="20" rx="6" fill="#09644F"></rect><path d="M7 8.5H17M7 12H14M7 15.5H11.5" stroke="#FFFAF5" stroke-width="2" stroke-linecap="round"></path></svg></span>
+        <strong class="font-label text-label-sm tracking-widest uppercase">ENGAGE</strong>
+      </div>
+      <span class="w-10 h-10 rounded-full bg-primary text-on-primary grid place-items-center font-label text-label-md">ER</span>
+    </header>
+
+    <!-- Slide-Over Navigation Drawer (hidden until opened) -->
+    <nav id="mobile-drawer" hidden aria-label="Mobile navigation" class="gd-rail rounded-xl p-3 flex flex-col gap-1">
+      <div class="flex items-center justify-between pb-2 border-b border-border">
+        <span class="font-label text-label-md">Workspace</span>
+        <button id="drawer-close" type="button" aria-label="Close menu" class="w-11 h-11 rounded-full grid place-items-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <a href="#" class="min-h-[44px] px-3 rounded-lg bg-on-primary font-label text-label-md flex items-center gap-2.5"><i data-lucide="layout-dashboard" class="w-4 h-4"></i>Overview</a>
+      <a href="../inbox-mobile/InboxMobile.html" class="min-h-[44px] px-3 rounded-lg flex items-center justify-between font-label text-label-md"><span class="flex items-center gap-2.5"><i data-lucide="inbox" class="w-4 h-4"></i>Inbox</span><span class="px-2 py-0.5 rounded-full bg-success text-on-primary text-label-sm">18</span></a>
+      <a href="../campaigns-mobile/CampaignsMobile.html" class="min-h-[44px] px-3 rounded-lg flex items-center gap-2.5 font-label text-label-md"><i data-lucide="send" class="w-4 h-4"></i>Campaigns</a>
+    </nav>
+
+    <main class="gd-stage rounded-xl p-3.5 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-text-primary">Overview</h1>
+          <p class="text-body-sm text-text-primary">Northstar Commerce · Today</p>
+        </div>
+        <a href="../campaigns-mobile/CampaignsMobile.html" class="rounded-full min-h-[44px] px-4 inline-flex items-center bg-primary text-on-primary font-label text-label-md">Campaigns</a>
+      </div>
+
+      <!-- Vertically Stacked KPI Cards -->
+      <section class="flex flex-col gap-2.5">
+        <div class="gd-panel rounded-lg p-3.5 flex items-center justify-between">
+          <div><span class="text-body-sm text-text-secondary">Today&#39;s outreach</span><div class="font-headline text-kpi-md tabular-nums">486 / 500</div></div>
+          <span class="px-2.5 py-1 rounded-full bg-success-soft text-on-success-soft font-label text-label-sm">97.2%</span>
+        </div>
+        <div class="rounded-lg p-3.5 bg-success text-on-primary border border-success shadow-sm flex items-center justify-between">
+          <div><span class="text-body-sm text-on-primary">Response rate</span><div class="font-headline text-kpi-md tabular-nums">28.4%</div></div>
+          <span class="text-body-sm text-on-primary">+4.2% vs 7d</span>
+        </div>
+        <div class="gd-panel rounded-lg p-3.5 flex items-center justify-between">
+          <div><span class="text-body-sm text-text-secondary">AI resolution</span><div class="font-headline text-kpi-md tabular-nums">78.4%</div></div>
+          <span class="text-body-sm text-text-secondary">185 threads</span>
+        </div>
+      </section>
+
+      <!-- Readable Mobile Chart -->
+      <section class="gd-panel rounded-lg p-3.5 flex flex-col gap-2">
+        <h2 class="font-headline text-headline-sm">7-day outreach trend</h2>
+        <svg viewBox="0 0 320 90" class="w-full h-24"><polyline fill="none" stroke="#09644F" stroke-width="2.5" points="16,64 66,56 116,60 166,42 216,46 266,34 304,26"></polyline></svg>
+      </section>
+    </main>
+  </div>
+  <script>
+    (function(){
+      const openBtn = document.getElementById('drawer-open');
+      const closeBtn = document.getElementById('drawer-close');
+      const drawer = document.getElementById('mobile-drawer');
+      if(openBtn && closeBtn && drawer){
+        openBtn.addEventListener('click', () => { drawer.hidden = !drawer.hidden; });
+        closeBtn.addEventListener('click', () => { drawer.hidden = true; });
+      }
+    })();
+  </script>
+
+
+</body></html>

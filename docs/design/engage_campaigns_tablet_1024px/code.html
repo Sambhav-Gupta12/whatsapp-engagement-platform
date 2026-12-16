@@ -1,0 +1,171 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Campaigns (Tablet) — Engage</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#261E1B',
+        'on-primary': '#FFFAF5',
+        'primary-hover': '#3B302C',
+        'on-primary-hover': '#FFFAF5',
+        'primary-soft': '#E9DDD2',
+        'on-primary-soft': '#241B17',
+        'background': '#AB8E76',
+        'on-background': '#25201E',
+        'surface': '#F6ECE2',
+        'on-surface': '#25201E',
+        'surface-subtle': '#EDE0D3',
+        'on-surface-subtle': '#25201E',
+        'border': '#D8C6B6',
+        'border-strong': '#BFA995',
+        'text-primary': '#25201E',
+        'text-secondary': '#423731',
+        'text-muted': '#6B5B51',
+        'success': '#09644F',
+        'success-soft': '#DCF0EA',
+        'on-success-soft': '#06493A',
+        'warning': '#956100',
+        'warning-soft': '#F7ECD4',
+        'on-warning-soft': '#6E4600',
+        'error': '#A43C27',
+        'on-error': '#FFFFFF',
+        'error-soft': '#F9E2DC',
+        'on-error-soft': '#7D2A19',
+        'teal-40': '#09644F',
+        'teal-50': '#1E7461',
+        'teal-60': '#3A9381',
+        'teal-80': '#75DAC0',
+        'teal-90': '#B8F1DD',
+        'coral': '#A43C27',
+        'ochre': '#996300',
+        'graph-ink': '#40332D',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '15px',
+        'lg': '20px',
+        'xl': '34px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '16px',
+        'page-margin': '28px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'kpi': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['36px', { lineHeight: '38px', letterSpacing: '-1.6px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-1.0px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.3px', fontWeight: '800' }],
+        'kpi-lg': ['32px', { lineHeight: '34px', letterSpacing: '-1.2px', fontWeight: '800' }],
+        'kpi-md': ['22px', { lineHeight: '26px', letterSpacing: '-0.8px', fontWeight: '800' }],
+        'title-md': ['13px', { lineHeight: '18px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'body-md': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '180ms',
+        'surface-enter': '320ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.24, 0.89, 0.26, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>
+    [hidden] { display: none !important; }
+    .gd-app {
+      --gd-ink: #25201e; --gd-muted: #423731; --gd-rim: rgb(255 253 246 / 62%);
+      --gd-edge-light: rgb(255 254 247 / 88%); --gd-edge-shade: rgb(57 40 28 / 16%); --gd-gloss: rgb(255 251 242 / 48%);
+      --gd-frame: rgb(247 234 219 / 54%); --gd-rail: rgb(246 234 222 / 84%); --gd-card: rgb(252 246 239 / 84%);
+      --gd-card-light: rgb(255 252 248 / 52%); --gd-inner: rgb(255 251 247 / 68%); --gd-dark-shadow: 35 21 14;
+      font-family: "Inter", system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+    }
+    .gd-backdrop { filter: blur(12px) sepia(.18) saturate(.52) brightness(.90); transform: scale(1.06); }
+    .gd-scrim { background: linear-gradient(120deg, rgb(148 124 104 / 38%), rgb(120 98 82 / 26%) 55%, rgb(92 72 58 / 36%)), linear-gradient(0deg, rgb(53 33 25 / 26%), transparent 60%); }
+    .gd-rail { border: 1px solid var(--gd-rim); background: linear-gradient(165deg, var(--gd-gloss), transparent 32% 73%, var(--gd-gloss)), var(--gd-rail); box-shadow: inset 1px 1px 1px var(--gd-edge-light), inset -1px -1px 1px var(--gd-edge-shade), 0 7px 20px rgb(var(--gd-dark-shadow) / 16%); backdrop-filter: blur(16px) saturate(1.25); }
+    .gd-stage { border: 1px solid var(--gd-rim); background: linear-gradient(148deg, var(--gd-gloss), transparent 19% 77%, rgb(255 251 242 / 26%)), var(--gd-frame); box-shadow: inset 1px 1px 1px var(--gd-edge-light), inset -1px -1px 1px var(--gd-edge-shade), 0 22px 72px rgb(var(--gd-dark-shadow) / 20%); backdrop-filter: blur(14px) saturate(1.18); }
+    .gd-panel { border: 1px solid rgb(216 198 182 / 75%); background: linear-gradient(144deg, var(--gd-card-light), transparent 66%), var(--gd-card); box-shadow: inset 0 1px 1px var(--gd-edge-light), inset -1px -1px 1px var(--gd-edge-shade), 0 4px 14px rgb(var(--gd-dark-shadow) / 8%); }
+    .gd-inner-well { border: 1px solid rgb(74 49 33 / 14%); background: var(--gd-inner); }
+    .gd-dock-pill-active { background: #fff9f3; color: #241b17; box-shadow: inset 0 1px 0 white, 0 2px 7px rgb(35 21 14 / 15%); }
+  </style>
+</head>
+<body class="gd-app bg-background text-text-primary min-h-[1024px] relative isolate overflow-x-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <img src="https://lh3.googleusercontent.com/aida/ALJJyrBPr6toVsTu6DNkUWMk-_qiRYZ84eQFZcDSAWsokuqagkip2-T-qKoxDjO7QynHr6tHAwj3p0oeUss9qBTVCcmmPoFwaoMxTjFttyV6QlCBOVhVm5m2NmoX8_qz6eviyXJ4X5Bv2hJ3tDjO4j6kwUMP53t7729C-dWVGVlvrFKXCuokel5lKZ1DJJqDaCJu7olf-_nBqR4Jj_97d5zubcmJ1UDS805SPCTFxS5KkLzju3k78fc-7OGniMk" alt aria-hidden="true" class="gd-backdrop fixed inset-0 w-full h-full object-cover -z-20 pointer-events-none">
+  <div class="gd-scrim fixed inset-0 -z-10 pointer-events-none"></div>
+
+  <div class="w-[min(calc(100%-32px),992px)] mx-auto pt-4 pb-6">
+    <header class="gd-rail rounded-full min-h-[56px] px-3 py-1 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2"><span class="w-8 h-8 rounded-full bg-on-primary grid place-items-center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="20" height="20" rx="6" fill="#09644F"></rect><path d="M7 8.5H17M7 12H14M7 15.5H11.5" stroke="#FFFAF5" stroke-width="2" stroke-linecap="round"></path></svg></span><strong class="font-label text-label-sm tracking-widest uppercase">ENGAGE</strong></div>
+      <span class="font-label text-label-md text-text-secondary">Campaigns · 1024px Tablet</span>
+      <span class="w-9 h-9 rounded-full bg-primary text-on-primary grid place-items-center font-label text-label-md">ER</span>
+    </header>
+
+    <div class="mt-3 grid grid-cols-[56px_minmax(0,1fr)] gap-3 items-start">
+      <nav aria-label="Tablet navigation" class="gd-rail rounded-2xl p-1.5 flex flex-col items-center gap-1">
+        <a href="../overview-tablet/OverviewTablet.html" aria-label="Overview" class="w-10 h-10 rounded-full grid place-items-center hover:bg-on-primary/60"><i data-lucide="layout-dashboard" class="w-4 h-4"></i></a>
+        <a href="../inbox-tablet/InboxTablet.html" aria-label="Inbox" class="w-10 h-10 rounded-full grid place-items-center hover:bg-on-primary/60 relative"><i data-lucide="inbox" class="w-4 h-4"></i><span class="absolute top-1 right-1 px-1 rounded-full bg-success text-on-primary text-[9px] font-bold">18</span></a>
+        <a href="#" aria-current="page" aria-label="Campaigns" class="gd-dock-pill-active w-10 h-10 rounded-full grid place-items-center"><i data-lucide="send" class="w-4 h-4"></i></a>
+      </nav>
+
+      <main class="gd-stage rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div><h1 class="font-headline text-headline-md">Campaigns</h1><p class="text-body-sm text-text-primary">Plan, personalize and automate your WhatsApp outreach.</p></div>
+          <a href="../create-campaign/CreateCampaign.html" class="rounded-full min-h-9 px-3.5 inline-flex items-center bg-primary text-on-primary font-label text-label-md">Create campaign</a>
+        </div>
+
+        <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="gd-panel rounded-lg p-3"><span class="text-body-sm text-text-secondary">Targeted</span><div class="font-headline text-kpi-md tabular-nums">486 / 500</div></div>
+          <div class="gd-panel rounded-lg p-3"><span class="text-body-sm text-text-secondary">Accepted</span><div class="font-headline text-kpi-md tabular-nums">472</div></div>
+          <div class="gd-panel rounded-lg p-3"><span class="text-body-sm text-text-secondary">Delivered</span><div class="font-headline text-kpi-md tabular-nums">451</div></div>
+          <div class="gd-panel rounded-lg p-3"><span class="text-body-sm text-text-secondary">Suppressed</span><div class="font-headline text-kpi-md tabular-nums">14</div></div>
+        </section>
+
+        <section class="gd-panel rounded-lg p-3.5 overflow-x-auto">
+          <table class="w-full text-left border-collapse text-body-sm">
+            <thead><tr class="border-b border-border"><th class="py-2 px-2">Campaign name</th><th class="py-2 px-2">Type</th><th class="py-2 px-2">Targeted</th><th class="py-2 px-2">Delivered</th><th class="py-2 px-2">Response</th><th class="py-2 px-2">Status</th></tr></thead>
+            <tbody class="divide-y divide-border/70">
+              <tr><td class="py-2 px-2 font-medium whitespace-nowrap">Daily product outreach</td><td class="py-2 px-2">Recurring</td><td class="py-2 px-2 tabular-nums">486</td><td class="py-2 px-2 tabular-nums">451</td><td class="py-2 px-2 tabular-nums text-on-success-soft font-semibold">28.4%</td><td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full bg-success-soft text-on-success-soft text-label-sm">Completed</span></td></tr>
+              <tr><td class="py-2 px-2 font-medium whitespace-nowrap">Premium plan campaign</td><td class="py-2 px-2">One-time</td><td class="py-2 px-2 tabular-nums">320</td><td class="py-2 px-2 tabular-nums">298</td><td class="py-2 px-2 tabular-nums text-on-success-soft font-semibold">31.2%</td><td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full bg-success-soft text-on-success-soft text-label-sm">Running</span></td></tr>
+              <tr><td class="py-2 px-2 font-medium whitespace-nowrap">Customer re-engagement</td><td class="py-2 px-2">One-time</td><td class="py-2 px-2 tabular-nums">450</td><td class="py-2 px-2">—</td><td class="py-2 px-2">—</td><td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full bg-primary-soft text-on-primary-soft text-label-sm">Scheduled</span></td></tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>
