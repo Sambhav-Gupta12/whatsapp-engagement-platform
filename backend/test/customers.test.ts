@@ -30,6 +30,19 @@ const repository = {
     .fn()
     .mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 25 }),
   consent: vi.fn().mockResolvedValue([]),
+  getContactPreferences: vi.fn().mockResolvedValue({
+    timezone: null,
+    days: null,
+    start: null,
+    end: null,
+    effectiveTimezone: 'Asia/Kolkata',
+    effectiveDays: [1, 2, 3, 4, 5, 6, 7],
+    effectiveStart: '09:00',
+    effectiveEnd: '20:00',
+  }),
+  saveContactPreferences: vi
+    .fn()
+    .mockResolvedValue({ timezone: 'Asia/Kolkata' }),
   marketingRestrictions: vi.fn().mockResolvedValue([]),
   resolveMarketingRestriction: vi.fn().mockResolvedValue({
     id: '20000000-0000-4000-8000-000000000001',
@@ -155,6 +168,48 @@ describe('customer APIs', () => {
       id,
       'Customer confirmed preference',
     );
+  });
+
+  it('reads and validates audited contact preferences with admin-only updates', async () => {
+    await authorized(
+      request(app('agent')).get(`/api/v1/customers/${id}/contact-preferences`),
+    ).expect(200);
+    const valid = {
+      timezone: 'Asia/Kolkata',
+      days: [1, 2, 3, 4, 5],
+      start: '09:00',
+      end: '18:00',
+    };
+    await authorized(
+      request(app('agent'))
+        .put(`/api/v1/customers/${id}/contact-preferences`)
+        .send(valid),
+    ).expect(403);
+    await authorized(
+      request(app('admin'))
+        .put(`/api/v1/customers/${id}/contact-preferences`)
+        .send(valid),
+    ).expect(200);
+    expect(repository.saveContactPreferences).toHaveBeenCalledWith(
+      id,
+      valid,
+      id,
+    );
+    await authorized(
+      request(app('admin'))
+        .put(`/api/v1/customers/${id}/contact-preferences`)
+        .send({ ...valid, timezone: 'Mars/Olympus' }),
+    ).expect(400);
+    await authorized(
+      request(app('admin'))
+        .put(`/api/v1/customers/${id}/contact-preferences`)
+        .send({ ...valid, start: '20:00', end: '09:00' }),
+    ).expect(400);
+    await authorized(
+      request(app('admin'))
+        .put(`/api/v1/customers/${id}/contact-preferences`)
+        .send({ ...valid, days: [1, 1] }),
+    ).expect(400);
   });
 
   it('validates phone, page size, and customer id', async () => {

@@ -164,6 +164,7 @@ export function createWhatsAppRoutes(options: WhatsAppRoutesOptions) {
         actor: staff.userId,
         mode: options.mode,
         fingerprint,
+        businessAccountId: options.businessAccountId,
       });
       if (!reserved.created) {
         response.status(200).json({ messageId: reserved.id, duplicate: true });

@@ -183,3 +183,19 @@ No remaining Phase 0 blockers.
 ### Remaining limitations
 
 - Embedded PostgreSQL and mocked provider tests do not establish hosted Supabase behaviour or true multi-connection concurrency. The worker needs Gemini configuration to drain queued engagement jobs. Automatic text replies and unified contact policy remain outside Phase 7.5B.
+
+## Phase 7.5C — Implemented (2026-12-16)
+
+- Added forward-only `20261216000300_unified_communication_policy.sql`. A shared PostgreSQL evaluator returns allowed, deferred, or blocked with stable reason codes. A final outbound-message trigger derives trusted purpose and enforces eligibility atomically for direct sends, manual replies, campaigns, and automated follow-ups. Direct sends use an account-aware reservation function; service-role access to bypassable legacy reservation/preview functions was removed. The existing API error codes remain, with known policy reasons in `error.details`.
+- Extended `customer_preferences` with validated timezone, permitted weekdays, contact window, and staff/time evidence. Admin-only preference updates record before/after customer activity; staff can read effective defaults. The database policy settings default to Asia/Kolkata, 09:00–20:00, all days, 24-hour proactive cooldown, three customer reservations per rolling day, and separate 1,000-per-UTC-day proactive and operational caps. Mock/live daily counts are separate; uncertain reservations remain counted. Prior worker environment counters remain accepted for compatibility and engagement planning, while the database settings now govern dispatch.
+- Campaign and follow-up workers use policy preflight wrappers. Temporary contact-hour, cooldown, frequency, or capacity restrictions requeue without consuming an attempt and retain original scheduling timestamps. Deferrals are bounded to 30 days; terminal outcomes retain reason codes. Campaign preview/dry-run remain read-only and add deferred/blocked counts. Automatic inbound engagement and staff-reviewed drafts remain unchanged; no autonomous reply sending was added. The applicability matrix, defaults, semantics, and limitations are in `docs/communication-policy.md`.
+
+### Verification
+
+- Backend `npm test` passed **123 tests across 12 files**. `npm run typecheck`, `npm run lint`, `npm run format:check`, and `npm run build` passed.
+- `npm run test:phase4`, `test:phase5`, `test:phase6`, `test:phase7`, `test:phase7-5a`, `test:phase7-5b`, and `test:phase7-5c` passed using disposable embedded PostgreSQL. The new suite applied migrations 1–7 plus 7.5A/B/C and asserted timezone/default validation, local-day and DST boundaries, consent/marketing/takeover rules, reactive support, cross-path cooldown, frequency/capacity, read-only preview, job deferral and revalidation, retry-free scheduling, bounded deferral, SQL privileges, and reservation idempotency.
+- `git diff --check` passed. No hosted migration or data record was changed; no live provider call, commit, or push was performed.
+
+### Remaining limitations
+
+- Embedded PostgreSQL does not prove hosted Supabase behaviour or true multi-connection contention. Human-authored free text cannot be semantically proven non-promotional by the policy; assignment and staff responsibility remain necessary. An already submitted provider request cannot be recalled after a later consent change. Business policy defaults and caps require an administrator/database change rather than an environment-only edit.

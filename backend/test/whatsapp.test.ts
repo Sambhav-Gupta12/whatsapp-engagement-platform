@@ -168,6 +168,22 @@ describe('WhatsApp sending', () => {
       .expect(400);
   });
 
+  it('rejects a client-supplied purpose before reservation', async () => {
+    repository.reserve.mockClear();
+    await request(app('agent'))
+      .post('/api/v1/whatsapp/messages')
+      .set('Authorization', `Bearer ${token}`)
+      .set('Idempotency-Key', 'purpose-override')
+      .send({
+        type: 'text',
+        customerId,
+        body: 'Hello',
+        purpose: 'reactive_support',
+      })
+      .expect(400);
+    expect(repository.reserve).not.toHaveBeenCalled();
+  });
+
   it('reserves and records a mock text message', async () => {
     repository.reserve.mockClear();
     repository.finishSend.mockClear();

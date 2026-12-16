@@ -2,7 +2,7 @@
 
 Base: `http://127.0.0.1:3000`. Every path below includes `/api/v1`. Auth means `Authorization: Bearer <Supabase staff access token>`. Webhook POST instead requires a valid `X-Hub-Signature-256`; webhook GET requires the verify token query value.
 
-**Total: 73 endpoints.** Foundation 1; Auth 2; Customers 16; WhatsApp 4; Campaigns 12; Conversations 10; CRM 13; Knowledge 6; AI 5; Engagement 4.
+**Total: 75 endpoints.** Foundation 1; Auth 2; Customers 18; WhatsApp 4; Campaigns 12; Conversations 10; CRM 13; Knowledge 6; AI 5; Engagement 4.
 
 | # | Module | Method | Full path | Authentication / role | Purpose |
 | ---: | --- | --- | --- | --- | --- |
@@ -79,5 +79,7 @@ Base: `http://127.0.0.1:3000`. Every path below includes `/api/v1`. Auth means `
 | 71 | Engagement | `GET` | `/api/v1/engagement/customers/:id/memories` | Admin, agent | Source-backed memories |
 | 72 | Customers | `GET` | `/api/v1/customers/:id/marketing-restrictions` | Admin, agent | Marketing opt-outs and holds with source evidence |
 | 73 | Customers | `POST` | `/api/v1/customers/:id/marketing-restrictions/:restrictionId/resolve` | Admin | Resolve a restriction with an audit reason |
+| 74 | Customers | `GET` | `/api/v1/customers/:id/contact-preferences` | Admin, agent | Structured contact preferences and effective defaults |
+| 75 | Customers | `PUT` | `/api/v1/customers/:id/contact-preferences` | Admin | Replace structured contact preferences with audit evidence |
 
 Each method is counted separately, including repeated paths and route loops. See [BACKEND_TESTING_GUIDE.md](BACKEND_TESTING_GUIDE.md) for payloads, responses, prerequisites, and error cases.

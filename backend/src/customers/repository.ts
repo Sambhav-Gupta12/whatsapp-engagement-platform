@@ -5,6 +5,7 @@ import type {
   customerList,
   customerUpdate,
   consentInput,
+  contactPreferencesInput,
   segmentInput,
 } from './validation.ts';
 
@@ -30,7 +31,7 @@ function databaseError(error: { code?: string; message?: string }): never {
     throw new HttpError(404, 'NOT_FOUND', 'Customer not found');
   if (error.code === 'P0001')
     throw new HttpError(409, 'STATE_CONFLICT', 'Customer state changed');
-  if (error.code?.startsWith('23'))
+  if (error.code?.startsWith('23') || error.code?.startsWith('22'))
     throw new HttpError(
       400,
       'INVALID_DATA',
@@ -136,6 +137,31 @@ export class CustomerRepository {
         p_source: input.source,
         p_evidence_reference: input.evidenceReference,
         p_occurred_at: input.occurredAt,
+        p_actor: actor,
+      }),
+    );
+  }
+
+  async getContactPreferences(id: string) {
+    return unwrap(
+      await this.db.rpc('get_customer_contact_preferences', {
+        p_customer_id: id,
+      }),
+    );
+  }
+
+  async saveContactPreferences(
+    id: string,
+    input: z.output<typeof contactPreferencesInput>,
+    actor: string,
+  ) {
+    return unwrap(
+      await this.db.rpc('save_customer_contact_preferences', {
+        p_customer_id: id,
+        p_timezone: input.timezone,
+        p_days: input.days,
+        p_start: input.start,
+        p_end: input.end,
         p_actor: actor,
       }),
     );

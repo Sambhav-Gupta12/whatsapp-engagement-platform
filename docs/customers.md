@@ -13,6 +13,8 @@ All routes use `/api/v1`. Send `Authorization: Bearer <Supabase access token>`. 
 - `POST /customers/:id/consent` appends a grant or revocation event. The request requires `decision`, `source`, `evidenceReference`, and an ISO `occurredAt` timestamp. `source` accepts `web_form`, `in_person`, `customer_request`, or `other`. The response has `eventId`.
 - `GET /customers/:id/marketing-restrictions` lists active and resolved marketing opt-outs and holds with source message IDs and resolution details. Admins and agents may read it.
 - `POST /customers/:id/marketing-restrictions/:restrictionId/resolve` is admin-only. Send `{"reason":"Customer confirmed the restriction can be cleared"}` (3–500 characters). The response contains the resolved restriction. Resolution is explicit and records the admin, time, and reason. Resolving a marketing restriction does not grant global WhatsApp consent.
+- `GET /customers/:id/contact-preferences` returns `{ "contactPreferences": { "timezone": null, "days": null, "start": null, "end": null, "effectiveTimezone": "Asia/Kolkata", ... } }`. Admins and agents may read it.
+- `PUT /customers/:id/contact-preferences` is admin-only. Send all four fields, for example `{ "timezone": "Asia/Kolkata", "days": [1,2,3,4,5], "start": "09:00", "end": "18:00" }`. Use `null` to inherit the business default. Days are ISO weekdays (Monday 1). Overnight windows and invalid IANA timezones are rejected. The response contains `contactPreferences`; an actor/time-stamped customer activity records the before and after values. See [communication policy](communication-policy.md).
 
 Create a fictional customer:
 

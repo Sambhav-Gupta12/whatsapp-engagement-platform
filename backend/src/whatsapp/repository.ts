@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { HttpError } from '../shared/errors.ts';
+import { policyReasonDetails } from '../shared/policy-reasons.ts';
 import type { WebhookEvent } from './events.ts';
 
 function unwrap<T>(result: {
@@ -14,6 +15,7 @@ function unwrap<T>(result: {
         409,
         'MESSAGE_POLICY',
         'Message is not eligible for sending',
+        policyReasonDetails(result.error.message),
       );
     throw new HttpError(
       503,
@@ -85,9 +87,10 @@ export class WhatsAppRepository {
     actor: string;
     mode: 'mock' | 'live';
     fingerprint: string;
+    businessAccountId?: string;
   }): Promise<ReservedMessage> {
     return unwrap(
-      await this.db.rpc('reserve_whatsapp_message', {
+      await this.db.rpc('reserve_whatsapp_message_with_policy', {
         p_customer_id: input.customerId,
         p_phone_number_id: input.phoneNumberId,
         p_template_id: input.templateId ?? null,
@@ -96,6 +99,7 @@ export class WhatsAppRepository {
         p_actor: input.actor,
         p_mode: input.mode,
         p_fingerprint: input.fingerprint,
+        p_business_account_id: input.businessAccountId ?? null,
       }),
     ) as ReservedMessage;
   }

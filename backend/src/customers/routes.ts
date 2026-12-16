@@ -8,6 +8,7 @@ import { parseCustomerCsv } from './import.ts';
 import type { CustomerRepository } from './repository.ts';
 import {
   consentInput,
+  contactPreferencesInput,
   customerInput,
   customerList,
   customerUpdate,
@@ -148,6 +149,33 @@ export function createCustomerRoutes(
     await db().get(id);
     response.json({ events: await db().consent(id) });
   });
+
+  router.get(
+    '/customers/:id/contact-preferences',
+    read,
+    async (request, response) => {
+      const { id } = validate(customerId, request.params);
+      response.json({
+        contactPreferences: await db().getContactPreferences(id),
+      });
+    },
+  );
+
+  router.put(
+    '/customers/:id/contact-preferences',
+    admin,
+    async (request, response) => {
+      const { id } = validate(customerId, request.params);
+      const input = validate(contactPreferencesInput, request.body);
+      response.json({
+        contactPreferences: await db().saveContactPreferences(
+          id,
+          input,
+          staff(response).userId,
+        ),
+      });
+    },
+  );
 
   router.post('/customers/:id/consent', read, async (request, response) => {
     const { id } = validate(customerId, request.params);

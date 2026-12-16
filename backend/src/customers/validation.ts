@@ -60,6 +60,47 @@ export const consentInput = z.strictObject({
   occurredAt: z.iso.datetime({ offset: true }),
 });
 
+const contactTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const contactPreferencesInput = z
+  .strictObject({
+    timezone: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .refine((value) => {
+        if (value !== 'UTC' && !/^[A-Za-z][A-Za-z0-9_+/-]*$/.test(value))
+          return false;
+        try {
+          new Intl.DateTimeFormat('en', { timeZone: value });
+          return true;
+        } catch {
+          return false;
+        }
+      })
+      .nullable(),
+    days: z
+      .array(z.number().int().min(1).max(7))
+      .min(1)
+      .max(7)
+      .refine((items) => new Set(items).size === items.length)
+      .nullable(),
+    start: contactTime.nullable(),
+    end: contactTime.nullable(),
+  })
+  .refine((value) => (value.start === null) === (value.end === null), {
+    path: ['end'],
+    message: 'Start and end must both be set or both be null',
+  })
+  .refine(
+    (value) =>
+      value.start === null || value.end === null || value.start < value.end,
+    {
+      path: ['end'],
+      message: 'Overnight contact windows are not supported',
+    },
+  );
+
 export const segmentInput = z.strictObject({
   name: name,
   description: z.string().max(500).nullable().default(null),

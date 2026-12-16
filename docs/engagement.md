@@ -5,9 +5,8 @@ Apply `20261213000700_intelligent_engagement.sql` after the Phase 6 migration. S
 ## Configuration
 
 - `ENGAGEMENT_FOLLOW_UP_TEMPLATE_ID`: ID of an approved utility template in the configured WhatsApp business account. The worker supports zero or one body parameter. A single parameter receives a short customer-specific requirement, interest, or commitment; when none is explicit, it receives `your enquiry`. Templates with unsupported parameters are skipped with `TEMPLATE_PARAMETERS`.
-- `ENGAGEMENT_CUSTOMER_DAILY_CAP`: maximum recent outbound reservations per customer considered by the next-best-action engine, default 3.
-- `CAMPAIGN_CUSTOMER_COOLDOWN_HOURS`: cooldown used by campaign and follow-up dispatch, default 24.
-- `CAMPAIGN_DAILY_SEND_LIMIT`: shared UTC-day outbound reservation cap for campaign and follow-up dispatch, default 1000.
+- `ENGAGEMENT_CUSTOMER_DAILY_CAP`: recent outbound count considered by the advisory next-best-action engine, default 3. Phase 7.5C uses database settings for dispatch eligibility.
+- `CAMPAIGN_CUSTOMER_COOLDOWN_HOURS` and `CAMPAIGN_DAILY_SEND_LIMIT`: retained configuration inputs for earlier phases. Phase 7.5C dispatch uses the shared database settings; see [communication policy](communication-policy.md).
 - `ENGAGEMENT_LIVE_SEND_ENABLED`: additional Phase 7 live-engagement gate, default `false`. Live mode also requires the existing WhatsApp live-send configuration and explicit real-customer authorization. Mock mode sends only to test customers.
 
 ## Staff API
@@ -37,6 +36,8 @@ The worker rotates webhook, engagement, campaign, and follow-up polling. Engagem
 The worker calls the existing engagement service with a job-bound internal execution context. It does not impersonate staff or bypass the public API. Policy gating runs before AI; memory extraction, drafts, follow-up scheduling, and handoff retain existing behaviour. Reply and clarification results remain drafts and do not dispatch text. Existing follow-up dispatch independently rechecks consent and other send policy. Failures that leave no decision retry up to the attempt limit; an already applied AI-unavailable handoff is terminal for the source. Logs contain event IDs or redacted operational codes, not customer text or prompts.
 
 The embedded database tests cover transactional job creation, webhook replay, leases, supersession, decision recovery, and retry exhaustion. They do not establish hosted Supabase behaviour or true multi-connection contention. The worker needs Gemini configuration to drain queued engagement jobs; if it is removed, jobs remain queued until the configured worker resumes. No automatic outbound reply sending is part of this phase.
+
+Phase 7.5C applies the shared communication policy at follow-up dispatch. Contact hours, cooldown, customer frequency, and capacity can defer a due job without changing its original due time. Permanent restrictions skip it with a reason code. Existing automatic inbound processing and staff-reviewed drafts remain unchanged.
 
 Only an explicit, unambiguous future customer time can schedule an automated follow-up. The database requires an approved utility template, creates a unique follow-up job, and records the source message. A new inbound message cancels pending engagement follow-ups. At dispatch, the worker rechecks consent, test/live eligibility, conversation takeover, open handoffs, template status, newer inbound messages, cooldown, and the shared daily cap. It reserves a unique outbound message before calling Meta. Leases, bounded exponential retry, and permanent failure state cover preparation errors. A timeout, connection failure, rate limit, or server error after submission is marked `UNCERTAIN` and never automatically resubmitted. Staff should reconcile it against provider status webhooks.
 

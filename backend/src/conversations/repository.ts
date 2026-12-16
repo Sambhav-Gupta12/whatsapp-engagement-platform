@@ -1,9 +1,13 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { HttpError } from '../shared/errors.ts';
+import { policyReasonDetails } from '../shared/policy-reasons.ts';
 import type { z } from 'zod';
 import type { conversationListSchema, pagingSchema } from './validation.ts';
 
-function unwrap<T>(result: { data: T; error: { code?: string } | null }): T {
+function unwrap<T>(result: {
+  data: T;
+  error: { code?: string; message?: string } | null;
+}): T {
   if (result.error) {
     if (result.error.code === 'P0002')
       throw new HttpError(404, 'NOT_FOUND', 'Record not found');
@@ -12,6 +16,7 @@ function unwrap<T>(result: { data: T; error: { code?: string } | null }): T {
         409,
         'STATE_CONFLICT',
         'State or assignment conflict',
+        policyReasonDetails(result.error.message),
       );
     if (result.error.code === '23503')
       throw new HttpError(
