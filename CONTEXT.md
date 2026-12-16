@@ -1,5 +1,7 @@
 # Project context
 
+Phase 9 Part 3 now has frontend analytics, knowledge, operations, and settings routes. Phase 9C added admin-only persisted communication-policy GET/PUT contracts with optimistic versioning and audit via migration `20261216001100_policy_settings_admin.sql`; the Settings form uses them. Operations now renders the bounded job payload as summaries and a structured table. Deployment flags remain unavailable in the browser. Knowledge mutations use article versions; uncertain dispatch reconciliation requires operator evidence and never retries. Feature routes and the dashboard chart load lazily; a startup bundle warning remains. No Phase 10 work was started.
+
 ## Objective
 
 Build an internship evaluation project for AI-powered WhatsApp customer engagement and lead management. Support outreach to 200–250 eligible targeted customers per day, inbound queries, contextual replies, follow-ups, CRM operations, and KPI reporting.

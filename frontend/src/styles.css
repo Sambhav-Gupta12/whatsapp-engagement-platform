@@ -1407,3 +1407,82 @@ td a {
     scroll-behavior: auto !important;
   }
 }
+.part3-stack {
+  display: grid;
+  gap: 1rem;
+}
+.part3-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 0.75rem;
+}
+.part3-metrics .metric {
+  min-height: 82px;
+  padding: 0.75rem;
+}
+.part3-metrics strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.part3-form {
+  display: grid;
+  gap: 0.8rem;
+  max-width: 900px;
+}
+.part3-form label {
+  display: grid;
+  gap: 0.3rem;
+}
+.part3-form textarea {
+  width: 100%;
+  min-height: 6rem;
+}
+.part3-record {
+  padding: 1rem 0;
+  border-top: 1px solid rgba(85, 84, 76, 0.18);
+  overflow-wrap: anywhere;
+}
+.part3-record .part3-form {
+  max-width: 620px;
+}
+.part3-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-top: 0.5rem;
+}
+.part3-days label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.part3-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+.unsaved-note {
+  color: #8b4d24;
+}
+@media (max-width: 600px) {
+  .part3-two {
+    grid-template-columns: 1fr;
+  }
+}
+.table-wrap {
+  overflow-x: auto;
+}
+.result-json {
+  max-height: 28rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .part3-stack *,
+  .part3-form * {
+    scroll-behavior: auto;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

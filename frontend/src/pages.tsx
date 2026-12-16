@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   Link,
@@ -9,16 +17,6 @@ import {
   useLocation,
 } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-  Tooltip,
-  Legend,
-} from "recharts";
 import {
   LayoutDashboard,
   Inbox,
@@ -49,17 +47,61 @@ import {
 } from "lucide-react";
 import { apiGet, type Overview, type Trends, type Campaigns } from "./api";
 import { useAuth } from "./auth";
-import { InboxPage } from "./inbox";
-import { CustomersPage, CustomerPage, SegmentsPage } from "./customers";
-import {
-  CampaignsPage,
-  CampaignCreatePage,
-  CampaignPage,
-  RecurringPage,
-  RecurringCreatePage,
-  RecurringDetailPage,
-} from "./campaigns";
-import { LeadsPage, LeadPage, FollowUpsPage } from "./crm";
+const InboxPage = lazy(() =>
+  import("./inbox").then((m) => ({ default: m.InboxPage })),
+);
+const CustomersPage = lazy(() =>
+  import("./customers").then((m) => ({ default: m.CustomersPage })),
+);
+const CustomerPage = lazy(() =>
+  import("./customers").then((m) => ({ default: m.CustomerPage })),
+);
+const SegmentsPage = lazy(() =>
+  import("./customers").then((m) => ({ default: m.SegmentsPage })),
+);
+const CampaignsPage = lazy(() =>
+  import("./campaigns").then((m) => ({ default: m.CampaignsPage })),
+);
+const CampaignCreatePage = lazy(() =>
+  import("./campaigns").then((m) => ({ default: m.CampaignCreatePage })),
+);
+const CampaignPage = lazy(() =>
+  import("./campaigns").then((m) => ({ default: m.CampaignPage })),
+);
+const RecurringPage = lazy(() =>
+  import("./campaigns").then((m) => ({ default: m.RecurringPage })),
+);
+const RecurringCreatePage = lazy(() =>
+  import("./campaigns").then((m) => ({ default: m.RecurringCreatePage })),
+);
+const RecurringDetailPage = lazy(() =>
+  import("./campaigns").then((m) => ({ default: m.RecurringDetailPage })),
+);
+const LeadsPage = lazy(() =>
+  import("./crm").then((m) => ({ default: m.LeadsPage })),
+);
+const LeadPage = lazy(() =>
+  import("./crm").then((m) => ({ default: m.LeadPage })),
+);
+const FollowUpsPage = lazy(() =>
+  import("./crm").then((m) => ({ default: m.FollowUpsPage })),
+);
+const AnalyticsPage = lazy(() =>
+  import("./part3").then((m) => ({ default: m.AnalyticsPage })),
+);
+const KnowledgePage = lazy(() =>
+  import("./part3").then((m) => ({ default: m.KnowledgePage })),
+);
+const KnowledgeEditor = lazy(() =>
+  import("./part3").then((m) => ({ default: m.KnowledgeEditor })),
+);
+const OperationsPage = lazy(() =>
+  import("./part3").then((m) => ({ default: m.OperationsPage })),
+);
+const SettingsPage = lazy(() =>
+  import("./part3").then((m) => ({ default: m.SettingsPage })),
+);
+const DashboardChart = lazy(() => import("./dashboard-chart"));
 const nav = [
   ["/", "Overview", LayoutDashboard, true],
   ["/inbox", "Inbox", Inbox, false],
@@ -321,75 +363,109 @@ function Shell() {
         </nav>
       </aside>
       <main className="stage content" key={location.pathname}>
-        <Routes>
-          <Route
-            path="/"
-            element={staff?.role === "admin" ? <Dashboard /> : <AgentHome />}
-          />
-          <Route path="/inbox" element={<InboxPage />} />
-          <Route path="/inbox/:id" element={<InboxPage />} />
-          <Route path="/customers" element={<CustomersPage />} />
-          <Route path="/customers/:id" element={<CustomerPage />} />
-          <Route path="/segments" element={<SegmentsPage />} />
-          <Route path="/leads" element={<LeadsPage />} />
-          <Route path="/leads/:id" element={<LeadPage />} />
-          <Route path="/follow-ups" element={<FollowUpsPage />} />
-          <Route
-            path="/campaigns"
-            element={
-              staff?.role === "admin" ? <CampaignsPage /> : <Forbidden />
-            }
-          />
-          <Route
-            path="/campaigns/new"
-            element={
-              staff?.role === "admin" ? <CampaignCreatePage /> : <Forbidden />
-            }
-          />
-          <Route
-            path="/campaigns/:id"
-            element={staff?.role === "admin" ? <CampaignPage /> : <Forbidden />}
-          />
-          <Route
-            path="/recurring-campaigns"
-            element={
-              staff?.role === "admin" ? <RecurringPage /> : <Forbidden />
-            }
-          />
-          <Route
-            path="/recurring-campaigns/new"
-            element={
-              staff?.role === "admin" ? <RecurringCreatePage /> : <Forbidden />
-            }
-          />
-          <Route
-            path="/recurring-campaigns/:id"
-            element={
-              staff?.role === "admin" ? <RecurringDetailPage /> : <Forbidden />
-            }
-          />
-          {nav
-            .slice(1)
-            .filter(([path]) =>
-              ["/analytics", "/knowledge", "/operations", "/settings"].includes(
-                path,
-              ),
-            )
-            .map(([path, label, , admin]) => (
-              <Route
-                key={path}
-                path={path}
-                element={
-                  admin && staff?.role !== "admin" ? (
-                    <Forbidden />
-                  ) : (
-                    <Placeholder title={label} />
-                  )
-                }
-              />
-            ))}
-          <Route path="*" element={<Placeholder title="Page not found" />} />
-        </Routes>
+        <Suspense
+          fallback={
+            <div className="panel placeholder" role="status">
+              Loading page…
+            </div>
+          }
+        >
+          <Routes>
+            <Route
+              path="/"
+              element={staff?.role === "admin" ? <Dashboard /> : <AgentHome />}
+            />
+            <Route path="/inbox" element={<InboxPage />} />
+            <Route path="/inbox/:id" element={<InboxPage />} />
+            <Route path="/customers" element={<CustomersPage />} />
+            <Route path="/customers/:id" element={<CustomerPage />} />
+            <Route path="/segments" element={<SegmentsPage />} />
+            <Route path="/leads" element={<LeadsPage />} />
+            <Route path="/leads/:id" element={<LeadPage />} />
+            <Route path="/follow-ups" element={<FollowUpsPage />} />
+            <Route
+              path="/campaigns"
+              element={
+                staff?.role === "admin" ? <CampaignsPage /> : <Forbidden />
+              }
+            />
+            <Route
+              path="/campaigns/new"
+              element={
+                staff?.role === "admin" ? <CampaignCreatePage /> : <Forbidden />
+              }
+            />
+            <Route
+              path="/campaigns/:id"
+              element={
+                staff?.role === "admin" ? <CampaignPage /> : <Forbidden />
+              }
+            />
+            <Route
+              path="/recurring-campaigns"
+              element={
+                staff?.role === "admin" ? <RecurringPage /> : <Forbidden />
+              }
+            />
+            <Route
+              path="/recurring-campaigns/new"
+              element={
+                staff?.role === "admin" ? (
+                  <RecurringCreatePage />
+                ) : (
+                  <Forbidden />
+                )
+              }
+            />
+            <Route
+              path="/recurring-campaigns/:id"
+              element={
+                staff?.role === "admin" ? (
+                  <RecurringDetailPage />
+                ) : (
+                  <Forbidden />
+                )
+              }
+            />
+            <Route
+              path="/analytics"
+              element={
+                staff?.role === "admin" ? <AnalyticsPage /> : <Forbidden />
+              }
+            />
+            <Route
+              path="/knowledge"
+              element={
+                staff?.role === "admin" ? <KnowledgePage /> : <Forbidden />
+              }
+            />
+            <Route
+              path="/knowledge/new"
+              element={
+                staff?.role === "admin" ? <KnowledgeEditor /> : <Forbidden />
+              }
+            />
+            <Route
+              path="/knowledge/:id"
+              element={
+                staff?.role === "admin" ? <KnowledgeEditor /> : <Forbidden />
+              }
+            />
+            <Route
+              path="/operations"
+              element={
+                staff?.role === "admin" ? <OperationsPage /> : <Forbidden />
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                staff?.role === "admin" ? <SettingsPage /> : <Forbidden />
+              }
+            />
+            <Route path="*" element={<Placeholder title="Page not found" />} />
+          </Routes>
+        </Suspense>
       </main>
     </div>
   );
@@ -399,7 +475,7 @@ function Placeholder({ title }: { title: string }) {
     <>
       <h1>{title}</h1>
       <div className="panel placeholder">
-        <p>This screen is scheduled for Phase 9 Parts 2–3.</p>
+        <p>This page is unavailable.</p>
         <Link to="/">Return to overview</Link>
       </div>
     </>
@@ -660,62 +736,9 @@ function Dashboard() {
           ) : trends.data.buckets.length === 0 ? (
             <p>No engagement data in this period.</p>
           ) : (
-            <ResponsiveContainer width="100%" height={212}>
-              <BarChart
-                data={trends.data.buckets}
-                barGap={3}
-                margin={{ top: 12, right: 4, bottom: 0, left: -24 }}
-              >
-                <CartesianGrid
-                  stroke="rgba(74,49,33,.13)"
-                  vertical={false}
-                  strokeDasharray="3 4"
-                />
-                <XAxis
-                  dataKey="date"
-                  tickFormatter={shortDate}
-                  tick={{ fontSize: 10, fill: "#6b5b51" }}
-                  tickLine={false}
-                  axisLine={false}
-                  minTickGap={16}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fontSize: 10, fill: "#6b5b51" }}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <Tooltip
-                  labelFormatter={(label) => shortDate(String(label))}
-                  contentStyle={{
-                    background: "#fffaf5",
-                    border: "1px solid #d8c6b6",
-                    borderRadius: 12,
-                    boxShadow: "0 12px 30px #23150e26",
-                    fontSize: 12,
-                  }}
-                />
-                <Legend
-                  wrapperStyle={{ fontSize: 11, paddingTop: 4 }}
-                  iconType="circle"
-                  iconSize={7}
-                />
-                <Bar
-                  dataKey="acceptedCampaignMessages"
-                  name="Accepted campaign sends"
-                  fill="#09644F"
-                  radius={[5, 5, 0, 0]}
-                  maxBarSize={18}
-                />
-                <Bar
-                  dataKey="uniqueRespondingCustomers"
-                  name="Responding customers"
-                  fill="#bb9b81"
-                  radius={[5, 5, 0, 0]}
-                  maxBarSize={18}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+            <Suspense fallback={<div className="skeleton chart-skeleton" />}>
+              <DashboardChart buckets={trends.data.buckets} />
+            </Suspense>
           )}
         </div>
       </section>

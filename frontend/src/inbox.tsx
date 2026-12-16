@@ -593,7 +593,26 @@ function ConversationWorkspace({
             {aiError}
           </p>
         )}
-        {ai && <pre className="result-json">{JSON.stringify(ai, null, 2)}</pre>}
+        {ai && (
+          <div className="panel" aria-live="polite">
+            <strong>Advisory AI result · human review required</strong>
+            <pre className="result-json">{JSON.stringify(ai, null, 2)}</pre>
+            {Array.isArray(ai.sources) && ai.sources.length > 0 && (
+              <div>
+                <h4>Verified knowledge sources</h4>
+                {(ai.sources as Row[]).map((source) => (
+                  <p key={string(source.id)}>
+                    {string(source.title)} · version {string(source.version)} ·{" "}
+                    {string(source.sourceReference)}{" "}
+                    {staff?.role === "admin" && (
+                      <Link to={`/knowledge/${source.id}`}>Article</Link>
+                    )}
+                  </p>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <h3>Current and historical memory</h3>
         <State query={memories}>
           {memories.data?.length ? (
@@ -601,9 +620,22 @@ function ConversationWorkspace({
               <p key={string(m.id)}>
                 <Badge>{string(m.status)}</Badge> {string(m.kind)}:{" "}
                 {string(m.value)}{" "}
-                {Boolean(m.source_message_id) && (
-                  <a href={`#message-${m.source_message_id}`}>Evidence</a>
-                )}
+                {Array.from(
+                  new Set(
+                    [
+                      m.source_message_id,
+                      ...(Array.isArray(m.customer_memory_sources)
+                        ? (m.customer_memory_sources as Row[]).map(
+                            (source) => source.message_id,
+                          )
+                        : []),
+                    ].filter(Boolean),
+                  ),
+                ).map((sourceId) => (
+                  <a key={String(sourceId)} href={`#message-${sourceId}`}>
+                    Evidence message {String(sourceId).slice(0, 8)}
+                  </a>
+                ))}
               </p>
             ))
           ) : (

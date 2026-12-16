@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { HttpError } from '../shared/errors.ts';
 import { policyReasonDetails } from '../shared/policy-reasons.ts';
 import type { WebhookEvent } from './events.ts';
+import type { PolicySettingsInput } from './policy-settings.ts';
 
 function unwrap<T>(result: {
   data: T;
@@ -41,6 +42,39 @@ export class WhatsAppRepository {
 
   constructor(db: SupabaseClient) {
     this.db = db;
+  }
+
+  async policySettings() {
+    const result = await this.db
+      .from('communication_policy_settings')
+      .select(
+        'default_timezone,default_contact_days,default_contact_start,default_contact_end,proactive_cooldown_hours,proactive_customer_daily_cap,proactive_daily_cap,operational_daily_cap,version,updated_at',
+      )
+      .eq('singleton', true)
+      .single();
+    return unwrap(result);
+  }
+
+  async updatePolicySettings(input: PolicySettingsInput, actor: string) {
+    const result = await this.db.rpc('update_communication_policy_settings', {
+      p_actor: actor,
+      p_expected_version: input.expectedVersion,
+      p_timezone: input.timezone,
+      p_days: input.contactDays,
+      p_start: input.contactStart,
+      p_end: input.contactEnd,
+      p_cooldown: input.proactiveCooldownHours,
+      p_customer_cap: input.proactiveCustomerDailyCap,
+      p_proactive_cap: input.proactiveDailyCap,
+      p_operational_cap: input.operationalDailyCap,
+    });
+    if (result.error?.code === 'P0001')
+      throw new HttpError(
+        409,
+        'VERSION_CONFLICT',
+        'Policy settings changed; reload before saving',
+      );
+    return unwrap(result);
   }
 
   async enqueue(events: WebhookEvent[]) {

@@ -10,6 +10,7 @@ import type { WhatsAppClient } from './client.ts';
 import { sendFailureCode } from './outcome.ts';
 import { parseWebhook, verifySignature } from './events.ts';
 import type { WhatsAppRepository } from './repository.ts';
+import { policySettingsInput } from './policy-settings.ts';
 
 const sendInput = z.discriminatedUnion('type', [
   z.strictObject({
@@ -164,6 +165,27 @@ export function createWhatsAppRoutes(options: WhatsAppRoutesOptions) {
         request.query.limit,
       );
       response.json(await db().operationalStatus(limit));
+    },
+  );
+
+  router.get(
+    '/admin/communication-policy',
+    requireStaff(options.authenticate, 'admin'),
+    async (_request, response) => {
+      response.json(await db().policySettings());
+    },
+  );
+  router.put(
+    '/admin/communication-policy',
+    requireStaff(options.authenticate, 'admin'),
+    async (request, response) => {
+      const input = validate(policySettingsInput, request.body);
+      response.json(
+        await db().updatePolicySettings(
+          input,
+          (response.locals.staff as StaffIdentity).userId,
+        ),
+      );
     },
   );
   router.post(
