@@ -37,6 +37,8 @@ export interface JsonGenerationRequest {
   systemInstruction: string;
   input: unknown;
   responseJsonSchema: unknown;
+  correction?: { code: string; path: string };
+  singleAttempt?: boolean;
 }
 export interface AiJsonClient {
   generate(request: JsonGenerationRequest): Promise<unknown>;
@@ -93,7 +95,12 @@ export class GeminiJsonClient implements AiJsonClient {
       Date.now() + 90_000,
       currentAiBudget()?.deadlineAt ?? Infinity,
     );
-    for (let attempt = 1; attempt <= this.attempts; attempt++) {
+    const maxAttempts = request.singleAttempt
+      ? 1
+      : request.task === 'reply'
+        ? Math.max(1, this.attempts - 1)
+        : this.attempts;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       const started = Date.now();
       const timeout = Math.min(this.timeoutMs, deadline - started);
       if (timeout <= 0) throw new AiProviderError('AI_TIMEOUT');
@@ -101,7 +108,11 @@ export class GeminiJsonClient implements AiJsonClient {
         const signal = currentAiBudget()?.signal;
         response = await this.generateContent({
           model: this.model,
-          contents: JSON.stringify({ task: request.task, data: request.input }),
+          contents: JSON.stringify({
+            task: request.task,
+            data: request.input,
+            correction: request.correction,
+          }),
           config: {
             systemInstruction: request.systemInstruction,
             responseMimeType: 'application/json',
@@ -155,7 +166,7 @@ export class GeminiJsonClient implements AiJsonClient {
               /abort|timeout|fetch|network|ECONNRESET|ETIMEDOUT|EAI_AGAIN/i.test(
                 `${error.name} ${error.message}`,
               );
-        if (transient && attempt < this.attempts) {
+        if (transient && attempt < maxAttempts) {
           const delay = Math.max(
             250 * 2 ** (attempt - 1) * (0.5 + Math.random()),
             retryAfterMs(error) ?? 0,
@@ -196,13 +207,29 @@ export class GeminiJsonClient implements AiJsonClient {
     try {
       rawText = response?.text;
     } catch {
+      createLogger()('warn', 'ai_validation_failed', {
+        operation: request.task,
+        code: 'RESPONSE_TEXT_UNAVAILABLE',
+        path: '$',
+      });
       throw new AiProviderError('AI_MALFORMED_RESPONSE');
     }
-    if (!rawText || rawText.length > 20000)
+    if (!rawText || rawText.length > 20000) {
+      createLogger()('warn', 'ai_validation_failed', {
+        operation: request.task,
+        code: rawText ? 'RESPONSE_TOO_LARGE' : 'RESPONSE_EMPTY',
+        path: '$',
+      });
       throw new AiProviderError('AI_MALFORMED_RESPONSE');
+    }
     try {
       return JSON.parse(rawText) as unknown;
     } catch {
+      createLogger()('warn', 'ai_validation_failed', {
+        operation: request.task,
+        code: 'JSON_INVALID',
+        path: '$',
+      });
       throw new AiProviderError('AI_MALFORMED_RESPONSE');
     }
   }

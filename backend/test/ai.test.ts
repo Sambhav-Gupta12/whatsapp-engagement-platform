@@ -122,6 +122,68 @@ describe('grounded AI service', () => {
       },
     ]);
   });
+
+  it('allows a contextual recommendation to repeat the customer budget', async () => {
+    context.conversation.mockResolvedValue({
+      ...baseConversation,
+      messages: [
+        {
+          ...baseConversation.messages[0]!,
+          body: 'My monthly budget is around 1000rs and I need advanced analytics.',
+        },
+      ],
+    });
+    knowledge.verified.mockResolvedValue([
+      {
+        ...article,
+        title: 'Advanced analytics plan',
+        body: 'The premium plan includes advanced analytics.',
+      },
+    ]);
+    client.generate.mockResolvedValue({
+      kind: 'answer',
+      language: 'en',
+      text: 'For your 1000rs budget and advanced analytics need, the premium plan includes advanced analytics.',
+      citationIds: [articleId],
+    });
+    const result = await service.draftReply(conversationId);
+    expect(result.kind).toBe('answer');
+    expect(client.generate).toHaveBeenCalledOnce();
+  });
+
+  it('corrects one recoverable schema failure with sanitized feedback', async () => {
+    client.generate
+      .mockResolvedValueOnce({
+        kind: 'answer',
+        language: 'en',
+        text: 'The price is 100 units.',
+      })
+      .mockResolvedValueOnce({
+        kind: 'answer',
+        language: 'en',
+        text: 'The price is 100 units.',
+        citationIds: [articleId],
+      });
+    expect((await service.draftReply(conversationId)).kind).toBe('answer');
+    expect(client.generate).toHaveBeenCalledTimes(2);
+    expect(client.generate.mock.calls[1]![0]).toMatchObject({
+      singleAttempt: true,
+      correction: { code: 'MISSING_FIELD', path: 'citationIds' },
+    });
+  });
+
+  it('rejects repeated invalid structured output after one correction', async () => {
+    client.generate.mockResolvedValue({
+      kind: 'answer',
+      language: 'en',
+      text: 'Unsupported price 999.',
+      citationIds: [articleId],
+    });
+    await expect(service.draftReply(conversationId)).rejects.toMatchObject({
+      code: 'AI_MALFORMED_RESPONSE',
+    });
+    expect(client.generate).toHaveBeenCalledTimes(2);
+  });
   it('hands conflicting verified facts to a person before generating a draft', async () => {
     knowledge.verified.mockResolvedValue([
       article,

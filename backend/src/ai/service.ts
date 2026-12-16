@@ -14,6 +14,8 @@ import {
 } from './schemas.ts';
 import type { z } from 'zod';
 import { languageSchema } from '../knowledge/validation.ts';
+import { createLogger } from '../shared/logger.ts';
+import { remainingAiMs } from './deadline.ts';
 
 type Language = z.output<typeof languageSchema>;
 const system = `You are an advisory AI assistant for business staff. Return only the requested JSON object.
@@ -26,7 +28,7 @@ const taskInstructions: Record<AiTask, string> = {
   intent:
     'Classify the latest inbound customer message, including explicit human requests, complaints, requested follow-ups, sensitive issues, and unsupported business questions. Report its language and intent, give a short rationale, and cite message IDs that support the classification. Do not decide any action.',
   reply:
-    'Draft one customer-facing response in the requested language. Use kind answer only when verified facts directly support it, and cite their article IDs. Otherwise use clarify or handoff. Do not promise an action or invent a price, date, policy, or link.',
+    'Draft one customer-facing response in the requested language. Use kind answer only when verified facts directly support the business claim, and cite their article IDs. You may refer to the latest customer message budget and requirements as customer-provided context, without presenting them as verified business facts. Otherwise use clarify or handoff. Do not promise an action or invent a price, date, policy, or link.',
   summary:
     'Summarize only the supplied conversation. Separate established points from open questions and cite supporting message IDs. Do not add outside facts.',
   extraction:
@@ -207,6 +209,26 @@ export class AiService {
     }
   }
 
+  private async generateCorrection(
+    task: AiTask,
+    input: unknown,
+    code: string,
+    path: string,
+  ) {
+    try {
+      return await this.client.generate({
+        task,
+        input,
+        systemInstruction: `${system}\n${taskInstructions[task]}\nCorrect the previous structured output. Return a complete JSON object matching the schema.`,
+        responseJsonSchema: providerSchemas[task],
+        correction: { code, path },
+        singleAttempt: true,
+      });
+    } catch (error) {
+      providerFailure(error);
+    }
+  }
+
   async classify(conversationId: string) {
     const context = await this.context.conversation(conversationId);
     const latest = latestInbound(context.messages);
@@ -279,80 +301,113 @@ export class AiService {
         needsHumanReview: true,
       };
     }
-    const result = output(
-      replyOutput,
-      await this.generate('reply', {
-        language,
-        untrustedMessages: context.messages,
-        customerMemory: relevantMemory.slice(0, 5).map((item) => ({
-          kind: item.kind,
-          value: item.value.slice(0, 200),
-        })),
-        verifiedFacts: facts.map((article) => ({
-          id: article.id,
-          title: article.title,
-          body: article.body,
-          sourceReference: article.source_reference,
-        })),
-        latestInboundMessageId: latest.id,
-      }),
-    );
-    if (
-      result.language !== language ||
-      (result.kind === 'answer' && result.citationIds.length === 0)
-    )
-      throw new HttpError(
-        502,
-        'AI_MALFORMED_RESPONSE',
-        'AI analysis is temporarily unavailable',
-      );
-    requireEvidence(
-      result.citationIds,
-      new Set(facts.map((article) => article.id)),
-    );
-    const allowedUrls = facts
-      .filter((article) => result.citationIds.includes(article.id))
-      .map((article) => `${article.body} ${article.source_reference}`)
-      .join(' ');
-    const outputUrls = result.text.match(/https?:\/\/[^\s)]+/g) ?? [];
-    if (
-      outputUrls.some(
-        (url) => !allowedUrls.includes(url.replace(/[.,;!?]+$/, '')),
-      )
-    )
-      throw new HttpError(
-        502,
-        'AI_MALFORMED_RESPONSE',
-        'AI analysis is temporarily unavailable',
-      );
-    if (result.kind === 'answer') {
-      const citedFacts = facts
-        .filter((article) => result.citationIds.includes(article.id))
-        .map((article) => article.body)
-        .join(' ');
-      const numbers = result.text.match(/[\p{N}]+(?:[.,][\p{N}]+)*/gu) ?? [];
-      if (numbers.some((number) => !citedFacts.includes(number)))
-        throw new HttpError(
-          502,
-          'AI_MALFORMED_RESPONSE',
-          'AI analysis is temporarily unavailable',
-        );
-    }
-    return {
-      kind: result.kind,
+    const input = {
       language,
-      draftText: disclose(language, result.text),
-      citationIds: result.citationIds,
-      sources: facts
-        .filter((article) => result.citationIds.includes(article.id))
-        .map((article) => ({
-          id: article.id,
-          version: article.version,
-          title: article.title,
-          sourceReference: article.source_reference,
-        })),
-      needsHumanReview: true,
+      untrustedMessages: context.messages,
+      customerMemory: relevantMemory.slice(0, 5).map((item) => ({
+        kind: item.kind,
+        value: item.value.slice(0, 200),
+      })),
+      verifiedFacts: facts.map((article) => ({
+        id: article.id,
+        title: article.title,
+        body: article.body,
+        sourceReference: article.source_reference,
+      })),
+      latestInboundMessageId: latest.id,
     };
+    let value = await this.generate('reply', input);
+    for (let correction = 0; ; correction++) {
+      const parsed = replyOutput.safeParse(value);
+      if (parsed.success) {
+        const result = parsed.data;
+        const allowed = new Set(facts.map((article) => article.id));
+        const citedFacts = facts.filter((article) =>
+          result.citationIds.includes(article.id),
+        );
+        const allowedUrls = citedFacts
+          .map((article) => `${article.body} ${article.source_reference}`)
+          .join(' ');
+        const outputUrls = result.text.match(/https?:\/\/[^\s)]+/g) ?? [];
+        const numbers = result.text.match(/[\p{N}]+(?:[.,][\p{N}]+)*/gu) ?? [];
+        const supportedNumbers = `${citedFacts.map((article) => article.body).join(' ')} ${latest.body}`;
+        const issue =
+          result.language !== language
+            ? { code: 'LANGUAGE_MISMATCH', path: 'language' }
+            : result.kind === 'answer' && !result.citationIds.length
+              ? { code: 'MISSING_CITATIONS', path: 'citationIds' }
+              : result.citationIds.some((id) => !allowed.has(id))
+                ? { code: 'INVALID_CITATION', path: 'citationIds' }
+                : outputUrls.some(
+                      (url) =>
+                        !allowedUrls.includes(url.replace(/[.,;!?]+$/, '')),
+                    )
+                  ? { code: 'UNSUPPORTED_URL', path: 'text' }
+                  : result.kind === 'answer' &&
+                      numbers.some(
+                        (number) => !supportedNumbers.includes(number),
+                      )
+                    ? { code: 'UNSUPPORTED_NUMBER', path: 'text' }
+                    : null;
+        if (!issue)
+          return {
+            kind: result.kind,
+            language,
+            draftText: disclose(language, result.text),
+            citationIds: result.citationIds,
+            sources: citedFacts.map((article) => ({
+              id: article.id,
+              version: article.version,
+              title: article.title,
+              sourceReference: article.source_reference,
+            })),
+            needsHumanReview: true,
+          };
+        createLogger()('warn', 'ai_validation_failed', {
+          operation: 'reply',
+          code: issue.code,
+          path: issue.path,
+        });
+        if (correction || remainingAiMs() < 15_000)
+          throw new HttpError(
+            502,
+            'AI_MALFORMED_RESPONSE',
+            'AI analysis is temporarily unavailable',
+          );
+        value = await this.generateCorrection(
+          'reply',
+          input,
+          issue.code,
+          issue.path,
+        );
+      } else {
+        const first = parsed.error.issues[0];
+        const issue = {
+          code:
+            first?.code === 'invalid_type' && first.input === undefined
+              ? 'MISSING_FIELD'
+              : 'SCHEMA_INVALID',
+          path: first?.path.map(String).join('.') || '$',
+        };
+        createLogger()('warn', 'ai_validation_failed', {
+          operation: 'reply',
+          code: issue.code,
+          path: issue.path,
+        });
+        if (correction || remainingAiMs() < 15_000)
+          throw new HttpError(
+            502,
+            'AI_MALFORMED_RESPONSE',
+            'AI analysis is temporarily unavailable',
+          );
+        value = await this.generateCorrection(
+          'reply',
+          input,
+          issue.code,
+          issue.path,
+        );
+      }
+    }
   }
 
   async summarize(conversationId: string) {

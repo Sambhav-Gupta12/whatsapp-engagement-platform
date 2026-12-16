@@ -1,5 +1,12 @@
 # Project progress
 
+## Phase 10C — structured AI output reliability (2026-12-17)
+
+- Traced successful Gemini HTTP responses through JSON parsing, strict Zod draft validation, citation checks, URL checks, and numeric grounding. The supplied live logs do not expose the rejected draft, so its exact failed field cannot be established. A confirmed application inconsistency rejected contextual answers that repeated the customer's own budget because numeric grounding checked cited articles only.
+- Draft guidance and validation now permit numbers from the latest inbound customer message as customer context while retaining verified article citations for answers and rejecting unsupported citations, URLs, and other numbers. One corrective generation is allowed for reply schema or evidence failures when at least 15 seconds remain; it uses one provider attempt and sanitized error code/path feedback. The initial reply provider retry ceiling reserves this attempt within the previous three-attempt cap. Repeated failure still raises `AI_MALFORMED_RESPONSE` and engagement hands off.
+- Added safe parsing and validation diagnostics. No raw response, message, prompt, or credential is logged. Mocked regressions cover contextual budget, correction success, repeated failure, invalid citation, malformed JSON, optional extraction degradation, and existing deadline/retry behavior.
+- Verification: backend 176 tests across 21 files, typecheck, lint, format check, build, and `git diff --check` passed. No live provider call, message, hosted change, migration, environment edit, commit, or push.
+
 ## Phase 10C — reactive communication policy correction (2026-12-17)
 
 - Removed legacy all-outbound customer cap and campaign cooldown from engagement reply planning; greetings and grounded answers now use the same reactive eligibility path. Proactive database dispatch limits remain unchanged.
