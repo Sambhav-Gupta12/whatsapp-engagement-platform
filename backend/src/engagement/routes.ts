@@ -4,6 +4,7 @@ import { requireStaff } from '../auth/middleware.ts';
 import type { StaffAuthenticator } from '../auth/staff.ts';
 import { HttpError } from '../shared/errors.ts';
 import { validate } from '../shared/validation.ts';
+import { actorRateLimit } from '../shared/rate-limit.ts';
 import type { EngagementRepository } from './repository.ts';
 import type { EngagementService } from './service.ts';
 
@@ -15,6 +16,7 @@ export function createEngagementRoutes(
   service?: EngagementService,
 ) {
   const router = Router();
+  const engagementLimit = actorRateLimit(10);
   const db = () => {
     if (!repository)
       throw new HttpError(
@@ -36,6 +38,7 @@ export function createEngagementRoutes(
   router.post(
     '/engagement/conversations/:id/process',
     requireStaff(authenticate, 'admin', 'agent'),
+    engagementLimit,
     async (request, response) => {
       validate(empty, request.body);
       response.json(await engine().process(validate(id, request.params.id)));
@@ -44,6 +47,7 @@ export function createEngagementRoutes(
   router.post(
     '/engagement/conversations/:id/memory/refresh',
     requireStaff(authenticate, 'admin', 'agent'),
+    engagementLimit,
     async (request, response) => {
       validate(empty, request.body);
       response.json(

@@ -7,7 +7,12 @@ export const campaignInput = z.strictObject({
   parameterMap: z
     .record(
       z.string().regex(/^[1-9][0-9]*$/),
-      z.enum(['display_name', 'phone_e164']),
+      z.enum([
+        'display_name',
+        'phone_e164',
+        'current_interest',
+        'current_requirement',
+      ]),
     )
     .default({}),
   relevanceTopic: z
@@ -30,3 +35,28 @@ export const campaignList = z.strictObject({
 });
 
 export const campaignId = z.uuid();
+
+const dailyTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const recurringInput = z.strictObject({
+  name: z.string().trim().min(1).max(120),
+  segmentId: z.uuid(),
+  templateId: z.uuid(),
+  parameterMap: campaignInput.shape.parameterMap,
+  relevanceTopic: campaignInput.shape.relevanceTopic,
+  dailyTime,
+  timezone: z
+    .string()
+    .trim()
+    .min(2)
+    .max(80)
+    .regex(/^[A-Za-z_+-]+(?:\/[A-Za-z_+-]+)*$/),
+  maxRecipients: z.number().int().min(1).max(5000).default(500),
+  startDate: z.iso.date().nullable().optional(),
+  endDate: z.iso.date().nullable().optional(),
+});
+export const recurringUpdate = recurringInput.extend({
+  expectedVersion: z.number().int().positive(),
+});
+export const recurringStatus = z.strictObject({
+  expectedVersion: z.number().int().positive(),
+});

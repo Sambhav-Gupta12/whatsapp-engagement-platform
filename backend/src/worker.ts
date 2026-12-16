@@ -1,6 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { readEnvironment } from './config/env.ts';
 import { createLogger } from './shared/logger.ts';
+import { pollFair } from './shared/fair-poller.ts';
 import { createWhatsAppRepository } from './whatsapp/repository.ts';
 import { createCampaignRepository } from './campaigns/repository.ts';
 import { dispatchCampaignJob } from './campaigns/dispatch.ts';
@@ -88,7 +89,11 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 let pollOffset = 0;
 while (!stopping) {
   try {
-    await repository.sweepStaleReservations();
+    try {
+      await repository.sweepStaleReservations();
+    } catch {
+      log('warn', 'whatsapp.reservation_sweep.unavailable');
+    }
     const polls = [
       async () => {
         const job = await repository.claim();
@@ -128,6 +133,15 @@ while (!stopping) {
               env.ENGAGEMENT_AUTO_REPLY_ENABLED === 'true',
             )
           : false,
+      async () => {
+        if (!env.WHATSAPP_PHONE_NUMBER_ID) return false;
+        const result = await campaigns.generateDue(
+          env.WHATSAPP_MODE,
+          env.WHATSAPP_PHONE_NUMBER_ID,
+          env.WHATSAPP_BUSINESS_ACCOUNT_ID,
+        );
+        return result !== null;
+      },
       async () =>
         dispatchCampaignJob(
           campaigns,
@@ -147,16 +161,11 @@ while (!stopping) {
             )
           : false,
     ];
-    let handled = false;
-    for (let n = 0; n < polls.length; n++) {
-      const index = (pollOffset + n) % polls.length;
-      if (await polls[index]!()) {
-        pollOffset = (index + 1) % polls.length;
-        handled = true;
-        break;
-      }
-    }
-    if (!handled) await delay(1000);
+    const result = await pollFair(polls, pollOffset, () =>
+      log('error', 'whatsapp.worker.poll_failed'),
+    );
+    pollOffset = result.nextOffset;
+    if (!result.handled) await delay(1000);
   } catch {
     log('error', 'whatsapp.worker.unavailable');
     await delay(5000);

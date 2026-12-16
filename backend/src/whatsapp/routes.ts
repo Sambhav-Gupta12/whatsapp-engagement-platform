@@ -5,6 +5,7 @@ import { requireStaff } from '../auth/middleware.ts';
 import type { StaffAuthenticator, StaffIdentity } from '../auth/staff.ts';
 import { HttpError } from '../shared/errors.ts';
 import { validate } from '../shared/validation.ts';
+import { actorRateLimit } from '../shared/rate-limit.ts';
 import type { WhatsAppClient } from './client.ts';
 import { sendFailureCode } from './outcome.ts';
 import { parseWebhook, verifySignature } from './events.ts';
@@ -37,6 +38,7 @@ interface WhatsAppRoutesOptions {
 
 export function createWhatsAppRoutes(options: WhatsAppRoutesOptions) {
   const router = Router();
+  const outboundLimit = actorRateLimit(20);
   const reconciliationInput = z.strictObject({
     resolution: z.enum(['accepted', 'rejected']),
     providerMessageId: z.string().trim().min(1).max(255).optional(),
@@ -137,6 +139,17 @@ export function createWhatsAppRoutes(options: WhatsAppRoutesOptions) {
       response.json({ items: await db().unresolved() });
     },
   );
+  router.get(
+    '/admin/operations',
+    requireStaff(options.authenticate, 'admin'),
+    async (request, response) => {
+      const limit = validate(
+        z.coerce.number().int().min(1).max(100).default(50),
+        request.query.limit,
+      );
+      response.json(await db().operationalStatus(limit));
+    },
+  );
   router.post(
     '/whatsapp/outcomes/:id/reconcile',
     requireStaff(options.authenticate, 'admin'),
@@ -156,6 +169,7 @@ export function createWhatsAppRoutes(options: WhatsAppRoutesOptions) {
   router.post(
     '/whatsapp/messages',
     requireStaff(options.authenticate, 'admin', 'agent'),
+    outboundLimit,
     async (request, response) => {
       if (!options.phoneNumberId)
         throw new HttpError(

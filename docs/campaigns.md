@@ -1,5 +1,13 @@
 # Campaigns and scheduling (Phase 4)
 
+## Phase 7.5I daily recurring campaigns
+
+Admins can create, list, read, replace, pause, resume, disable, and inspect occurrences under `/api/v1/campaigns/recurring`. A configuration stores a daily `HH:mm` time, IANA timezone, active segment, approved marketing template, optional relevance topic, parameter map, date bounds, and `maxRecipients` (default 500, maximum 5000). Updates and state changes require `expectedVersion`. The worker atomically generates at most one campaign per configuration and local date. It allows one run within two hours of the due time; older missed runs are recorded and skipped, with the next run moved to the future. Pausing prevents generation; resuming calculates the next future local time. Disabling is terminal. The existing campaign recipient jobs still recheck policy at dispatch.
+
+Selection is limited to current eligible members of the configured segment and available reservation capacity. It orders least recently contacted customers first with customer ID as a tie-breaker. Consent, mode, marketing restrictions, human ownership, relevance, contact hours, cooldown, frequency, and capacity are checked at selection and again at dispatch. The maximum is a ceiling, not a delivery promise. Only the configured approved template language is used; automatic language-variant selection is deferred.
+
+`parameterMap` now also accepts `current_interest` and `current_requirement`. They resolve to short, active, positive structured-memory subjects at reservation time. Raw customer messages, budgets, and arbitrary AI text are not used. A missing required value skips that recipient with `PERSONALIZATION_UNAVAILABLE`. The resolved components and template definition remain in the immutable message snapshot. Migrations: `20261216000800_recurring_campaigns.sql` and `20261216000900_operational_visibility.sql`.
+
 Campaign routes require an active admin bearer token. The worker uses the server-only Supabase secret key. Campaigns use approved **marketing** templates synced from Meta and a static segment. Drafts can be edited or deleted; a scheduled campaign snapshots current segment membership into recipients and durable jobs.
 
 ## API

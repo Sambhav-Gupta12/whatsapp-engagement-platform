@@ -142,6 +142,12 @@ export class WhatsAppRepository {
     ) as number;
   }
 
+  async operationalStatus(limit: number) {
+    return unwrap(
+      await this.db.rpc('get_operational_status', { p_limit: limit }),
+    );
+  }
+
   async reconcile(input: {
     messageId: string;
     actor: string;

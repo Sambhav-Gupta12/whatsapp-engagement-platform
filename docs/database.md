@@ -1,5 +1,9 @@
 # Phase 1 database and authentication
 
+## Phase 7.5 migration sequence
+
+Apply the existing foundation and feature migrations in timestamp order, followed by `20261216000100` through `20261216000900`. The final additions are `20261216000800_recurring_campaigns.sql` for daily configurations, occurrence links, run events, and structured-memory template parameters, then `20261216000900_operational_visibility.sql` for the bounded admin queue read model. The new `supabase/tests/run-phase7-5ijk.mjs` applies the full chain to disposable embedded PostgreSQL. Previously applied migrations and historical records are preserved.
+
 The migration in [supabase/migrations](../supabase/migrations) creates the application's PostgreSQL tables. Apply it through Supabase migration tooling to a development database first. Supabase Auth owns identity and credential storage.
 
 ## Schema

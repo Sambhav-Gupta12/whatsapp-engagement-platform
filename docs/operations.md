@@ -1,0 +1,7 @@
+# Worker operations
+
+Build in `backend` with `npm run build`, then start the API with `npm start` and the separate PostgreSQL worker with `npm run worker`. The worker polls webhook, engagement, autonomous reply, campaign, follow-up, and recurring generation work in a rotating order. A failed poll category is logged with a stable event code; other categories continue. PostgreSQL claims and lease tokens guard retries, and reserved uncertain sends are never automatically submitted again.
+
+`GET /api/v1/admin/operations` is admin-only and returns a bounded status view: job counts by type and status, up to 100 pending/running/failed jobs, oldest pending age, expired leases, deferred jobs, uncertain sends, last job update, due recurring configurations, and recent recurring run outcomes. Job payloads and raw provider or customer content are excluded. Admin reconciliation remains at `/api/v1/whatsapp/outcomes/uncertain` and `/api/v1/whatsapp/outcomes/:id/reconcile`.
+
+AI, engagement, outbound, and campaign mutations use authenticated actor limits. These counters are process-local; multiple API instances do not share a limit. Worker jobs and signed webhook retries are not rate limited. Existing job `last_error_code`, campaign recipient `outcome_code`, engagement decision reason codes, message submission outcome, handoff rows, and recurring run events retain structured evidence without logging raw messages.

@@ -2,9 +2,34 @@
 
 Read CONTEXT.md for project requirements and the roadmap.
 
+## Phase 7.5I — Implemented (2026-12-16)
+
+- Added admin-controlled daily recurring configurations and customer-local-date occurrence uniqueness. The worker creates one bounded occurrence using eligible current segment members, least-recently-contacted ordering, existing campaign recipient jobs, and dispatch-time policy revalidation. Missed runs older than two hours skip to the next future local time with an audit event. Resolved positive interest and requirement subjects can fill approved template parameters; missing values suppress a recipient. Per-recipient snapshots remain immutable.
+- Migration: `20261216000800_recurring_campaigns.sql`. Focused full-chain embedded SQL suite passed occurrence creation, local time, target ceiling, fewer eligible recipients, consent, late negative-interest suppression, fair ordering, pause/resume/disable, missed-run skip, missing-parameter suppression, personalization, and snapshots.
+
+## Phase 7.5J — Implemented (2026-12-16)
+
+- Kept rotating six-category worker polling and isolated category failures so another queue continues. Added admin-only bounded job and recurrence status, sanitized error codes, and actor-based process-local limits for AI, engagement, direct/manual outbound, and campaign mutations. Existing jobs, decisions, message outcomes, handoffs, and recipient rows retain durable evidence.
+- Migration: `20261216000900_operational_visibility.sql`. Focused backend tests passed protected operations, rate-limit isolation, and saturated/failing queue fairness. Embedded SQL passed restrictive operations grant and sanitized output.
+
+## Phase 7.5K — Implemented (2026-12-16)
+
+- Added final full-chain embedded SQL journeys from deduplicated webhook event through engagement decision to one mock autonomous reply and immutable snapshot, and from another inbound event to one evidence-linked lead. The recurring integration suite covers occurrence and dispatch behavior; earlier SQL suites cover follow-ups, opt-outs, handoffs, policy, attribution, lease recovery, and synthetic 500-recipient scheduling. No real provider request is used.
+- New suites: `supabase/tests/phase7-5i.sql`, `phase7-5ijk.sql`, `phase7-5k.sql`, and `run-phase7-5ijk.mjs`. Focused SQL suite and four new backend API/fairness tests passed during implementation.
+
+### Final consolidated verification
+
+- In `backend`, `npm test` passed **139 tests across 15 files**. `npm run typecheck`, `npm run lint`, `npm run format:check`, and `npm run build` passed.
+- All **11** embedded SQL runners passed: Phase 4, 5, 6, 7, 7.5A, B, C, D, E, F/G/H, and I/J/K. The new runner applied the complete migration chain through `20261216000900_operational_visibility.sql` and exercised recurring selection, operational output, and webhook-to-reply/lead journeys. The first consolidated I/J/K run found a synthetic webhook timestamp rounded into the future; the fixture was corrected and that affected suite passed. No implementation check remains failed.
+- `git diff --check` passed. No hosted Supabase migration, genuine multi-connection test, real Meta/Gemini call, live send, commit, or push occurred.
+
+### Remaining verification limits
+
+- Hosted Supabase, genuine multi-connection races, live WhatsApp/Gemini behavior, and measured provider throughput remain unverified. Phase 8 KPI endpoints, frontend, and deployment are not part of Phase 7.5.
+
 ## Revised Phase 7.5 roadmap
 
-- Batches 7.5A–E remain complete. Consolidated Part 1 covers 7.5F, 7.5G, and 7.5H in order. Part 2 remains 7.5I, 7.5J, and 7.5K; original identifiers are retained for traceability.
+- Batches 7.5A–E and consolidated Part 1 (F/G/H) and Part 2 (I/J/K) are implemented. Original identifiers are retained for traceability. Phase 8 analytics remains next.
 
 ## Phase 7.5F — Implemented (2026-12-16)
 
@@ -41,7 +66,7 @@ Read CONTEXT.md for project requirements and the roadmap.
 
 ### Remaining limits
 
-- Provider requests already in flight cannot be recalled after a policy change. Ambiguous submissions without a provider ID require human reconciliation. Embedded PostgreSQL tests do not establish hosted Supabase or genuine multi-connection behavior. Part 2 (7.5I/J/K) remains pending.
+- Provider requests already in flight cannot be recalled after a policy change. Ambiguous submissions without a provider ID require human reconciliation. Embedded PostgreSQL tests do not establish hosted Supabase or genuine multi-connection behavior. Part 2 completion is recorded above.
 
 ## Phase 7.5E — Implemented (2026-12-16)
 

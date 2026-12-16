@@ -1,5 +1,11 @@
 # Backend endpoint quick reference
 
+## Phase 7.5I/J additions
+
+- Admin recurring campaigns: `GET` and `POST /campaigns/recurring`; `GET` and `PUT /campaigns/recurring/:id`; `POST /campaigns/recurring/:id/{pause|resume|disable}`; `GET /campaigns/recurring/:id/occurrences`. Create and replace use `name`, `segmentId`, `templateId`, `parameterMap`, optional `relevanceTopic`, `dailyTime` (`HH:mm`), `timezone`, optional `maxRecipients` (default 500), optional `startDate` and `endDate`. Replace and state changes require `expectedVersion`.
+- Admin operations: `GET /admin/operations?limit=50` (limit 1–100). Returns bounded job status, sanitized reason codes, expired and deferred counts, uncertain sends, and recent recurring outcomes. It excludes message text and webhook payloads.
+- Expensive AI and engagement mutation routes allow 12 and 10 requests per staff actor per minute, respectively. Direct and manual outbound routes and campaign mutations allow 20. Excess requests return HTTP 429 with `RATE_LIMITED` and `Retry-After`. Public webhook intake is unaffected.
+
 ## Phase 7.5F admin reconciliation
 
 - `GET /api/v1/whatsapp/outcomes/uncertain` lists up to 50 unresolved outbound reservations without message body.

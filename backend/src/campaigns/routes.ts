@@ -3,12 +3,16 @@ import { requireStaff } from '../auth/middleware.ts';
 import type { StaffAuthenticator, StaffIdentity } from '../auth/staff.ts';
 import { HttpError } from '../shared/errors.ts';
 import { validate } from '../shared/validation.ts';
+import { actorRateLimit } from '../shared/rate-limit.ts';
 import type { CampaignRepository } from './repository.ts';
 import {
   campaignId,
   campaignInput,
   campaignList,
   campaignSchedule,
+  recurringInput,
+  recurringUpdate,
+  recurringStatus,
 } from './validation.ts';
 
 interface Options {
@@ -23,6 +27,7 @@ interface Options {
 
 export function createCampaignRoutes(options: Options) {
   const router = Router();
+  const campaignLimit = actorRateLimit(20);
   const db = () => {
     if (!options.repository)
       throw new HttpError(
@@ -42,9 +47,79 @@ export function createCampaignRoutes(options: Options) {
       response.json(await db().list(list(request.query)));
     },
   );
+  router.get(
+    '/campaigns/recurring',
+    requireStaff(options.authenticate, 'admin'),
+    async (request, response) =>
+      response.json(await db().recurringList(list(request.query))),
+  );
+  router.post(
+    '/campaigns/recurring',
+    requireStaff(options.authenticate, 'admin'),
+    campaignLimit,
+    async (request, response) => {
+      const input = validate(recurringInput, request.body);
+      const actor = (response.locals.staff as StaffIdentity).userId;
+      response.status(201).json(await db().saveRecurring(input, actor));
+    },
+  );
+  router.get(
+    '/campaigns/recurring/:id',
+    requireStaff(options.authenticate, 'admin'),
+    async (request, response) =>
+      response.json(await db().recurringGet(id(request.params.id))),
+  );
+  router.put(
+    '/campaigns/recurring/:id',
+    requireStaff(options.authenticate, 'admin'),
+    campaignLimit,
+    async (request, response) => {
+      const input = validate(recurringUpdate, request.body);
+      const actor = (response.locals.staff as StaffIdentity).userId;
+      response.json(
+        await db().saveRecurring(
+          input,
+          actor,
+          id(request.params.id),
+          input.expectedVersion,
+        ),
+      );
+    },
+  );
+  router.get(
+    '/campaigns/recurring/:id/occurrences',
+    requireStaff(options.authenticate, 'admin'),
+    async (request, response) =>
+      response.json(
+        await db().recurringOccurrences(
+          id(request.params.id),
+          list(request.query),
+        ),
+      ),
+  );
+  for (const action of ['pause', 'resume', 'disable'] as const) {
+    router.post(
+      `/campaigns/recurring/:id/${action}`,
+      requireStaff(options.authenticate, 'admin'),
+      campaignLimit,
+      async (request, response) => {
+        const input = validate(recurringStatus, request.body);
+        const actor = (response.locals.staff as StaffIdentity).userId;
+        response.json(
+          await db().recurringStatus(
+            id(request.params.id),
+            action,
+            actor,
+            input.expectedVersion,
+          ),
+        );
+      },
+    );
+  }
   router.post(
     '/campaigns',
     requireStaff(options.authenticate, 'admin'),
+    campaignLimit,
     async (request, response) => {
       const input = validate(campaignInput, request.body);
       const staff = response.locals.staff as StaffIdentity;
@@ -62,6 +137,7 @@ export function createCampaignRoutes(options: Options) {
   router.put(
     '/campaigns/:id',
     requireStaff(options.authenticate, 'admin'),
+    campaignLimit,
     async (request, response) => {
       const input = validate(campaignInput, request.body);
       const staff = response.locals.staff as StaffIdentity;
@@ -106,6 +182,7 @@ export function createCampaignRoutes(options: Options) {
   router.post(
     '/campaigns/:id/schedule',
     requireStaff(options.authenticate, 'admin'),
+    campaignLimit,
     async (request, response) => {
       if (!options.phoneNumberId)
         throw new HttpError(

@@ -4,6 +4,7 @@ import { requireStaff } from '../auth/middleware.ts';
 import type { StaffAuthenticator, StaffIdentity } from '../auth/staff.ts';
 import { HttpError } from '../shared/errors.ts';
 import { validate } from '../shared/validation.ts';
+import { actorRateLimit } from '../shared/rate-limit.ts';
 import type { WhatsAppClient } from '../whatsapp/client.ts';
 import { sendFailureCode } from '../whatsapp/outcome.ts';
 import type { WhatsAppRepository } from '../whatsapp/repository.ts';
@@ -30,6 +31,7 @@ interface Options {
 
 export function createConversationRoutes(options: Options) {
   const router = Router();
+  const outboundLimit = actorRateLimit(20);
   const db = () => {
     if (!options.repository)
       throw new HttpError(
@@ -172,6 +174,7 @@ export function createConversationRoutes(options: Options) {
   router.post(
     '/conversations/:id/replies',
     requireStaff(options.authenticate, 'admin', 'agent'),
+    outboundLimit,
     async (request, response) => {
       const repository = sender();
       const conversationId = id(request.params.id);

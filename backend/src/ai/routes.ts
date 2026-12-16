@@ -4,6 +4,7 @@ import { requireStaff } from '../auth/middleware.ts';
 import type { StaffAuthenticator } from '../auth/staff.ts';
 import { HttpError } from '../shared/errors.ts';
 import { validate } from '../shared/validation.ts';
+import { actorRateLimit } from '../shared/rate-limit.ts';
 import type { AiService } from './service.ts';
 
 const emptyBody = z.strictObject({}).optional();
@@ -14,6 +15,7 @@ export function createAiRoutes(
   service?: AiService,
 ) {
   const router = Router();
+  const aiLimit = actorRateLimit(12);
   const ai = () => {
     if (!service)
       throw new HttpError(
@@ -32,6 +34,7 @@ export function createAiRoutes(
     router.post(
       `/ai/conversations/:id/${path}`,
       requireStaff(authenticate, 'admin', 'agent'),
+      aiLimit,
       async (request, response) => {
         validate(emptyBody, request.body);
         response.json(
@@ -43,6 +46,7 @@ export function createAiRoutes(
   router.post(
     '/ai/leads/:id/qualification',
     requireStaff(authenticate, 'admin', 'agent'),
+    aiLimit,
     async (request, response) => {
       validate(emptyBody, request.body);
       response.json(await ai().qualify(validate(idSchema, request.params.id)));

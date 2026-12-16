@@ -1,6 +1,6 @@
 # WhatsApp Customer Engagement and Lead Management
 
-An internship evaluation project for WhatsApp outreach, conversations, and lead management. Phases 0 and 1 provide the backend, database, and staff authentication foundations.
+An internship evaluation backend for targeted WhatsApp outreach, signed inbound handling, grounded assistant replies, follow-ups, and evidence-backed leads. Phase 7.5 adds daily recurring campaigns, mockable provider dispatch, and protected operational status. Phase 8 analytics and Phase 9 frontend remain pending.
 
 ## Setup
 
@@ -34,7 +34,7 @@ npm run build
 npm start
 ```
 
-After building, run `npm run worker` with Supabase configured to process persistent WhatsApp webhook jobs.
+After building, run `npm run worker` with Supabase configured. The worker processes signed webhook jobs, automatic engagement, autonomous replies, campaign sends, follow-ups, and due recurring campaigns. Mock messaging is the default. `ENGAGEMENT_AUTO_PROCESS_ENABLED` and `ENGAGEMENT_AUTO_REPLY_ENABLED` are independent and default off. Recurring schedules live in PostgreSQL and need no new environment flag.
 
 `backend/src/app.ts` constructs the Express app for the server and tests. `backend/src/server.ts` owns the HTTP listener. The frontend directory is reserved for Phase 9.
 
@@ -42,4 +42,4 @@ See [Database and authentication](docs/database.md) for Supabase setup, role pro
 
 See [Customer API](docs/customers.md) for the Phase 2 endpoints, CSV format, consent rules, and examples.
 
-See [WhatsApp Cloud API and webhooks](docs/whatsapp.md) for the Phase 3 configuration, outbound policy, webhook endpoints, and worker behavior.
+See [WhatsApp Cloud API and webhooks](docs/whatsapp.md), [campaigns](docs/campaigns.md), [operations](docs/operations.md), and [KPI data sources](docs/kpi-data-sources.md) for the current backend contracts and limits.

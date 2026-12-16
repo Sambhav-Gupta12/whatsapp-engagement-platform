@@ -1,7 +1,11 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { HttpError } from '../shared/errors.ts';
 import type { z } from 'zod';
-import type { campaignInput, campaignList } from './validation.ts';
+import type {
+  campaignInput,
+  campaignList,
+  recurringInput,
+} from './validation.ts';
 
 function unwrap<T>(result: { data: T; error: { code?: string } | null }): T {
   if (result.error) {
@@ -49,6 +53,104 @@ export class CampaignRepository {
   private readonly db: SupabaseClient;
   constructor(db: SupabaseClient) {
     this.db = db;
+  }
+
+  async saveRecurring(
+    input: z.output<typeof recurringInput>,
+    actor: string,
+    id?: string,
+    expectedVersion?: number,
+  ) {
+    return unwrap(
+      await this.db.rpc('save_recurring_campaign', {
+        p_id: id ?? null,
+        p_name: input.name,
+        p_segment_id: input.segmentId,
+        p_template_id: input.templateId,
+        p_parameter_map: input.parameterMap,
+        p_relevance_topic: input.relevanceTopic ?? null,
+        p_daily_time: input.dailyTime,
+        p_timezone: input.timezone,
+        p_max_recipients: input.maxRecipients,
+        p_start_date: input.startDate ?? null,
+        p_end_date: input.endDate ?? null,
+        p_actor: actor,
+        p_expected_version: expectedVersion ?? null,
+      }),
+    );
+  }
+
+  async recurringList(input: z.output<typeof campaignList>) {
+    const start = (input.page - 1) * input.pageSize;
+    const result = await this.db
+      .from('recurring_campaigns')
+      .select(
+        'id,name,status,segment_id,template_id,daily_time,timezone,max_recipients,next_run_at,last_run_at,version',
+        { count: 'exact' },
+      )
+      .order('created_at', { ascending: false })
+      .range(start, start + input.pageSize - 1);
+    if (result.error) unwrap(result);
+    return { items: result.data ?? [], total: result.count ?? 0 };
+  }
+
+  async recurringGet(id: string) {
+    const result = unwrap(
+      await this.db
+        .from('recurring_campaigns')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle(),
+    );
+    if (!result)
+      throw new HttpError(404, 'NOT_FOUND', 'Recurring campaign not found');
+    return result;
+  }
+
+  async recurringOccurrences(id: string, input: z.output<typeof campaignList>) {
+    await this.recurringGet(id);
+    const start = (input.page - 1) * input.pageSize;
+    const result = await this.db
+      .from('campaigns')
+      .select(
+        'id,name,status,occurrence_local_date,recurrence_outcome_code,scheduled_at,started_at,finished_at',
+        { count: 'exact' },
+      )
+      .eq('recurring_campaign_id', id)
+      .order('occurrence_local_date', { ascending: false })
+      .range(start, start + input.pageSize - 1);
+    if (result.error) unwrap(result);
+    return { items: result.data ?? [], total: result.count ?? 0 };
+  }
+
+  async recurringStatus(
+    id: string,
+    action: 'pause' | 'resume' | 'disable',
+    actor: string,
+    expectedVersion: number,
+  ) {
+    return unwrap(
+      await this.db.rpc('change_recurring_campaign_status', {
+        p_id: id,
+        p_action: action,
+        p_actor: actor,
+        p_expected_version: expectedVersion,
+      }),
+    );
+  }
+
+  async generateDue(
+    mode: 'mock' | 'live',
+    phoneNumberId: string,
+    businessAccountId?: string,
+  ) {
+    return unwrap(
+      await this.db.rpc('generate_due_recurring_campaign', {
+        p_mode: mode,
+        p_phone_number_id: phoneNumberId,
+        p_business_account_id: businessAccountId ?? null,
+      }),
+    ) as { action: string } | null;
   }
 
   async save(
