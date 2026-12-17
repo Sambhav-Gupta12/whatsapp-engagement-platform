@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { apiRequest, ApiError } from "./api";
 import { useAuth } from "./auth";
@@ -72,7 +72,7 @@ export function InboxPage() {
     ...(uuid.test(customer) && { customerId: customer }),
     ...(unread && { unreadOnly: "true" }),
   };
-  const list = useList<Conversation>("/conversations", params);
+  const list = useList<Conversation>("/conversations", params, true, 5000);
   const active = id || list.data?.items[0]?.id;
   return (
     <>
@@ -204,33 +204,68 @@ function ConversationWorkspace({
   onView: (view: "list" | "conversation" | "context") => void;
 }) {
   const { staff } = useAuth();
-  const detail = useRecord<Conversation>(`/conversations/${id}`);
+  const detail = useRecord<Conversation>(
+    `/conversations/${id}`,
+    true,
+    undefined,
+    4000,
+  );
   const customerId = detail.data?.customer_id;
   const customer = useRecord<{ customer: Row }>(
     `/customers/${customerId}`,
     !!customerId,
+    undefined,
+    15000,
   );
   const restrictions = useRecord<{ restrictions: Row[] }>(
     `/customers/${customerId}/marketing-restrictions`,
     !!customerId,
+    undefined,
+    15000,
   );
   const memories = useRecord<Row[]>(
     `/engagement/customers/${customerId}/memories`,
     !!customerId,
+    undefined,
+    15000,
   );
   const leads = useList<Row>(
     "/leads",
     { page: 1, pageSize: 10, ...(customerId && { customerId }) },
     !!customerId,
+    15000,
   );
   const decisions = useRecord<Row[]>(
     `/engagement/conversations/${id}/decisions`,
+    true,
+    undefined,
+    15000,
   );
   const [page, setPage] = useState(1);
-  const messages = useList<Message>(`/conversations/${id}/messages`, {
-    page,
-    pageSize: 30,
-  });
+  const messages = useList<Message>(
+    `/conversations/${id}/messages`,
+    {
+      page,
+      pageSize: 30,
+    },
+    true,
+    4000,
+  );
+  const historyRef = useRef<HTMLDivElement>(null);
+  const nearLatest = useRef(true);
+  const lastNewest = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    const element = historyRef.current;
+    const newest = messages.data?.items[0]?.id;
+    if (!element || !newest || page !== 1) return;
+    if (
+      lastNewest.current &&
+      lastNewest.current !== newest &&
+      nearLatest.current
+    )
+      element.scrollTop = element.scrollHeight;
+    lastNewest.current = newest;
+  }, [messages.data, page]);
   const action = useAction([
     `/conversations/${id}`,
     "/conversations",
@@ -416,7 +451,18 @@ function ConversationWorkspace({
             </div>
           )}
           <Notice action={action} />
-          <div className="messages">
+          <div
+            className="messages"
+            ref={historyRef}
+            onScroll={(event) => {
+              const element = event.currentTarget;
+              nearLatest.current =
+                element.scrollHeight -
+                  element.scrollTop -
+                  element.clientHeight <
+                100;
+            }}
+          >
             <State query={messages}>
               {messages.data?.items.length ? (
                 [...messages.data.items].reverse().map((m) => (

@@ -1,3 +1,4 @@
+﻿import { useEvidenceScope } from "./evidence-scope";
 import {
   lazy,
   Suspense,
@@ -592,6 +593,7 @@ function VisualRow({
 function Dashboard() {
   const { session } = useAuth();
   const [days, setDays] = useState(7);
+  const { scope, setScope, ready: scopeReady } = useEvidenceScope();
   const token = session!.access_token;
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
@@ -607,20 +609,23 @@ function Dashboard() {
       .toISOString()
       .slice(0, 10),
     timezone: "Asia/Kolkata",
-    scope: "mock",
+    scope,
   };
   const overview = useQuery({
-    queryKey: ["overview", days],
+    queryKey: ["overview", days, scope],
+    enabled: scopeReady,
     queryFn: ({ signal }) =>
       apiGet<Overview>("/analytics/overview", token, params, signal),
   });
   const trends = useQuery({
-    queryKey: ["trends", days],
+    queryKey: ["trends", days, scope],
+    enabled: scopeReady,
     queryFn: ({ signal }) =>
       apiGet<Trends>("/analytics/trends", token, params, signal),
   });
   const campaigns = useQuery({
-    queryKey: ["campaigns", days],
+    queryKey: ["campaigns", days, scope],
+    enabled: scopeReady,
     queryFn: ({ signal }) =>
       apiGet<Campaigns>(
         "/analytics/campaigns",
@@ -677,6 +682,18 @@ function Dashboard() {
           </p>
         </div>
         <div className="head-actions">
+          <label className="field">
+            Evidence scope
+            <select
+              value={scope}
+              onChange={(event) =>
+                setScope(event.target.value as "mock" | "live")
+              }
+            >
+              <option value="mock">Simulated mock</option>
+              <option value="live">Live evidence</option>
+            </select>
+          </label>
           <div className="period" role="group" aria-label="Reporting period">
             {[7, 30, 90].map((n) => (
               <button

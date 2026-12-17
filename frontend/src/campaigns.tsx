@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+import { parseRecipientPage } from "./campaign-recipient-contract";
+import { useEvidenceScope } from "./evidence-scope";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -425,21 +428,25 @@ function CampaignForm({
 }
 export function CampaignsPage() {
   const [page, setPage] = useState(1);
-  const [scope, setScope] = useState("mock");
+  const { scope, setScope, ready: scopeReady } = useEvidenceScope();
   const list = useList<Campaign>("/campaigns", { page, pageSize: 25 });
   const end = new Date();
   end.setUTCHours(0, 0, 0, 0);
   end.setUTCDate(end.getUTCDate() + 1);
   const start = new Date(end);
   start.setUTCDate(start.getUTCDate() - 90);
-  const analytics = useRecord<{ items: Row[] }>("/analytics/campaigns", true, {
-    start: start.toISOString().slice(0, 10),
-    end: end.toISOString().slice(0, 10),
-    timezone: "UTC",
-    scope,
-    page: 1,
-    pageSize: 100,
-  });
+  const analytics = useRecord<{ items: Row[] }>(
+    "/analytics/campaigns",
+    scopeReady,
+    {
+      start: start.toISOString().slice(0, 10),
+      end: end.toISOString().slice(0, 10),
+      timezone: "UTC",
+      scope,
+      page: 1,
+      pageSize: 100,
+    },
+  );
   const byId = new Map(
     (analytics.data?.items || []).map((item) => [String(item.id), item]),
   );
@@ -543,24 +550,44 @@ export function CampaignPage() {
   const navigate = useNavigate();
   const detail = useRecord<Campaign>(`/campaigns/${id}`);
   const preview = useRecord<Row>(`/campaigns/${id}/dry-run`);
-  const [scope, setScope] = useState("mock");
+  const { scope, setScope, ready: scopeReady } = useEvidenceScope();
+  const [reportDays, setReportDays] = useState(90);
+  const reportEnd = new Date();
+  reportEnd.setUTCHours(0, 0, 0, 0);
+  reportEnd.setUTCDate(reportEnd.getUTCDate() + 1);
+  const reportStart = new Date(reportEnd);
+  reportStart.setUTCDate(reportStart.getUTCDate() - reportDays);
   const createdAt = Date.parse(String(detail.data?.created_at || ""));
+  if (Number.isFinite(createdAt) && createdAt < reportStart.getTime()) {
+    reportStart.setTime(createdAt);
+    reportStart.setUTCHours(0, 0, 0, 0);
+    reportEnd.setTime(reportStart.getTime());
+    reportEnd.setUTCDate(reportEnd.getUTCDate() + reportDays);
+  }
   const analytics = useRecord<{ campaign: Row }>(
     `/analytics/campaigns/${id}`,
-    Number.isFinite(createdAt),
-    Number.isFinite(createdAt)
-      ? {
-          start: new Date(createdAt).toISOString(),
-          end: new Date(createdAt + 86400000).toISOString(),
-          scope,
-        }
-      : undefined,
+    scopeReady,
+    {
+      start: reportStart.toISOString().slice(0, 10),
+      end: reportEnd.toISOString().slice(0, 10),
+      timezone: "UTC",
+      scope,
+    },
   );
   const metrics = analytics.data?.campaign;
   const [page, setPage] = useState(1);
-  const recipients = useList<Row>(`/campaigns/${id}/recipients`, {
-    page,
-    pageSize: 25,
+  const token = useApi();
+  const recipients = useQuery({
+    queryKey: [`/campaigns/${id}/recipients`, { page, pageSize: 25 }],
+    queryFn: async ({ signal }) =>
+      parseRecipientPage(
+        await apiGet<unknown>(
+          `/campaigns/${id}/recipients`,
+          token,
+          { page, pageSize: 25 },
+          signal,
+        ),
+      ),
   });
   const [scheduledAt, setScheduledAt] = useState("");
   const [edit, setEdit] = useState(false);
@@ -678,6 +705,22 @@ export function CampaignPage() {
           </section>
           <section className="panel">
             <h2>Analytics</h2>
+            <p>
+              Creation cohort: {reportStart.toISOString().slice(0, 10)} to{" "}
+              {reportEnd.toISOString().slice(0, 10)} UTC (end exclusive).
+              Outcomes are observed through now. Historical outcomes are
+              separate from the eligibility preview.
+            </p>
+            <Select
+              label="Reporting period"
+              value={String(reportDays)}
+              onChange={(value) => setReportDays(Number(value))}
+              options={[
+                ["7", "7 days"],
+                ["30", "30 days"],
+                ["90", "90 days"],
+              ]}
+            />
             <Select
               label="Send mode"
               value={scope}
@@ -751,7 +794,7 @@ export function CampaignPage() {
                         <td>{string(r.outcome_code)}</td>
                         <td>
                           <Badge>
-                            {string((r.messages as Row | null)?.status)}
+                            {string((r.message as Row | null)?.status)}
                           </Badge>
                         </td>
                       </tr>
@@ -760,7 +803,11 @@ export function CampaignPage() {
                 </table>
               </div>
             ) : (
-              <p>No recipients yet.</p>
+              <p>
+                {detail.data?.status === "draft"
+                  ? "No recipient snapshot yet. Schedule the campaign to create one."
+                  : "No recipients in this snapshot."}
+              </p>
             )}
           </State>
           <Pager

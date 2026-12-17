@@ -1,3 +1,5 @@
+Phase 10E.2 introduces an explicit scalar campaign recipient message contract, selectable bounded campaign reporting period, mode-aware analytics evidence scope, and visible-tab Inbox polling. No SQL migration or hosted mutation is required. Hosted recipient endpoint verification remains unavailable without a staff access token.
+
 # Project context
 
 Phase 10D.2 adds a pending forward SQL correction for proactive customer accounting and bounded campaign eligibility details. Trusted reactive support does not consume proactive customer cooldown or frequency; null legacy purposes count conservatively. Preview exposes up to 100 recipient decisions with customer timezone and keeps full-segment counts. Hosted migration remains unapplied.

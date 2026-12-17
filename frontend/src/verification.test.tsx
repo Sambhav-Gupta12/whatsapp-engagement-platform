@@ -70,6 +70,7 @@ describe("overview states", () => {
   function admin() {
     state.auth.session = { access_token: "test" };
     state.auth.staff = { userId: "1", displayName: "Admin", role: "admin" };
+    state.queries["/config/messaging"] = { data: { mode: "mock_demo" } };
   }
   it("shows loading skeletons", () => {
     admin();

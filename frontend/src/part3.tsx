@@ -1,3 +1,4 @@
+﻿import { useEvidenceScope } from "./evidence-scope";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
@@ -66,10 +67,10 @@ function Metrics({
 }
 export function AnalyticsPage() {
   const [days, setDays] = useState(7);
-  const [scope, setScope] = useState("mock");
+  const { scope, setScope, ready: scopeReady } = useEvidenceScope();
   const [timezone, setTimezone] = useState("Asia/Kolkata");
   const filters = { ...period(days), timezone, scope };
-  const overview = useRecord<Row>("/analytics/overview", true, filters);
+  const overview = useRecord<Row>("/analytics/overview", scopeReady, filters);
   const trends = useRecord<{ buckets: Row[] }>(
     "/analytics/trends",
     true,

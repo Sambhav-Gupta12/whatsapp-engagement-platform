@@ -201,15 +201,41 @@ export class CampaignRepository {
     const start = (input.page - 1) * input.pageSize;
     const result = await this.db
       .from('campaign_recipients')
-      .select(
-        'id,customer_id,status,outcome_code,created_at,updated_at,messages(id,status,provider_message_id)',
-        { count: 'exact' },
-      )
+      .select('id,customer_id,status,outcome_code,created_at,updated_at', {
+        count: 'exact',
+      })
       .eq('campaign_id', id)
       .order('created_at', { ascending: true })
       .range(start, start + input.pageSize - 1);
     if (result.error) unwrap(result);
-    return { items: result.data ?? [], total: result.count ?? 0 };
+    const recipients = result.data ?? [];
+    if (!recipients.length) return { items: [], total: result.count ?? 0 };
+    const messages = await this.db
+      .from('messages')
+      .select('id,campaign_recipient_id,status,provider_message_id,created_at')
+      .in(
+        'campaign_recipient_id',
+        recipients.map((recipient) => recipient.id),
+      )
+      .order('created_at', { ascending: false });
+    if (messages.error) unwrap(messages);
+    const latest = new Map<
+      string,
+      { id: string; status: string; provider_message_id: string | null }
+    >();
+    for (const message of messages.data ?? [])
+      if (
+        message.campaign_recipient_id &&
+        !latest.has(message.campaign_recipient_id)
+      )
+        latest.set(message.campaign_recipient_id, message);
+    return {
+      items: recipients.map((recipient) => ({
+        ...recipient,
+        message: latest.get(recipient.id) ?? null,
+      })),
+      total: result.count ?? 0,
+    };
   }
 
   async preview(

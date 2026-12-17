@@ -36,24 +36,32 @@ export function useList<T = Row>(
   path: string,
   params: Record<string, string | number>,
   enabled = true,
+  pollingMs?: number,
 ) {
   const token = useApi();
   return useQuery({
     queryKey: [path, params],
     queryFn: ({ signal }) => apiGet<Page<T>>(path, token, params, signal),
     enabled,
+    refetchInterval: pollingMs && enabled ? pollingMs : false,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
   });
 }
 export function useRecord<T = Row>(
   path: string,
   enabled = true,
   params?: Record<string, string | number>,
+  pollingMs?: number,
 ) {
   const token = useApi();
   return useQuery({
     queryKey: [path, params],
     queryFn: ({ signal }) => apiGet<T>(path, token, params, signal),
     enabled,
+    refetchInterval: pollingMs && enabled ? pollingMs : false,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
   });
 }
 export function useAction(invalidate: string[] = []) {

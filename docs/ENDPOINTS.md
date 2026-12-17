@@ -108,3 +108,7 @@ Each method is counted separately, including repeated paths and route loops. See
 # Phase 7.5E message history additions
 
 `GET /conversations/:id/messages` and `GET /customers/:id/messages` expose matching additive fields: `sender_origin`, `staff_user_id`, staff display name, `template_snapshot`, `rendered_content`, `rendering_status`, `provider_accepted_at`, `campaign_recipient_id`, `follow_up_id`, `engagement_decision_id`, `reply_reference_provider_id`, `reply_to_message_id`, `inferred_campaign_recipient_id`, `attribution_method`, and `attribution_evidence`, along with existing status and lifecycle times. Legacy template rows return null content and `rendering_status: "unavailable"`. The routes retain the same staff authorization and pagination.
+
+## Phase 10E.2 recipient response
+
+Admin-only `GET /api/v1/campaigns/:id/recipients?page=1&pageSize=25` returns `{ items, total }`. Each recipient has `id`, `customer_id`, `status`, `outcome_code`, `created_at`, `updated_at`, and `message: { id, status, provider_message_id } | null`. `message` is the latest linked message by creation time; this is an explicit scalar contract rather than an embedded PostgREST relationship. A draft without a snapshot returns `items: []`, `total: 0`. Query failures remain errors. Pagination follows the campaign list bounds.

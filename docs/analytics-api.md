@@ -68,3 +68,7 @@ Trend buckets are chronological, zero-filled for applicable count fields, and us
 ## Frontend mapping and limits
 
 Use overview metric cards, daily outreach target cards, campaigns table and funnel, lead status/intent charts, automation decision charts, follow-up cards, and trends line/bar charts. For operational health, call `/api/v1/admin/operations?limit=50`. Render null rates and capacities as unavailable. Label mock data as simulated. No historical acceptance timestamp, content snapshot, missing attribution, token cost, human latency, historical eligibility, or confirmed provider delivery is invented. Embedded PostgreSQL and mocked tests do not establish hosted-database behavior or live provider performance.
+
+## Phase 10E.2 frontend reporting
+
+The frontend selects evidence scope from `GET /api/v1/config/messaging`: `mock_demo` defaults to `mock`, and both live modes default to `live`. A deliberate scope choice is retained in session storage for navigation. Each query sends one explicit scope. Campaign detail offers 7, 30, or 90 UTC calendar days ending at tomorrow midnight (exclusive) for recent campaigns. For an older campaign, the selected period starts on its creation date. The report selects the campaign creation cohort and observes its outcomes through now, including later delivery, read, and response evidence. Current eligibility preview remains a separate point-in-time result.
