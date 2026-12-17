@@ -661,6 +661,16 @@ function Dashboard() {
         signal,
       ),
   });
+  const operations = useQuery({
+    queryKey: ["dashboard-operations"],
+    queryFn: ({ signal }) =>
+      apiGet<{ counts: Array<{ status: string; count: number }> }>(
+        "/admin/operations",
+        token,
+        { limit: 25 },
+        signal,
+      ),
+  });
   const data = overview.data!;
   if (overview.isPending)
     return (
@@ -725,8 +735,11 @@ function Dashboard() {
         </div>
       </div>
       <p className="report-note">
-        <span className="report-dot" /> Simulated mock data ·{" "}
-        {data.filters.timezone} · {shortDate(data.filters.start)} to{" "}
+        <span className="report-dot" />{" "}
+        {data.filters.scope === "live"
+          ? "Live evidence"
+          : "Simulated mock data"}{" "}
+        · {data.filters.timezone} · {shortDate(data.filters.start)} to{" "}
         {shortDate(data.filters.end)} (end exclusive) · {days} day reporting
         period
       </p>
@@ -805,10 +818,12 @@ function Dashboard() {
       <section className="lower-grid">
         <div className="panel">
           <div className="card-heading">
-            <h2>Campaign performance</h2>
+            <h2>Message performance</h2>
             <ChartNoAxesCombined size={18} aria-hidden="true" />
           </div>
-          <p className="card-subtitle">Independent period events</p>
+          <p className="card-subtitle">
+            Campaign targets and all outbound message events in period
+          </p>
           <div className="visual-list">
             <VisualRow
               label="Targeted customers"
@@ -1051,7 +1066,13 @@ function Dashboard() {
               <ShieldAlert size={17} aria-hidden="true" /> Failed background
               jobs
             </h3>
-            <p>Operations details are planned for Part 3.</p>
+            <p>
+              {operations.isPending
+                ? "Loading failed jobs…"
+                : operations.isError
+                  ? "Failed job count unavailable."
+                  : `${format(operations.data.counts.filter((item) => item.status === "failed").reduce((total, item) => total + item.count, 0))} failed jobs now.`}
+            </p>
             <Link to="/operations">Open operations</Link>
           </div>
         </div>

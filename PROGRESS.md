@@ -1,5 +1,31 @@
 # Project progress
 
+## Inbox filter toolbar refinement (2026-12-18)
+
+- Replaced only the Inbox staff/customer inline selectors with compact searchable popovers. Search, options, pagination, loading/error and retry states stay inside the popover; other EntitySelector uses keep their original presentation and query behavior. Added Clear filters, consistent 44px controls, narrow Status/Automation columns and responsive wrapping. Popovers are absolutely positioned and do not move the panels.
+- Verification: frontend typecheck, lint, production build, targeted Prettier check, focused EntitySelector tests (2/2) and git diff --check passed. No backend files or hosted data changed in this phase. The previously prepared staff_profiles grant migration remains unapplied, so staff options can still report an error until that separate database fix is applied. Authenticated visual review was not run.
+
+## Inbox spacing and staff selector correction (2026-12-18)
+
+- Screenshot review found the filter controls vertically bottom-aligned against taller staff/customer selectors. Top-aligned the grid, placed each selector's search and dropdown side by side on desktop, and moved selector pagination beside its label. Mobile retains stacked selector controls.
+- Reproduced staff lookup failure with the configured server credential: PostgreSQL 42501 permission denied on public.staff_profiles. The API route is present and protected. Added forward migration 20261218000100_staff_lookup_service_role_select.sql granting service_role SELECT on that table; the existing authenticated-user RLS policy is unchanged. Hosted migration application is pending, so the live dropdown will continue to show an error until then.
+- Verification: frontend typecheck, lint, 44 tests across 13 files, build, and targeted Prettier check passed; backend typecheck, lint, 206 tests across 23 files, and build passed. No hosted database mutation or authenticated browser check was performed.
+
+## Inbox customer intelligence styling (2026-12-18)
+
+- Styled Open customer profile with the existing button treatment, aligned consent/service-window/automation as key/value rows, and kept sidebar values and assignment selections at normal font weight. Data, links, and actions are unchanged.
+- Verification: frontend typecheck, lint, 44 tests across 13 files, and build passed; backend typecheck, lint, 206 tests across 23 files, and build passed. git diff --check passed. Authenticated visual review remains unavailable.
+
+## Inbox message area sizing (2026-12-18)
+
+- Increased the desktop conversation panel height from viewport minus 230px to viewport minus 160px. The existing flex layout keeps the header and manual composer anchored while message history retains independent scrolling. Mobile sizing and the three-column grid are unchanged.
+- Verification: frontend typecheck, lint, 44 tests across 13 files, and build passed; backend typecheck, lint, 206 tests across 23 files, and build passed. Authenticated visual review remains unavailable.
+
+## Inbox layout refinement (2026-12-18)
+
+- Scoped the compact page heading and responsive five/three/two-column filter grid to Inbox. The three-panel area starts higher; filter values, unread toggle and pagination handlers are unchanged.
+- Frontend typecheck, lint, 44 tests across 13 files, and build passed. Backend typecheck, lint, 206 tests across 23 files, and build passed. `git diff --check` passed. Authenticated visual review was not available.
+
 ## Phase 10D.2 Ã¢â‚¬â€ proactive policy correction (2026-12-17)
 
 - Added forward migration `20261217000500_proactive_purpose_and_campaign_preview.sql` and structured Campaign Details preview. Reactive support is excluded from proactive customer cooldown/frequency; null legacy purposes count conservatively. Corrected the cap's next evaluation time to use the cap-th newest reservation. Preview includes up to 100 recipient decisions with effective contact timezone; counts cover the full segment.
@@ -502,3 +528,10 @@ Implemented explicit recipient message shaping and frontend validation, campaign
 
 ## Phase 10E.4 final frontend reliability (2026-12-18)
 - Added focused response validation, shell-preserving route recovery, bounded dialog/table layout, and dependency chunk separation. See docs/FRONTEND_FINAL_VERIFICATION.md for verification and limitations. No SQL migration or hosted mutation.
+## Dashboard data consistency audit (2026-12-18)
+
+- Confirmed and corrected the hardcoded mock caption when live scope is selected. The analytics request already sends the selected scope and SQL enforces `send_mode` plus customer test status.
+- Confirmed the performance panel combined campaign recipient targets with all outbound reservations, acceptances, and deliveries. Renamed its heading and caption to describe those populations; no counts or chart series changed.
+- Replaced the obsolete Operations placeholder with the current failed-job count from the existing admin Operations status totals, summed across job types. Added focused Dashboard rendering assertions for these corrections.
+- Verified definitions for open/human/unread review; campaign cohort response rate and all inbound responders; autonomous and manual accepted replies; handoffs and decision coverage; lead creation, conversion transitions, current lead snapshot and cohort conversion; current follow-ups; and period uncertain outcomes. These use distinct event times or current snapshots by design. SQL trends terminate at the local day before the exclusive end date. No further defect was confirmed.
+- Hosted row-level evidence could not be read because the local backend environment provides a Supabase URL without an authorized database read credential. No hosted records were modified. Final frontend typecheck, lint, 44 tests, build and format check passed; backend typecheck, lint, 206 tests and build passed. `git diff --check` passed. No commit or push.

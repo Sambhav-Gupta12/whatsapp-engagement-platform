@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "./api";
 import { useApi, type Page, type Row } from "./feature-core";
@@ -13,6 +13,7 @@ export function EntitySelector({
   onChange,
   customerId,
   optional = false,
+  popover = false,
 }: {
   kind: Kind;
   label: string;
@@ -20,8 +21,13 @@ export function EntitySelector({
   onChange: (id: string) => void;
   customerId?: string;
   optional?: boolean;
+  popover?: boolean;
 }) {
   const token = useApi();
+  const popupId = useId();
+  const popupRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -36,6 +42,15 @@ export function EntitySelector({
   useEffect(() => {
     if (!value) setSelected(null);
   }, [value]);
+  useEffect(() => {
+    if (!open) return;
+    searchRef.current?.focus();
+    const closeOutside = (event: PointerEvent) => {
+      if (!popupRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [open]);
   const enabled = kind !== "lead" || !!customerId;
   const query = useQuery({
     queryKey: ["entity-selector", kind, search, page, customerId],
@@ -105,6 +120,132 @@ export function EntitySelector({
   const current =
     options.find((option) => option.id === value) ??
     (selected?.id === value ? selected : null);
+  if (popover) {
+    const choose = (option: Option | null) => {
+      setSelected(option);
+      onChange(option?.id ?? "");
+      setOpen(false);
+    };
+    return (
+      <div
+        className="field entity-selector entity-selector-popover"
+        ref={popupRef}
+      >
+        <span id={`${popupId}-label`}>{label}</span>
+        <button
+          type="button"
+          className="entity-selector-trigger"
+          role="combobox"
+          aria-labelledby={`${popupId}-label`}
+          aria-expanded={open}
+          aria-controls={`${popupId}-options`}
+          aria-haspopup="listbox"
+          disabled={!enabled}
+          onClick={() => setOpen((previous) => !previous)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setOpen(false);
+          }}
+        >
+          <span>
+            {value
+              ? (current?.label ?? "Previous selection unavailable")
+              : optional
+                ? `All ${kind === "staff" ? "staff" : kind === "customer" ? "customers" : "options"}`
+                : "Choose an option"}
+          </span>
+          <span aria-hidden="true">⌄</span>
+        </button>
+        {open && (
+          <div
+            className="entity-selector-menu"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                setOpen(false);
+                (
+                  popupRef.current?.querySelector(
+                    ".entity-selector-trigger",
+                  ) as HTMLButtonElement
+                )?.focus();
+              }
+            }}
+          >
+            {kind !== "lead" && (
+              <input
+                ref={searchRef}
+                aria-label={`Search ${label}`}
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                placeholder={`Search ${label.toLowerCase()}`}
+              />
+            )}
+            <div
+              className="entity-selector-options"
+              id={`${popupId}-options`}
+              role="listbox"
+              aria-label={label}
+            >
+              {optional && (
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={!value}
+                  onClick={() => choose(null)}
+                >
+                  None / all
+                </button>
+              )}
+              {query.isSuccess &&
+                options.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="option"
+                    aria-selected={value === option.id}
+                    onClick={() => choose(option)}
+                  >
+                    {option.label}
+                    {option.secondary ? ` · ${option.secondary}` : ""}
+                  </button>
+                ))}
+            </div>
+            {query.isPending && <small role="status">Loading options…</small>}
+            {query.isError && (
+              <small role="alert">
+                Options unavailable.{" "}
+                <button type="button" onClick={() => void query.refetch()}>
+                  Retry
+                </button>
+              </small>
+            )}
+            {query.isSuccess && options.length === 0 && (
+              <small>No matches found.</small>
+            )}
+            {query.isSuccess && query.data.total > 25 && (
+              <div className="entity-selector-pages">
+                <button
+                  type="button"
+                  className="button"
+                  disabled={page === 1}
+                  onClick={() => setPage(page - 1)}
+                >
+                  Previous
+                </button>
+                <span>Page {page}</span>
+                <button
+                  type="button"
+                  className="button"
+                  disabled={page * 25 >= query.data.total}
+                  onClick={() => setPage(page + 1)}
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="field entity-selector">
       <label htmlFor={`${label}-search`}>{label}</label>

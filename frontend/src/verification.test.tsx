@@ -136,6 +136,16 @@ describe("overview states", () => {
       isError: false,
       data: { items: [] },
     };
+    state.queries["dashboard-operations"] = {
+      isPending: false,
+      isError: false,
+      data: {
+        counts: [
+          { status: "failed", count: 2 },
+          { status: "failed", count: 3 },
+        ],
+      },
+    };
     const html = page();
     expect(html).toContain("12.5%");
     expect(html).toContain("Outreach in period");
@@ -144,6 +154,16 @@ describe("overview states", () => {
     expect(html).toContain("Created cohort conversion");
     expect(html).toContain("No campaigns in this period");
     expect(html).toContain("No engagement data in this period");
+    expect(html).toContain("5 failed jobs now.");
+    expect(html).toContain("Message performance");
+    expect(html).toContain(
+      "Campaign targets and all outbound message events in period",
+    );
+    (
+      state.queries.overview as { data: { filters: { scope: string } } }
+    ).data.filters.scope = "live";
+    expect(page()).toContain("Live evidence");
+    expect(page()).not.toContain("Simulated mock data");
   });
 });
 

@@ -1,3 +1,5 @@
+Inbox staff selector diagnosis (2026-12-18): the live server exposes /api/v1/staff, but the configured server credential receives PostgreSQL 42501 when selecting public.staff_profiles. The foundation migration revoked service_role table privileges. A forward grant-select migration is prepared; hosted application is pending. Inbox filter controls were compacted and top-aligned after screenshot review. No customer data or provider behavior changed.
+
 Phase 10E.3B resolves customer and staff names in CRM views. Authenticated lead evidence reads expose source messages, engagement decisions and activity; follow-up execution reads expose persisted jobs and WhatsApp receipts. Task completion is presented separately from delivery. Live automated follow-up verification and authenticated visual review remain pending. No SQL migration or hosted mutation was made.
 
 Phase 10E.3B now resolves customer and staff names in CRM lists and lead detail. Authenticated lead evidence reads expose source messages, engagement decisions, and activity; follow-up execution reads expose persisted jobs and WhatsApp message receipts. CRM task completion is presented separately from delivery. Live automated follow-up verification and authenticated visual review remain pending. No SQL migration or hosted mutation was made.
@@ -9,6 +11,8 @@ Phase 10E.3 business workflow work has started in the frontend. Inbox history sc
 Phase 10E.2 introduces an explicit scalar campaign recipient message contract, selectable bounded campaign reporting period, mode-aware analytics evidence scope, and visible-tab Inbox polling. No SQL migration or hosted mutation is required. Hosted recipient endpoint verification remains unavailable without a staff access token.
 
 # Project context
+
+Dashboard data audit (2026-12-18): overview counts use the Phase 8 analytics RPC with explicit mock/live scope and Asia/Kolkata calendar boundaries. The message event counts include all outbound origins while targeted customers count campaign recipients; the Dashboard panel now labels this population accurately. Failed background jobs use the existing admin Operations status totals. No SQL or hosted data was changed; hosted row-level verification was unavailable from the configured local credentials.
 
 Phase 10D.2 adds a pending forward SQL correction for proactive customer accounting and bounded campaign eligibility details. Trusted reactive support does not consume proactive customer cooldown or frequency; null legacy purposes count conservatively. Preview exposes up to 100 recipient decisions with customer timezone and keeps full-segment counts. Hosted migration remains unapplied.
 

@@ -60,6 +60,7 @@ export function InboxPage() {
   const [unread, setUnread] = useState(
     searchParams.get("unreadOnly") === "true",
   );
+  const [filterReset, setFilterReset] = useState(0);
   const [mobileView, setMobileView] = useState<
     "list" | "conversation" | "context"
   >(id ? "conversation" : "list");
@@ -77,9 +78,9 @@ export function InboxPage() {
   const list = useList<Conversation>("/conversations", params, true, 5000);
   const active = id || list.data?.items[0]?.id;
   return (
-    <>
+    <div className="inbox-page">
       <Heading title="Inbox" description="Conversations and customer context" />
-      <div className="filter-row">
+      <div className="filter-row inbox-filters">
         <Select
           label="Status"
           value={status}
@@ -107,18 +108,22 @@ export function InboxPage() {
           ]}
         />
         <EntitySelector
+          key={`staff-${filterReset}`}
           kind="staff"
           label="Assigned staff"
           value={assigned}
           onChange={setAssigned}
           optional
+          popover
         />
         <EntitySelector
+          key={`customer-${filterReset}`}
           kind="customer"
           label="Customer"
           value={customer}
           onChange={setCustomer}
           optional
+          popover
         />
         <label className="field checkbox">
           <input
@@ -131,6 +136,21 @@ export function InboxPage() {
           />
           Unread only
         </label>
+        <button
+          type="button"
+          className="button inbox-clear-filters"
+          onClick={() => {
+            setStatus("");
+            setMode("");
+            setAssigned("");
+            setCustomer("");
+            setUnread(false);
+            setPage(1);
+            setFilterReset((previous) => previous + 1);
+          }}
+        >
+          Clear filters
+        </button>
       </div>
       <div
         className="inbox-mobile-tabs"
@@ -201,7 +221,7 @@ export function InboxPage() {
           <div className="panel">Select a conversation.</div>
         )}
       </div>
-    </>
+    </div>
   );
 }
 function ConversationWorkspace({
@@ -564,9 +584,12 @@ function ConversationWorkspace({
         aria-label="Customer intelligence"
       >
         <h2>Customer intelligence</h2>
-        <p>
-          <Link to={`/customers/${customerId}`}>Open customer profile</Link>
-        </p>
+        <Link
+          className="button primary context-profile-link"
+          to={`/customers/${customerId}`}
+        >
+          Open customer profile
+        </Link>
         <h3>Related leads</h3>
         <State query={leads}>
           {leads.data?.items.length ? (
@@ -579,16 +602,26 @@ function ConversationWorkspace({
             <p>No associated leads.</p>
           )}
         </State>
-        <p>
-          Consent: <Badge>{string(consent)}</Badge>
-        </p>
-        <p>
-          Service window:{" "}
-          {windowOpen
-            ? "Open based on latest loaded inbound message"
-            : "Closed or unverified"}
-        </p>
-        <p>Automation: {string(detail.data?.automation_mode)}</p>
+        <div className="context-facts">
+          <p>
+            <strong>Consent</strong>{" "}
+            <span>
+              <Badge>{string(consent)}</Badge>
+            </span>
+          </p>
+          <p>
+            <strong>Service window</strong>{" "}
+            <span>
+              {windowOpen
+                ? "Open based on latest loaded inbound message"
+                : "Closed or unverified"}
+            </span>
+          </p>
+          <p>
+            <strong>Automation</strong>{" "}
+            <span>{string(detail.data?.automation_mode)}</span>
+          </p>
+        </div>
         <h3>Marketing restrictions</h3>
         <State query={restrictions}>
           {restrictions.data?.restrictions.length ? (
