@@ -1,5 +1,7 @@
 # Project context
 
+Phase 10D.2 adds a pending forward SQL correction for proactive customer accounting and bounded campaign eligibility details. Trusted reactive support does not consume proactive customer cooldown or frequency; null legacy purposes count conservatively. Preview exposes up to 100 recipient decisions with customer timezone and keeps full-segment counts. Hosted migration remains unapplied.
+
 Phase 10D.2 adds a worker-side account and phone identity check before campaign, automated follow-up, and autonomous reply provider calls. Campaign reservations also verify their persisted campaign account and phone against the linked template and conversation. Mismatches finalize with `DISPATCH_ACCOUNT_MISMATCH` without provider acceptance or automatic retry. Recurring generation's existing current-account template check remains authoritative; no migration or hosted change is required. Restricted live verification remains pending.
 
 Phase 10D.1 resolves common relative and calendar follow-up requests using a trusted server timestamp and the customer's effective persisted timezone; AI receives the same timing context and its offset-bearing output is independently horizon-checked. A forward migration associates automated follow-ups with the oldest eligible active customer lead or a source-linked lead created later in the same engagement decision transaction. No follow-up request alone creates a lead. Hosted migration and restricted live verification remain pending.
@@ -99,3 +101,5 @@ Phase 9 Part 2 adds the core engagement frontend routes for inbox, customers, se
 - Local verification uses synthetic data. Confirm the deployment target and authorization for live messaging before external rollout.
 - Confirm per-operation staff permissions and assignment scope, consent evidence and retention, business timezone and send hours, cap and cooldown values, lead lifecycle and conversion definitions, and KPI reporting windows in the relevant phases.
 - Confirm who owns the business knowledge, which templates are approved, and who handles escalations before activating customer-facing automation.
+
+Inbox history rendering now treats `rendered_content` as JSONB from message snapshots, including `{text}` for text and resolved component arrays for templates. The frontend formats these snapshots for display and has an Inbox route error boundary. Backend contract and dispatch behavior are unchanged.

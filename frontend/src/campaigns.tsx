@@ -32,6 +32,83 @@ type Campaign = Row & {
   parameter_map?: Record<string, string>;
   scheduled_at?: string;
 };
+type Eligibility = {
+  customerId: string;
+  displayName: string;
+  status: string;
+  reason: string;
+  nextAt?: string | null;
+  contactTimezone?: string;
+};
+const eligibilityReasons: Record<string, string> = {
+  ALLOWED: "Eligible now",
+  CONTACT_HOURS: "Outside contact hours",
+  COOLDOWN: "Proactive cooldown",
+  CUSTOMER_FREQUENCY_CAP: "Customer daily limit",
+  PROACTIVE_DAILY_CAP: "Daily proactive limit",
+  OPERATIONAL_DAILY_CAP: "Daily operational limit",
+  CONSENT_REQUIRED: "Consent required",
+  MARKETING_RESTRICTED: "Marketing restricted",
+  HUMAN_TAKEOVER: "Human takeover",
+  UNRESOLVED_COMPLAINT: "Unresolved complaint",
+  TEMPLATE_INELIGIBLE: "Template unavailable",
+  CUSTOMER_INELIGIBLE: "Customer ineligible",
+  IRRELEVANT_CAMPAIGN: "Campaign relevance mismatch",
+  NEGATIVE_INTEREST: "Customer declined this topic",
+};
+export function CampaignEligibility({ preview }: { preview?: Row }) {
+  return (
+    <>
+      <div className="stats-grid">
+        <p>Targeted: {string(preview?.segmentCount)}</p>
+        <p>Eligible: {string(preview?.eligibleNow)}</p>
+        <p>Deferred: {string(preview?.deferredNow)}</p>
+        <p>Blocked: {string(preview?.policyBlockedNow)}</p>
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Status</th>
+              <th>Reason</th>
+              <th>Next evaluation</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(
+              (preview?.recipientEligibility as Eligibility[] | undefined) || []
+            ).map((item) => (
+              <tr key={item.customerId}>
+                <td>{item.displayName}</td>
+                <td>
+                  <Badge>{item.status}</Badge>
+                </td>
+                <td>{eligibilityReasons[item.reason] || item.reason}</td>
+                <td>
+                  {item.nextAt
+                    ? new Intl.DateTimeFormat(undefined, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                        timeZone: item.contactTimezone || "Asia/Kolkata",
+                      }).format(new Date(item.nextAt))
+                    : "—"}
+                  {item.nextAt
+                    ? ` (${item.contactTimezone || "Asia/Kolkata"})`
+                    : ""}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {Number(preview?.segmentCount || 0) >
+        Number(preview?.recipientEligibilityLimit || 100) && (
+        <p>Showing the first 100 customers.</p>
+      )}
+    </>
+  );
+}
 type Template = {
   id: string;
   name: string;
@@ -569,9 +646,7 @@ export function CampaignPage() {
           <section className="panel">
             <h2>Eligibility preview</h2>
             <State query={preview}>
-              <pre className="result-json">
-                {JSON.stringify(preview.data, null, 2)}
-              </pre>
+              <CampaignEligibility preview={preview.data} />
             </State>
             <p>
               Preview is a point-in-time estimate. Dispatch rechecks policy.

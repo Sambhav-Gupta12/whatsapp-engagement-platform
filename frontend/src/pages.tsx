@@ -6,6 +6,8 @@ import {
   useRef,
   useState,
   type FormEvent,
+  Component,
+  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -391,8 +393,22 @@ function Shell() {
               path="/"
               element={staff?.role === "admin" ? <Dashboard /> : <AgentHome />}
             />
-            <Route path="/inbox" element={<InboxPage />} />
-            <Route path="/inbox/:id" element={<InboxPage />} />
+            <Route
+              path="/inbox"
+              element={
+                <InboxBoundary>
+                  <InboxPage />
+                </InboxBoundary>
+              }
+            />
+            <Route
+              path="/inbox/:id"
+              element={
+                <InboxBoundary>
+                  <InboxPage />
+                </InboxBoundary>
+              }
+            />
             <Route path="/customers" element={<CustomersPage />} />
             <Route path="/customers/:id" element={<CustomerPage />} />
             <Route path="/segments" element={<SegmentsPage />} />
@@ -1015,6 +1031,32 @@ function Dashboard() {
     </>
   );
 }
+class InboxBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (this.state.failed)
+      return (
+        <div className="panel" role="alert">
+          <h2>Inbox could not be displayed</h2>
+          <p>Try loading the conversation again.</p>
+          <button
+            className="button"
+            onClick={() => this.setState({ failed: false })}
+          >
+            Retry
+          </button>
+        </div>
+      );
+    return this.props.children;
+  }
+}
+
 export function App() {
   const { session, staff, loading, error, signOut } = useAuth();
   if (loading) return <div className="center-state">Loading workspace…</div>;

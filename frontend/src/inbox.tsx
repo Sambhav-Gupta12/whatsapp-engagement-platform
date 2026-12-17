@@ -21,6 +21,7 @@ import {
 } from "./feature-core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { manualReplyAvailability, messageStatusLabel } from "./feature-rules";
+import { messageContent } from "./message-content";
 
 type Conversation = Row & {
   id: string;
@@ -35,11 +36,12 @@ type Conversation = Row & {
 type Message = Row & {
   id: string;
   direction: string;
-  body: string | null;
+  body: unknown;
   message_type: string;
   status: string;
   created_at: string;
-  rendered_content: string | null;
+  rendered_content: unknown;
+  template_snapshot?: unknown;
   rendering_status: string | null;
   sender_origin: string | null;
 };
@@ -429,12 +431,7 @@ function ConversationWorkspace({
                         : string(m.sender_origin || m.sender_type)}{" "}
                       · {date(m.created_at)}
                     </small>
-                    <p>
-                      {m.message_type === "template"
-                        ? m.rendered_content ||
-                          `Template ${string((m.template_snapshot as Row | null)?.template_name)} · content unavailable`
-                        : m.body || m.rendered_content || "Content unavailable"}
-                    </p>
+                    <p>{messageContent(m)}</p>
                     <Badge>
                       {messageStatusLabel(
                         String(m.status),

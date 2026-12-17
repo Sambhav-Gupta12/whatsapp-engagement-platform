@@ -1,5 +1,11 @@
 # Project progress
 
+## Phase 10D.2 — proactive policy correction (2026-12-17)
+
+- Added forward migration `20261217000500_proactive_purpose_and_campaign_preview.sql` and structured Campaign Details preview. Reactive support is excluded from proactive customer cooldown/frequency; null legacy purposes count conservatively. Corrected the cap's next evaluation time to use the cap-th newest reservation. Preview includes up to 100 recipient decisions with effective contact timezone; counts cover the full segment.
+- Focused embedded SQL assertions pass for 13 reactive reservations followed by campaign preview and dispatch, proactive cooldown and frequency, uncertain and null-purpose reservations, mixed history, contact preference override, and reason/next-time fields. Existing I/J/K embedded suite passed, though an earlier rerun hit its intermittent `purchase engagement source mismatch` fixture assertion before passing on another run.
+- Backend typecheck, lint, format check, build and all 204 tests in 22 files passed. Frontend typecheck, lint, format check, all 26 tests in 6 files, and production build passed after the timezone display refinement. `git diff --check` passed. No hosted migration, environment change, live send, commit or push.
+
 ## Phase 10D.1 — automated follow-up reliability (2026-12-17)
 
 - Added trusted-reference relative and calendar parsing, timezone resolution from customer preference/business default, AI timing context, and independent one-minute/90-day validation. Vague requests still clarify; due time remains subject to proactive dispatch policy.
@@ -456,3 +462,9 @@ No remaining Phase 0 blockers.
 - Root cause was a pre-existing synthetic fixture timing issue, not the Phase 10D.2 worker change. `phase7-5k.sql` processed two inbound webhooks in one transaction. Their `messages.created_at` values therefore tied at transaction `now()`, and the latest-inbound query broke the tie by random UUID. When the second message sorted below the first, its new engagement job was cancelled as `SUPERSEDED`; the fixture then passed a null claim into the unchanged lease-validated decision RPC and received `job_lease_lost`.
 - Split the two webhook journeys into separate fixture transactions, with a short delay to account for PGlite timestamp resolution. Assert that the claimed second job belongs to the second inbound source before applying its decision. No lease, account, idempotency, communication-policy, or production SQL code changed.
 - Verification: the complete `node supabase/tests/run-phase7-5ijk.mjs` suite passed three consecutive runs. Backend typecheck, lint, format check, build, and all 204 tests in 22 files passed (`--maxWorkers=2`). No hosted data, live message, commit, or push.
+
+## Inbox runtime rendering crash correction (2026-12-18)
+
+- Root cause: `/conversations/:id/messages` returns `message_snapshots.rendered_content` as JSONB. Text snapshots contain `{text: ...}` and template snapshots contain arrays of resolved `{type, text}` components. The repository passes this value through as `rendered_content`; Inbox incorrectly typed it as `string | null` and rendered it directly in a `<p>`, so loading a populated template snapshot crashed React and blanked the route.
+- Added a shared defensive history-content formatter that displays body text, text snapshots, resolved template text and button labels, with safe fallbacks for missing or malformed values. Inbox uses it for every message. Added an Inbox route error boundary with Retry while retaining the shell and navigation. No backend, schema, dispatch, policy, hosted data, environment, or provider changes.
+- Verification: frontend typecheck, lint, format check, 29 tests across 7 files, production build, and `git diff --check` passed. Build retains an existing large-chunk warning. No authenticated browser smoke test was performed; live API shape was established from the repository contract and snapshot migration. Phase 10D.3 remains pending.
