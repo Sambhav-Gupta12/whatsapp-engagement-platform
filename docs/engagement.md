@@ -1,5 +1,11 @@
 # Phase 7 engagement
 
+## Phase 10D.1 follow-up scheduling and lead linkage
+
+The worker supplies a trusted server timestamp and the customer's effective contact timezone (structured customer preference, otherwise the persisted business default) to extraction. Deterministic parsing handles `in/after N minutes`, hours or days, `tomorrow at H AM/PM`, and `next <weekday> at H AM/PM`. The resolved instant must be more than one minute and less than 90 days ahead. Explicit date/time/timezone requests can be interpreted by AI, but the resulting offset-bearing ISO timestamp is independently checked. Vague or invalid times request clarification; no time is invented. A scheduled due time is not a delivery promise: contact hours, cooldown and caps may defer the job.
+
+Migration `20261217000400_engagement_follow_up_lead.sql` links an automated follow-up to the oldest eligible active lead of the same customer. If source-linked purchase evidence creates a lead later in the same decision transaction, the follow-up is linked to that lead. A follow-up alone never creates a lead. Existing source, decision, job and dispatch guards remain in force.
+
 ## Phase 7.5G autonomous replies
 
 `ENGAGEMENT_AUTO_PROCESS_ENABLED` controls new inbound decision jobs. `ENGAGEMENT_AUTO_REPLY_ENABLED` independently controls autonomous reply creation and dispatch and defaults to `false`. Pending reply jobs stay queued while disabled; decisions made while disabled remain staff-reviewed drafts. Live mode also requires existing live engagement and WhatsApp send controls. The worker sends only source-linked verified answers with unchanged citations, narrowly recognized greetings, or a fixed follow-up time clarification. Low-confidence classifications hand off to staff when autonomous replies are enabled. The database rechecks consent, active mock/live customer, automation ownership, newer inbound or staff reply, service window, knowledge versions, repeated replies, and operational capacity before reservation. Unsafe or unsupported enquiries retain handoff or staff-review behavior. AI does not authorize sends. The exact reserved reply is captured in an immutable snapshot with AI origin and decision attribution. Migration: `20261216000700_autonomous_engagement_leads.sql`.

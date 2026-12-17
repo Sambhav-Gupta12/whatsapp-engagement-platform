@@ -1,6 +1,10 @@
 import type { WhatsAppClient } from '../whatsapp/client.ts';
 import { sendFailureCode } from '../whatsapp/outcome.ts';
 import { WhatsAppDispatchRejected } from '../whatsapp/client.ts';
+import {
+  requireDispatchIdentity,
+  type ReservedIdentity,
+} from '../whatsapp/dispatch-identity.ts';
 
 export interface FollowUpJob {
   job_id: string;
@@ -42,6 +46,9 @@ export async function dispatchFollowUpJob(
   customerDailyCap = 3,
   mode?: 'mock' | 'live',
   reservedMode?: (messageId: string) => Promise<'mock' | 'live' | null>,
+  currentPhoneNumberId?: string,
+  currentBusinessAccountId?: string,
+  reservedIdentity?: (messageId: string) => Promise<ReservedIdentity>,
 ) {
   const job = await queue.claim();
   if (!job) return false;
@@ -65,6 +72,15 @@ export async function dispatchFollowUpJob(
       (await reservedMode(prepared.message_id)) !== mode
     )
       throw new WhatsAppDispatchRejected('DISPATCH_MODE_MISMATCH');
+    if (reservedIdentity)
+      await requireDispatchIdentity(
+        prepared.message_id,
+        prepared.phone_number_id,
+        currentPhoneNumberId ?? '',
+        currentBusinessAccountId,
+        reservedIdentity,
+        true,
+      );
     const providerId = await client.sendTemplate(
       prepared.phone_number_id,
       prepared.phone_e164.slice(1),

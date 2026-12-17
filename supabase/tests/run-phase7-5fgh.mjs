@@ -31,7 +31,9 @@ try {
   await db.exec(await readFile('supabase/tests/phase7-5fgh-upgrade-after.sql', 'utf8'));
   await db.exec(await readFile('supabase/migrations/20261217000200_purchase_lead_evidence.sql', 'utf8'));
   await db.exec(await readFile('supabase/migrations/20261217000300_affirmative_purchase_would_like.sql', 'utf8'));
+  await db.exec(await readFile('supabase/migrations/20261217000400_engagement_follow_up_lead.sql', 'utf8'));
   await db.exec(await readFile('supabase/tests/phase7-5fgh.sql', 'utf8'));
+  await db.exec(await readFile('supabase/tests/phase10d-follow-up-lead.sql', 'utf8'));
   process.stdout.write('Phase 7.5F/G/H SQL assertions passed\n');
 } catch (error) {
   process.stderr.write(`${error.message}\n${error.where ?? ''}\n`);

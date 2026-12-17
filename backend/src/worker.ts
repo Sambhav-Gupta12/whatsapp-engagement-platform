@@ -140,6 +140,8 @@ while (!stopping) {
               (id) => repository.reservedMode(id),
               env.ENGAGEMENT_REACTIVE_MINUTE_CAP,
               env.ENGAGEMENT_REACTIVE_HOUR_CAP,
+              env.WHATSAPP_PHONE_NUMBER_ID,
+              (id) => repository.reservedIdentity(id),
             )
           : false,
       async () => {
@@ -159,6 +161,9 @@ while (!stopping) {
           env.CAMPAIGN_CUSTOMER_COOLDOWN_HOURS,
           env.WHATSAPP_MODE,
           (id) => repository.reservedMode(id),
+          env.WHATSAPP_PHONE_NUMBER_ID,
+          env.WHATSAPP_BUSINESS_ACCOUNT_ID,
+          (id) => repository.reservedIdentity(id),
         ),
       async () =>
         env.WHATSAPP_MODE === 'mock' ||
@@ -171,6 +176,9 @@ while (!stopping) {
               env.ENGAGEMENT_CUSTOMER_DAILY_CAP,
               env.WHATSAPP_MODE,
               (id) => repository.reservedMode(id),
+              env.WHATSAPP_PHONE_NUMBER_ID,
+              env.WHATSAPP_BUSINESS_ACCOUNT_ID,
+              (id) => repository.reservedIdentity(id),
             )
           : false,
     ];

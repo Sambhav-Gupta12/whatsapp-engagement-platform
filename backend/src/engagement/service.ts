@@ -9,6 +9,11 @@ import type {
   EngagementSnapshot,
 } from './repository.ts';
 import { classifyCommunicationRestriction } from '../whatsapp/opt-out.ts';
+import {
+  parseCalendarFollowUpTime,
+  parseRelativeFollowUpTime,
+  validateFollowUpTime,
+} from './follow-up-time.ts';
 
 type AiAdvisor = Pick<
   AiService,
@@ -144,21 +149,6 @@ export function policyGate(
   if (snapshot.consent !== 'granted')
     return { action: 'none', reasonCodes: ['CONSENT_REQUIRED'] };
   return null;
-}
-
-function requestedTime(value: string, now: Date) {
-  if (
-    !/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(
-      value,
-    )
-  )
-    return null;
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) &&
-    date.getTime() > now.getTime() + 60_000 &&
-    date.getTime() < now.getTime() + 90 * 86400_000
-    ? date.toISOString()
-    : null;
 }
 
 function safeFollowUpContext(value: string | undefined) {
@@ -414,7 +404,11 @@ export class EngagementService {
           ? runWithAiDeadline(
               Date.now() +
                 (classification.intent === 'follow_up' ? 20_000 : 10_000),
-              () => this.ai.extract(conversationId),
+              () =>
+                this.ai.extract(conversationId, {
+                  referenceTimestamp: this.now().toISOString(),
+                  timezone: snapshot.timezone,
+                }),
             )
           : Promise.resolve({ items: [] })
       ).catch((error: unknown) => {
@@ -469,13 +463,23 @@ export class EngagementService {
           subject: item.subject,
           polarity: item.polarity,
         });
-      const requested = items
-        .filter(
-          (item) =>
-            item.kind === 'follow_up_time' && item.polarity !== 'negative',
-        )
-        .map((item) => requestedTime(item.value, this.now()))
-        .find(Boolean);
+      const now = this.now();
+      const deterministic =
+        parseRelativeFollowUpTime(latest.body, now) ??
+        parseCalendarFollowUpTime(
+          latest.body,
+          now,
+          snapshot.timezone ?? 'Asia/Kolkata',
+        );
+      const requested =
+        deterministic ??
+        items
+          .filter(
+            (item) =>
+              item.kind === 'follow_up_time' && item.polarity !== 'negative',
+          )
+          .map((item) => validateFollowUpTime(item.value, now))
+          .find(Boolean);
       if (requested) {
         if (!this.options.followUpTemplateId)
           return {

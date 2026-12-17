@@ -45,6 +45,7 @@ function snapshot(body = 'What is the price?'): EngagementSnapshot {
     recentOutboundCount: 0,
     openComplaint: false,
     interests: ['chairs'],
+    timezone: 'Asia/Kolkata',
     memories: [],
   };
 }
@@ -438,7 +439,7 @@ describe('engagement journey', () => {
     expect(result).toMatchObject({
       action: 'follow_up',
       reasonCodes: ['CUSTOMER_REQUESTED_TIME'],
-      requestedAt: '2026-12-14T05:00:00.000Z',
+      requestedAt: '2026-12-14T10:30:00.000Z',
       templateId,
       proposedText: 'chairs',
     });

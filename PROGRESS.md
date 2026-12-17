@@ -1,5 +1,11 @@
 # Project progress
 
+## Phase 10D.1 — automated follow-up reliability (2026-12-17)
+
+- Added trusted-reference relative and calendar parsing, timezone resolution from customer preference/business default, AI timing context, and independent one-minute/90-day validation. Vague requests still clarify; due time remains subject to proactive dispatch policy.
+- Added forward migration `20261217000400_engagement_follow_up_lead.sql` to link scheduled automated follow-ups to eligible active leads and source-linked leads created in the same decision transaction. Existing customer FK, source uniqueness, and dispatch protections remain.
+- Verification: backend 199 tests across 22 files, typecheck, lint, format check and build passed. Embedded PostgreSQL Phase 7.5F/G/H assertions passed with the new migration and lead-link assertions for active, absent, terminal and same-decision created leads. `git diff --check` passed. Existing regression suites cover duplicate processing, inbound cancellation, human takeover, mock/live isolation, uncertain dispatch and receipt handling; no live provider was used. No hosted migration, environment change, message, commit or push was performed.
+
 ## Phase 10C — essential AI failure lead correction (2026-12-17)
 
 - Confirmed the control-flow cause: `advise()` computed purchase evidence only after classification; its classification error handoff had no `purchaseInterest`, so the decision RPC skipped `record_engagement_lead`. The optional summary then ran before the decision, adding outage delay.
@@ -436,3 +442,17 @@ No remaining Phase 0 blockers.
 - Added valid Retry-After delay-seconds and HTTP-date handling, bounded by the shared client's remaining 90-second operation budget. Added `ENGAGEMENT_AI_PIPELINE_TIMEOUT_MS` (default 120 seconds, range 30–150 seconds), propagated through sequential engagement AI operations and retries. Classification runs first; optional extraction receives a short budget or is skipped when time is limited. Essential expiry safely hands off.
 - Lease renewal failure aborts in-flight AI and blocks decision application. A fresh snapshot before application checks source, version, consent, takeover and customer/conversation state; SQL still enforces lease, source, version and dispatch policy in transactions. Added mocked, clock-controlled regression tests for retry delays, deadline, extraction fallback, state changes, lease renewal/loss and duplicate suppression.
 - Verification: backend typecheck, lint, 172 tests across 21 files, format check and build passed using mocked providers. `git diff --check` passed. No actual environment values, hosted records, migration, external request, message, commit or push changed. Remaining limitation: a provider SDK error can expose Retry-After only when it retains response headers; the client cannot honor a header the SDK discards. The deadline bounds AI and enrichment work; database safety writes may complete afterward.
+## Phase 10D.2 — Campaign account compatibility fix (2026-12-17)
+
+- Added a fail-closed worker identity lookup for outbound reservations. Campaign dispatch verifies the prepared phone, conversation phone, persisted campaign phone/account, and template account against the current worker configuration. Automated follow-ups verify the prepared and conversation phone plus template account. Autonomous text replies verify the prepared and conversation phone. Existing mock/live checks remain first; a mismatch finalizes with `DISPATCH_ACCOUNT_MISMATCH` before any provider request and without false acceptance or automatic retry. Existing recurring generation already checks approved marketing template ownership against the current account and creates occurrences using the current worker phone/account; no migration was needed.
+- Added mocked regressions for old-phone campaign, follow-up, and autonomous reservations, an old-account campaign with a matching phone, and a compatible campaign send. No hosted records, environment values, campaign states, live messages, commit, or push changed.
+
+### Verification
+
+- Backend typecheck, lint, format check, build, and full tests passed. Final full suite: 204 tests in 22 files with `--maxWorkers=2`. The initial concurrent full run had five unrelated HTTP test timeouts under heavy process load; the sequential rerun passed.
+- `npm run test:phase4` passed. The broader `node supabase/tests/run-phase7-5ijk.mjs` runner applied migrations through Phase 7.5I/J but stopped at an existing engagement lease assertion (`job_lease_lost`) in its K assertions; this change includes no SQL. Hosted behavior and in-flight provider requests remain unverified.
+## Phase 7.5 I/J/K embedded regression investigation (2026-12-17)
+
+- Root cause was a pre-existing synthetic fixture timing issue, not the Phase 10D.2 worker change. `phase7-5k.sql` processed two inbound webhooks in one transaction. Their `messages.created_at` values therefore tied at transaction `now()`, and the latest-inbound query broke the tie by random UUID. When the second message sorted below the first, its new engagement job was cancelled as `SUPERSEDED`; the fixture then passed a null claim into the unchanged lease-validated decision RPC and received `job_lease_lost`.
+- Split the two webhook journeys into separate fixture transactions, with a short delay to account for PGlite timestamp resolution. Assert that the claimed second job belongs to the second inbound source before applying its decision. No lease, account, idempotency, communication-policy, or production SQL code changed.
+- Verification: the complete `node supabase/tests/run-phase7-5ijk.mjs` suite passed three consecutive runs. Backend typecheck, lint, format check, build, and all 204 tests in 22 files passed (`--maxWorkers=2`). No hosted data, live message, commit, or push.

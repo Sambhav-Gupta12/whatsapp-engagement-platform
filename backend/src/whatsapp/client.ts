@@ -52,11 +52,13 @@ export class WhatsAppDispatchRejected extends Error {
   readonly code:
     | 'RECIPIENT_NOT_ALLOWLISTED'
     | 'DISPATCH_MODE_MISMATCH'
+    | 'DISPATCH_ACCOUNT_MISMATCH'
     | 'INVALID_RECIPIENT';
   constructor(
     code:
       | 'RECIPIENT_NOT_ALLOWLISTED'
       | 'DISPATCH_MODE_MISMATCH'
+      | 'DISPATCH_ACCOUNT_MISMATCH'
       | 'INVALID_RECIPIENT',
   ) {
     super(code);

@@ -41,6 +41,11 @@ begin
   or (select submission_outcome from public.messages where id=(v_reply->>'message_id')::uuid)<>'accepted'
   then raise exception 'journey attribution or snapshot missing'; end if;
 end $$;
+-- Separate webhook journeys into transactions so now()-based created_at
+-- reflects their actual arrival order, as it does in worker execution.
+commit;
+select pg_sleep(0.02);
+begin;
 do $$ declare v_event jsonb; v_webhook jsonb; v_process jsonb; v_source uuid;
  v_conversation uuid; v_decision jsonb;
 begin
@@ -55,6 +60,8 @@ begin
  select id,conversation_id into v_source,v_conversation from public.messages
   where provider_message_id='journey-buy';
  v_process:=public.claim_engagement_process_job(180);
+ if (v_process->>'source_message_id')::uuid is distinct from v_source then
+   raise exception 'purchase engagement source mismatch'; end if;
  v_decision:=public.apply_engagement_decision_for_job_with_automation(
   (v_process->>'job_id')::uuid,(v_process->>'lease_token')::uuid,
   v_conversation,v_source,(select version from public.conversations where id=v_conversation),

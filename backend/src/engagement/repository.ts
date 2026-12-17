@@ -56,6 +56,7 @@ export interface EngagementSnapshot {
   interests: string[];
   memories: EngagementMemory[];
   marketingRestricted?: boolean;
+  timezone: string;
 }
 
 export interface EngagementJobExecution {
@@ -154,7 +155,7 @@ export class EngagementRepository {
         .maybeSingle(),
       this.db
         .from('customer_preferences')
-        .select('interests')
+        .select('interests,contact_timezone')
         .eq('customer_id', c.customer_id)
         .maybeSingle(),
       this.db
@@ -182,6 +183,13 @@ export class EngagementRepository {
     unwrap(outboundResult);
     const complaint = unwrap(complaintResult);
     const preference = unwrap(preferenceResult);
+    const settings = unwrap(
+      await this.db
+        .from('communication_policy_settings')
+        .select('default_timezone')
+        .eq('singleton', true)
+        .single(),
+    );
     const memories = parse(memory.array(), unwrap(memoryResult));
     const marketingRestrictions = unwrap(marketingResult);
     return {
@@ -193,6 +201,10 @@ export class EngagementRepository {
       conversationStatus: c.status,
       customerStatus: person.status,
       isTest: person.is_test,
+      timezone:
+        preference?.contact_timezone ??
+        settings?.default_timezone ??
+        'Asia/Kolkata',
       consent: parse(
         z.enum(['granted', 'revoked']).nullable(),
         consent?.decision ?? null,

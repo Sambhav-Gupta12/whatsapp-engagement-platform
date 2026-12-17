@@ -2,6 +2,10 @@ import type { WhatsAppClient } from '../whatsapp/client.ts';
 import { sendFailureCode } from '../whatsapp/outcome.ts';
 import { WhatsAppDispatchRejected } from '../whatsapp/client.ts';
 import type { CampaignRepository } from './repository.ts';
+import {
+  requireDispatchIdentity,
+  type ReservedIdentity,
+} from '../whatsapp/dispatch-identity.ts';
 
 export async function dispatchCampaignJob(
   repository: CampaignRepository,
@@ -10,6 +14,9 @@ export async function dispatchCampaignJob(
   cooldownHours: number,
   mode?: 'mock' | 'live',
   reservedMode?: (messageId: string) => Promise<'mock' | 'live' | null>,
+  currentPhoneNumberId?: string,
+  currentBusinessAccountId?: string,
+  reservedIdentity?: (messageId: string) => Promise<ReservedIdentity>,
 ) {
   const job = await repository.claim();
   if (!job) return false;
@@ -29,6 +36,15 @@ export async function dispatchCampaignJob(
       (await reservedMode(prepared.message_id)) !== mode
     )
       throw new WhatsAppDispatchRejected('DISPATCH_MODE_MISMATCH');
+    if (reservedIdentity)
+      await requireDispatchIdentity(
+        prepared.message_id,
+        prepared.phone_number_id,
+        currentPhoneNumberId ?? '',
+        currentBusinessAccountId,
+        reservedIdentity,
+        true,
+      );
     providerId = await client.sendTemplate(
       prepared.phone_number_id,
       prepared.phone_e164.slice(1),

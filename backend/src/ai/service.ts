@@ -32,7 +32,7 @@ const taskInstructions: Record<AiTask, string> = {
   summary:
     'Summarize only the supplied conversation. Separate established points from open questions and cite supporting message IDs. Do not add outside facts.',
   extraction:
-    'Extract only explicit statements by this customer, never hypotheticals, quotes, third-party preferences, mere product enquiries, or guesses. For each item give a short normalized subject (budget: monthly, preference: language or contact, interest/requirement: the specific product or feature, commitment/follow_up_time: contact), its explicit value, and polarity positive, negative (rejected, withdrawn, cancelled), or neutral (historical observation). Changed values replace the same single-valued subject; independent interests coexist. Cite the exact inbound source message ID. For follow_up_time use an unambiguous ISO 8601 timestamp only when enough detail is stated. Preserve Hindi and Hinglish meaning. Never infer consent or remove contact restrictions.',
+    'Extract only explicit statements by this customer, never hypotheticals, quotes, third-party preferences, mere product enquiries, or guesses. For each item give a short normalized subject (budget: monthly, preference: language or contact, interest/requirement: the specific product or feature, commitment/follow_up_time: contact), its explicit value, and polarity positive, negative (rejected, withdrawn, cancelled), or neutral (historical observation). Changed values replace the same single-valued subject; independent interests coexist. Cite the exact inbound source message ID. For follow_up_time resolve clear relative or calendar requests using trustedTiming.referenceTimestamp and trustedTiming.timezone; return an ISO 8601 timestamp with offset only when enough detail is stated. Never invent a time for vague requests. Preserve Hindi and Hinglish meaning. Never infer consent or remove contact restrictions.',
   qualification:
     'Suggest purchase intent and a nonterminal lead status from explicit inbound customer evidence. Cite message IDs. Never suggest conversion, loss, database changes, or customer contact.',
 };
@@ -427,7 +427,10 @@ export class AiService {
     return { ...result, advisory: true };
   }
 
-  async extract(conversationId: string) {
+  async extract(
+    conversationId: string,
+    timing?: { referenceTimestamp: string; timezone: string },
+  ) {
     const context = await this.context.conversation(conversationId);
     const inbound = context.messages.filter(
       (message) => message.direction === 'inbound',
@@ -435,7 +438,10 @@ export class AiService {
     if (!inbound.length) return { items: [], advisory: true };
     const result = output(
       extractionOutput,
-      await this.generate('extraction', { untrustedMessages: inbound }),
+      await this.generate('extraction', {
+        untrustedMessages: inbound,
+        ...(timing ? { trustedTiming: timing } : {}),
+      }),
     );
     requireEvidence(
       result.items.map((item) => item.sourceMessageId),

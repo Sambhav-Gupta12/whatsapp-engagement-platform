@@ -57,6 +57,59 @@ export class WhatsAppRepository {
       : null;
   }
 
+  async reservedIdentity(messageId: string): Promise<{
+    phoneNumberId: string | null;
+    businessAccountId: string | null;
+  } | null> {
+    const message = await this.db
+      .from('messages')
+      .select('conversation_id,template_id,campaign_recipient_id')
+      .eq('id', messageId)
+      .maybeSingle();
+    if (message.error || !message.data) return null;
+    const conversation = await this.db
+      .from('conversations')
+      .select('business_phone_number_id')
+      .eq('id', message.data.conversation_id)
+      .maybeSingle();
+    if (conversation.error || !conversation.data) return null;
+    let businessAccountId: string | null = null;
+    if (message.data.template_id) {
+      const template = await this.db
+        .from('whatsapp_templates')
+        .select('business_account_id')
+        .eq('id', message.data.template_id)
+        .maybeSingle();
+      if (template.error || !template.data) return null;
+      businessAccountId = template.data.business_account_id;
+    }
+    if (message.data.campaign_recipient_id) {
+      const recipient = await this.db
+        .from('campaign_recipients')
+        .select('campaign_id')
+        .eq('id', message.data.campaign_recipient_id)
+        .maybeSingle();
+      if (recipient.error || !recipient.data) return null;
+      const campaign = await this.db
+        .from('campaigns')
+        .select('phone_number_id,business_account_id')
+        .eq('id', recipient.data.campaign_id)
+        .maybeSingle();
+      if (
+        campaign.error ||
+        !campaign.data ||
+        campaign.data.phone_number_id !==
+          conversation.data.business_phone_number_id ||
+        campaign.data.business_account_id !== businessAccountId
+      )
+        return null;
+    }
+    return {
+      phoneNumberId: conversation.data.business_phone_number_id,
+      businessAccountId,
+    };
+  }
+
   async policySettings() {
     const result = await this.db
       .from('communication_policy_settings')
