@@ -38,7 +38,7 @@ Phase 9 Part 3 now has frontend analytics, knowledge, operations, and settings r
 
 ## Objective
 
-Build an internship evaluation project for AI-powered WhatsApp customer engagement and lead management. Support outreach to 200–250 eligible targeted customers per day, inbound queries, contextual replies, follow-ups, CRM operations, and KPI reporting.
+Build an internship evaluation project for AI-powered WhatsApp customer engagement and lead management. Support outreach to 200â€“250 eligible targeted customers per day, inbound queries, contextual replies, follow-ups, CRM operations, and KPI reporting.
 
 ## Stack and architecture
 
@@ -95,7 +95,7 @@ Phase 9 Part 2 adds the core engagement frontend routes for inbox, customers, se
 
 - Phase 8 analytics uses bounded, service-role-only PostgreSQL aggregation with admin-only API access. Reporting defaults to seven Asia/Kolkata calendar days in mock scope; outbound live/mock evidence requires explicit `send_mode`. The API guide documents cohort denominators, current snapshots, and unavailable historical eligibility/capacity. Phase 9 frontend remains next.
 
-- Revised Phase 7.5 plan: completed A–E retain their identifiers. Consolidated Part 1 completed F (dispatch outcomes), G (safe autonomous replies), and H (lead automation). Consolidated Part 2 completed I (recurring outreach), J (operational reliability and security), and K (automated integration). F records uncertain reservations without automatic resend; G is independently controlled by a default-off flag and verifies source and knowledge at reservation; H uses explicit purchase evidence without automatic conversion or loss.
+- Revised Phase 7.5 plan: completed Aâ€“E retain their identifiers. Consolidated Part 1 completed F (dispatch outcomes), G (safe autonomous replies), and H (lead automation). Consolidated Part 2 completed I (recurring outreach), J (operational reliability and security), and K (automated integration). F records uncertain reservations without automatic resend; G is independently controlled by a default-off flag and verifies source and knowledge at reservation; H uses explicit purchase evidence without automatic conversion or loss.
 - Phase 7.5I/J/K completes the consolidated backend hardening plan: admin-configured daily recurring campaigns select up to 500 eligible recipients by default with local-time schedules, fair recent-contact ordering, and structured-memory parameters resolved at dispatch. The existing round-robin worker now tolerates a failed poll category, exposes bounded admin-only queue status, and applies process-local actor limits to expensive and outbound APIs. Embedded and mocked cross-module tests cover the final backend workflow. Phase 8 KPI analytics remains deferred; `docs/kpi-data-sources.md` maps its authoritative evidence.
 
 - The daily customer volume is a planning target, subject to eligibility and approved sending limits.
@@ -115,3 +115,5 @@ Phase 9 Part 2 adds the core engagement frontend routes for inbox, customers, se
 Inbox history rendering now treats `rendered_content` as JSONB from message snapshots, including `{text}` for text and resolved component arrays for templates. The frontend formats these snapshots for display and has an Inbox route error boundary. Backend contract and dispatch behavior are unchanged.
 
 Phase 10E.3C refines campaign outcomes, recurring execution timestamps in configured timezones, segment filtering, operations evidence, policy conflict recovery, and knowledge verification cues. Existing APIs and SQL remain unchanged. Live follow-up verification remains postponed.
+
+Phase 10E.4 adds focused frontend response checks and shell-preserving route recovery. No backend contract, SQL migration, hosted data, or live-message behavior changed. Authenticated browser and hosted read-only recipient verification remain pending.

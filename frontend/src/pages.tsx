@@ -382,123 +382,134 @@ function Shell() {
         </nav>
       </aside>
       <main className="stage content" key={location.pathname}>
-        <Suspense
-          fallback={
-            <div className="panel placeholder" role="status">
-              Loading page…
-            </div>
-          }
-        >
-          <Routes>
-            <Route
-              path="/"
-              element={staff?.role === "admin" ? <Dashboard /> : <AgentHome />}
-            />
-            <Route
-              path="/inbox"
-              element={
-                <InboxBoundary>
-                  <InboxPage />
-                </InboxBoundary>
-              }
-            />
-            <Route
-              path="/inbox/:id"
-              element={
-                <InboxBoundary>
-                  <InboxPage />
-                </InboxBoundary>
-              }
-            />
-            <Route path="/customers" element={<CustomersPage />} />
-            <Route path="/customers/:id" element={<CustomerPage />} />
-            <Route path="/segments" element={<SegmentsPage />} />
-            <Route path="/leads" element={<LeadsPage />} />
-            <Route path="/leads/:id" element={<LeadPage />} />
-            <Route path="/follow-ups" element={<FollowUpsPage />} />
-            <Route
-              path="/campaigns"
-              element={
-                staff?.role === "admin" ? <CampaignsPage /> : <Forbidden />
-              }
-            />
-            <Route
-              path="/campaigns/new"
-              element={
-                staff?.role === "admin" ? <CampaignCreatePage /> : <Forbidden />
-              }
-            />
-            <Route
-              path="/campaigns/:id"
-              element={
-                staff?.role === "admin" ? <CampaignPage /> : <Forbidden />
-              }
-            />
-            <Route
-              path="/recurring-campaigns"
-              element={
-                staff?.role === "admin" ? <RecurringPage /> : <Forbidden />
-              }
-            />
-            <Route
-              path="/recurring-campaigns/new"
-              element={
-                staff?.role === "admin" ? (
-                  <RecurringCreatePage />
-                ) : (
-                  <Forbidden />
-                )
-              }
-            />
-            <Route
-              path="/recurring-campaigns/:id"
-              element={
-                staff?.role === "admin" ? (
-                  <RecurringDetailPage />
-                ) : (
-                  <Forbidden />
-                )
-              }
-            />
-            <Route
-              path="/analytics"
-              element={
-                staff?.role === "admin" ? <AnalyticsPage /> : <Forbidden />
-              }
-            />
-            <Route
-              path="/knowledge"
-              element={
-                staff?.role === "admin" ? <KnowledgePage /> : <Forbidden />
-              }
-            />
-            <Route
-              path="/knowledge/new"
-              element={
-                staff?.role === "admin" ? <KnowledgeEditor /> : <Forbidden />
-              }
-            />
-            <Route
-              path="/knowledge/:id"
-              element={
-                staff?.role === "admin" ? <KnowledgeEditor /> : <Forbidden />
-              }
-            />
-            <Route
-              path="/operations"
-              element={
-                staff?.role === "admin" ? <OperationsPage /> : <Forbidden />
-              }
-            />
-            <Route
-              path="/settings"
-              element={
-                staff?.role === "admin" ? <SettingsPage /> : <Forbidden />
-              }
-            />
-            <Route path="*" element={<Placeholder title="Page not found" />} />
-          </Routes>
-        </Suspense>
+        <FeatureBoundary key={location.pathname}>
+          <Suspense
+            fallback={
+              <div className="panel placeholder" role="status">
+                Loading page…
+              </div>
+            }
+          >
+            <Routes>
+              <Route
+                path="/"
+                element={
+                  staff?.role === "admin" ? <Dashboard /> : <AgentHome />
+                }
+              />
+              <Route
+                path="/inbox"
+                element={
+                  <InboxBoundary>
+                    <InboxPage />
+                  </InboxBoundary>
+                }
+              />
+              <Route
+                path="/inbox/:id"
+                element={
+                  <InboxBoundary>
+                    <InboxPage />
+                  </InboxBoundary>
+                }
+              />
+              <Route path="/customers" element={<CustomersPage />} />
+              <Route path="/customers/:id" element={<CustomerPage />} />
+              <Route path="/segments" element={<SegmentsPage />} />
+              <Route path="/leads" element={<LeadsPage />} />
+              <Route path="/leads/:id" element={<LeadPage />} />
+              <Route path="/follow-ups" element={<FollowUpsPage />} />
+              <Route
+                path="/campaigns"
+                element={
+                  staff?.role === "admin" ? <CampaignsPage /> : <Forbidden />
+                }
+              />
+              <Route
+                path="/campaigns/new"
+                element={
+                  staff?.role === "admin" ? (
+                    <CampaignCreatePage />
+                  ) : (
+                    <Forbidden />
+                  )
+                }
+              />
+              <Route
+                path="/campaigns/:id"
+                element={
+                  staff?.role === "admin" ? <CampaignPage /> : <Forbidden />
+                }
+              />
+              <Route
+                path="/recurring-campaigns"
+                element={
+                  staff?.role === "admin" ? <RecurringPage /> : <Forbidden />
+                }
+              />
+              <Route
+                path="/recurring-campaigns/new"
+                element={
+                  staff?.role === "admin" ? (
+                    <RecurringCreatePage />
+                  ) : (
+                    <Forbidden />
+                  )
+                }
+              />
+              <Route
+                path="/recurring-campaigns/:id"
+                element={
+                  staff?.role === "admin" ? (
+                    <RecurringDetailPage />
+                  ) : (
+                    <Forbidden />
+                  )
+                }
+              />
+              <Route
+                path="/analytics"
+                element={
+                  staff?.role === "admin" ? <AnalyticsPage /> : <Forbidden />
+                }
+              />
+              <Route
+                path="/knowledge"
+                element={
+                  staff?.role === "admin" ? <KnowledgePage /> : <Forbidden />
+                }
+              />
+              <Route
+                path="/knowledge/new"
+                element={
+                  staff?.role === "admin" ? <KnowledgeEditor /> : <Forbidden />
+                }
+              />
+              <Route
+                path="/knowledge/:id"
+                element={
+                  staff?.role === "admin" ? <KnowledgeEditor /> : <Forbidden />
+                }
+              />
+              <Route
+                path="/operations"
+                element={
+                  staff?.role === "admin" ? <OperationsPage /> : <Forbidden />
+                }
+              />
+              <Route
+                path="/settings"
+                element={
+                  staff?.role === "admin" ? <SettingsPage /> : <Forbidden />
+                }
+              />
+              <Route
+                path="*"
+                element={<Placeholder title="Page not found" />}
+              />
+            </Routes>
+          </Suspense>
+        </FeatureBoundary>
       </main>
     </div>
   );
@@ -1048,7 +1059,7 @@ function Dashboard() {
     </>
   );
 }
-class InboxBoundary extends Component<
+class FeatureBoundary extends Component<
   { children: ReactNode },
   { failed: boolean }
 > {
@@ -1060,8 +1071,8 @@ class InboxBoundary extends Component<
     if (this.state.failed)
       return (
         <div className="panel" role="alert">
-          <h2>Inbox could not be displayed</h2>
-          <p>Try loading the conversation again.</p>
+          <h2>This page could not be displayed</h2>
+          <p>Try loading the page again.</p>
           <button
             className="button"
             onClick={() => this.setState({ failed: false })}
@@ -1073,6 +1084,7 @@ class InboxBoundary extends Component<
     return this.props.children;
   }
 }
+const InboxBoundary = FeatureBoundary;
 
 export function App() {
   const { session, staff, loading, error, signOut } = useAuth();

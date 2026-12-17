@@ -152,6 +152,8 @@
 }
 .dialog {
   width: min(420px, 100%);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
 }
 .inbox-grid {
   display: grid;
@@ -248,6 +250,14 @@
 }
 .content {
   min-width: 0;
+}
+.content .panel,
+.content .part3-stack,
+.content .part3-form {
+  min-width: 0;
+}
+.table-wrap {
+  max-width: 100%;
 }
 @media (max-width: 1100px) {
   .inbox-grid {

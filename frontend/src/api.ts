@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseResponse } from "./response-contracts";
 
 export class ApiError extends Error {
   constructor(
@@ -43,7 +44,7 @@ export async function apiGet<T>(
       body.success ? body.data.error?.code : undefined,
     );
   }
-  return response.json() as Promise<T>;
+  return parseResponse(path, await response.json()) as T;
 }
 export async function apiRequest<T>(
   method: "POST" | "PUT" | "PATCH" | "DELETE",
