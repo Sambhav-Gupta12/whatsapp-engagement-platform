@@ -1,5 +1,10 @@
 # Project progress
 
+## Segments form layout refinement (2026-12-18)
+
+- Scoped the Segments grid and form layout to top-align the cards, size form rows to their content, use 18px field spacing, and place a 42px Save segment button at the bottom right. The segment list markup, theme, and form behavior are unchanged.
+- Verification: frontend typecheck, lint, and production build passed. Backend typecheck, lint, build, and 206 tests passed on a two-worker rerun. An initial highly concurrent backend test run had six 5-second timeouts under load. `git diff --check` passed. Authenticated visual review was not run.
+
 ## Inbox filter toolbar refinement (2026-12-18)
 
 - Replaced only the Inbox staff/customer inline selectors with compact searchable popovers. Search, options, pagination, loading/error and retry states stay inside the popover; other EntitySelector uses keep their original presentation and query behavior. Added Clear filters, consistent 44px controls, narrow Status/Automation columns and responsive wrapping. Popovers are absolutely positioned and do not move the panels.
@@ -535,3 +540,18 @@ Implemented explicit recipient message shaping and frontend validation, campaign
 - Replaced the obsolete Operations placeholder with the current failed-job count from the existing admin Operations status totals, summed across job types. Added focused Dashboard rendering assertions for these corrections.
 - Verified definitions for open/human/unread review; campaign cohort response rate and all inbound responders; autonomous and manual accepted replies; handoffs and decision coverage; lead creation, conversion transitions, current lead snapshot and cohort conversion; current follow-ups; and period uncertain outcomes. These use distinct event times or current snapshots by design. SQL trends terminate at the local day before the exclusive end date. No further defect was confirmed.
 - Hosted row-level evidence could not be read because the local backend environment provides a Supabase URL without an authorized database read credential. No hosted records were modified. Final frontend typecheck, lint, 44 tests, build and format check passed; backend typecheck, lint, 206 tests and build passed. `git diff --check` passed. No commit or push.
+
+## Campaign list entity names (2026-12-18)
+
+- The Campaigns list now resolves segment and stored WhatsApp template names from the existing shared lookup queries for both mock and live rows. Missing or unusable lookup records display readable unavailable labels; campaign UUIDs remain in links and API data. No backend or SQL change.
+- Verification: frontend typecheck, lint, Prettier check for changed files, all 46 tests in 14 files, production build, and git diff --check passed. No authenticated browser or hosted record check was performed. A deleted template absent from the stored-template endpoint, or a deleted segment absent from the segment endpoint, cannot have its historical name recovered by the frontend; it displays the fallback.
+## Leads list UI refinement (2026-12-18)
+
+- Reused the Inbox compact filter row and searchable customer/staff combobox popovers on the Leads list. Moved the existing create form into a responsive, keyboard-managed modal opened from the page header. Successful creation closes the modal and invalidates the lead list; failed submission retains values and displays the error. The lead detail page and backend were unchanged.
+- Verification: frontend typecheck, lint, all 46 tests in 14 files, and production build passed. Prettier formatted the changed frontend files. Authenticated browser interaction was not verified.
+
+## Follow-ups page UI refinement (2026-12-18)
+
+- Compact responsive Follow-ups filters now use the existing paged customer, lead, and staff combobox popovers. Customer selection still scopes lead options. The schedule form moved into a header-opened, keyboard-managed modal with separate form values, close and Cancel actions. Successful creation closes the modal and invalidates the follow-up list; failed creation retains values and displays the error. Existing task records, execution evidence, actions, timezone conversion, and API contracts remain unchanged.
+- Verification: frontend typecheck, lint, all 46 tests in 14 files, production build, and git diff --check passed. Authenticated browser interaction was not verified. No backend or other screen was changed by this task.
+

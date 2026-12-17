@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { parseRecipientPage } from "./campaign-recipient-contract";
 import { TemplatePreview } from "./template-preview";
+import { campaignEntityLabel, campaignEntityNames } from "./campaign-lookup";
 import { useEvidenceScope } from "./evidence-scope";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -472,6 +473,12 @@ export function CampaignsPage() {
   const [page, setPage] = useState(1);
   const { scope, setScope, ready: scopeReady } = useEvidenceScope();
   const list = useList<Campaign>("/campaigns", { page, pageSize: 25 });
+  const segments = useRecord<{ segments: Row[] }>("/segments");
+  const templates = useRecord<{ templates: Template[] }>(
+    "/whatsapp/templates/stored",
+  );
+  const segmentNames = campaignEntityNames(segments.data?.segments);
+  const templateNames = campaignEntityNames(templates.data?.templates);
   const end = new Date();
   end.setUTCHours(0, 0, 0, 0);
   end.setUTCDate(end.getUTCDate() + 1);
@@ -550,8 +557,20 @@ export function CampaignsPage() {
                       <td>
                         <Badge>{c.status}</Badge>
                       </td>
-                      <td>{c.segment_id}</td>
-                      <td>{c.template_id}</td>
+                      <td>
+                        {campaignEntityLabel(
+                          segmentNames,
+                          c.segment_id,
+                          "segment",
+                        )}
+                      </td>
+                      <td>
+                        {campaignEntityLabel(
+                          templateNames,
+                          c.template_id,
+                          "template",
+                        )}
+                      </td>
                       <td>{date(c.scheduled_at)}</td>
                       <td>{string(byId.get(c.id)?.recipient_count)}</td>
                       <td>{string(byId.get(c.id)?.accepted)}</td>

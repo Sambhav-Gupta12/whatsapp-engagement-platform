@@ -1,4 +1,10 @@
-import { useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { apiRequest } from "./api";
 import { useAuth } from "./auth";
@@ -57,6 +63,20 @@ export function LeadsPage() {
   const [customer, setCustomer] = useState("");
   const [newCustomer, setNewCustomer] = useState("");
   const [newIntent, setNewIntent] = useState("unknown");
+  const [createOpen, setCreateOpen] = useState(false);
+  const createButton = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLFormElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!createOpen) return;
+    closeButton.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      createButton.current?.focus();
+    };
+  }, [createOpen]);
   const list = useList<Lead>("/leads", {
     page,
     pageSize: 25,
@@ -68,21 +88,61 @@ export function LeadsPage() {
     ...(uuid.test(customer) && { customerId: customer }),
   });
   const action = useAction(["/leads", "/customers", "/follow-ups"]);
-  const create = (e: FormEvent) => {
+  const create = async (e: FormEvent) => {
     e.preventDefault();
-    action.mutate({
-      method: "POST",
-      path: "/leads",
-      body: { customerId: newCustomer, purchaseIntent: newIntent },
-    });
+    try {
+      await action.mutateAsync({
+        method: "POST",
+        path: "/leads",
+        body: { customerId: newCustomer, purchaseIntent: newIntent },
+      });
+      setCreateOpen(false);
+      setNewCustomer("");
+      setNewIntent("unknown");
+    } catch {
+      // The form and its values remain available with the mutation error.
+    }
+  };
+  const onDialogKey = (event: KeyboardEvent<HTMLFormElement>) => {
+    if (event.key === "Escape") {
+      if ((event.target as HTMLElement).closest(".entity-selector-menu"))
+        return;
+      event.preventDefault();
+      setCreateOpen(false);
+    }
+    if (event.key !== "Tab" || !dialog.current) return;
+    const focusable = Array.from(
+      dialog.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((element) => element.getClientRects().length > 0);
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
   };
   return (
     <>
       <Heading
         title="Leads"
         description="Track purchase intent and confirmed lifecycle outcomes"
+        action={
+          <button
+            ref={createButton}
+            type="button"
+            className="button primary"
+            onClick={() => setCreateOpen(true)}
+          >
+            Create lead
+          </button>
+        }
       />
-      <div className="filter-row">
+      <div className="filter-row inbox-filters leads-filters">
         <Select
           label="Status"
           value={status}
@@ -117,6 +177,7 @@ export function LeadsPage() {
           value={assigned}
           onChange={setAssigned}
           optional
+          popover
         />
         <EntitySelector
           kind="customer"
@@ -124,6 +185,7 @@ export function LeadsPage() {
           value={customer}
           onChange={setCustomer}
           optional
+          popover
         />
       </div>
       <section className="panel">
@@ -176,33 +238,71 @@ export function LeadsPage() {
           onPage={setPage}
         />
       </section>
-      <form className="panel feature-form" onSubmit={create}>
-        <h2>Create lead</h2>
-        <EntitySelector
-          kind="customer"
-          label="Customer for new lead"
-          value={newCustomer}
-          onChange={setNewCustomer}
-        />
-        <Select
-          label="Purchase intent"
-          value={newIntent}
-          onChange={setNewIntent}
-          options={[
-            ["unknown", "Unknown"],
-            ["low", "Low"],
-            ["medium", "Medium"],
-            ["high", "High"],
-          ]}
-        />
-        <button
-          className="button primary"
-          disabled={action.isPending || !uuid.test(newCustomer)}
+      {createOpen && (
+        <div
+          className="dialog-backdrop leads-dialog-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setCreateOpen(false);
+          }}
         >
-          Create lead
-        </button>
-        <Notice action={action} />
-      </form>
+          <form
+            ref={dialog}
+            className="panel feature-form leads-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-lead-title"
+            onKeyDown={onDialogKey}
+            onSubmit={create}
+          >
+            <div className="leads-dialog-head">
+              <h2 id="create-lead-title">Create lead</h2>
+              <button
+                ref={closeButton}
+                type="button"
+                className="button"
+                aria-label="Close create lead"
+                onClick={() => setCreateOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <EntitySelector
+              kind="customer"
+              label="Customer for new lead"
+              value={newCustomer}
+              onChange={setNewCustomer}
+              popover
+            />
+            <Select
+              label="Purchase intent"
+              value={newIntent}
+              onChange={setNewIntent}
+              options={[
+                ["unknown", "Unknown"],
+                ["low", "Low"],
+                ["medium", "Medium"],
+                ["high", "High"],
+              ]}
+            />
+            <div className="head-actions">
+              <button
+                type="button"
+                className="button"
+                onClick={() => setCreateOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className="button primary"
+                disabled={action.isPending || !uuid.test(newCustomer)}
+              >
+                Create lead
+              </button>
+            </div>
+            <Notice action={action} />
+          </form>
+        </div>
+      )}
     </>
   );
 }
@@ -467,9 +567,25 @@ export function FollowUpsPage() {
   const [assigned, setAssigned] = useState("");
   const [customer, setCustomer] = useState(url.get("customerId") || "");
   const [lead, setLead] = useState(url.get("leadId") || "");
+  const [formCustomer, setFormCustomer] = useState(url.get("customerId") || "");
+  const [formLead, setFormLead] = useState(url.get("leadId") || "");
+  const [createOpen, setCreateOpen] = useState(false);
+  const createButton = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLFormElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const [reason, setReason] = useState("");
   const [dueAt, setDueAt] = useState("");
   const [reschedule, setReschedule] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!createOpen) return;
+    closeButton.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      createButton.current?.focus();
+    };
+  }, [createOpen]);
   const list = useList<FollowUp>("/follow-ups", {
     page,
     pageSize: 25,
@@ -489,19 +605,49 @@ export function FollowUpsPage() {
     "/leads",
     ...(customer ? [`/customers/${customer}`] : []),
   ]);
-  const create = (e: FormEvent) => {
+  const create = async (e: FormEvent) => {
     e.preventDefault();
     if (action.isPending || !futureLocalDate(dueAt)) return;
-    action.mutate({
-      method: "POST",
-      path: "/follow-ups",
-      body: {
-        customerId: customer,
-        ...(lead && { leadId: lead }),
-        reason: reason.trim(),
-        dueAt: new Date(dueAt).toISOString(),
-      },
-    });
+    try {
+      await action.mutateAsync({
+        method: "POST",
+        path: "/follow-ups",
+        body: {
+          customerId: formCustomer,
+          ...(formLead && { leadId: formLead }),
+          reason: reason.trim(),
+          dueAt: new Date(dueAt).toISOString(),
+        },
+      });
+      setCreateOpen(false);
+      setReason("");
+      setDueAt("");
+    } catch {
+      // Keep the entered values and mutation error visible in the dialog.
+    }
+  };
+  const onDialogKey = (event: KeyboardEvent<HTMLFormElement>) => {
+    if (event.key === "Escape") {
+      if ((event.target as HTMLElement).closest(".entity-selector-menu"))
+        return;
+      event.preventDefault();
+      setCreateOpen(false);
+    }
+    if (event.key !== "Tab" || !dialog.current) return;
+    const focusable = Array.from(
+      dialog.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((element) => element.getClientRects().length > 0);
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
   };
   const mutate = (
     f: FollowUp,
@@ -519,8 +665,18 @@ export function FollowUpsPage() {
       <Heading
         title="Follow-ups"
         description="Manual tasks and scheduled engagement evidence"
+        action={
+          <button
+            ref={createButton}
+            type="button"
+            className="button primary"
+            onClick={() => setCreateOpen(true)}
+          >
+            Schedule follow-up
+          </button>
+        }
       />
-      <div className="filter-row">
+      <div className="filter-row inbox-filters follow-ups-filters">
         <Select
           label="Status"
           value={status}
@@ -553,6 +709,7 @@ export function FollowUpsPage() {
             });
           }}
           optional
+          popover
         />
         <EntitySelector
           kind="lead"
@@ -561,6 +718,7 @@ export function FollowUpsPage() {
           onChange={setLead}
           customerId={customer}
           optional
+          popover
         />
         <EntitySelector
           kind="staff"
@@ -568,6 +726,7 @@ export function FollowUpsPage() {
           value={assigned}
           onChange={setAssigned}
           optional
+          popover
         />
       </div>
       <section className="panel">
@@ -664,48 +823,95 @@ export function FollowUpsPage() {
         />
         <Notice action={action} />
       </section>
-      <form className="panel feature-form" onSubmit={create}>
-        <h2>Schedule manual follow-up</h2>
-        <EntitySelector
-          kind="customer"
-          label="Customer for task"
-          value={customer}
-          onChange={(v) => {
-            setCustomer(v);
-            setLead("");
+      {createOpen && (
+        <div
+          className="dialog-backdrop leads-dialog-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setCreateOpen(false);
           }}
-        />
-        <EntitySelector
-          kind="lead"
-          label="Related lead"
-          value={lead}
-          onChange={setLead}
-          customerId={customer}
-          optional
-        />
-        <Field label="Reason" value={reason} onChange={setReason} required />
-        <Field
-          label={`Due at (${Intl.DateTimeFormat().resolvedOptions().timeZone})`}
-          value={dueAt}
-          onChange={setDueAt}
-          type="datetime-local"
-          required
-        />
-        <p>Completing a task does not mean a WhatsApp message was delivered.</p>
-        <button
-          className="button primary"
-          disabled={
-            action.isPending ||
-            !uuid.test(customer) ||
-            (!!lead && !uuid.test(lead)) ||
-            !reason.trim() ||
-            !dueAt ||
-            !futureLocalDate(dueAt)
-          }
         >
-          Schedule follow-up
-        </button>
-      </form>
+          <form
+            ref={dialog}
+            className="panel feature-form leads-dialog follow-ups-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="schedule-follow-up-title"
+            onKeyDown={onDialogKey}
+            onSubmit={create}
+          >
+            <div className="leads-dialog-head">
+              <h2 id="schedule-follow-up-title">Schedule manual follow-up</h2>
+              <button
+                ref={closeButton}
+                type="button"
+                className="button"
+                aria-label="Close schedule follow-up"
+                onClick={() => setCreateOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <EntitySelector
+              kind="customer"
+              label="Customer for task"
+              value={formCustomer}
+              onChange={(v) => {
+                setFormCustomer(v);
+                setFormLead("");
+              }}
+              popover
+            />
+            <EntitySelector
+              kind="lead"
+              label="Related lead"
+              value={formLead}
+              onChange={setFormLead}
+              customerId={formCustomer}
+              optional
+              popover
+            />
+            <Field
+              label="Reason"
+              value={reason}
+              onChange={setReason}
+              required
+            />
+            <Field
+              label={`Due at (${Intl.DateTimeFormat().resolvedOptions().timeZone})`}
+              value={dueAt}
+              onChange={setDueAt}
+              type="datetime-local"
+              required
+            />
+            <p>
+              Completing a task does not mean a WhatsApp message was delivered.
+            </p>
+            <div className="head-actions">
+              <button
+                type="button"
+                className="button"
+                onClick={() => setCreateOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className="button primary"
+                disabled={
+                  action.isPending ||
+                  !uuid.test(formCustomer) ||
+                  (!!formLead && !uuid.test(formLead)) ||
+                  !reason.trim() ||
+                  !dueAt ||
+                  !futureLocalDate(dueAt)
+                }
+              >
+                Schedule follow-up
+              </button>
+            </div>
+            <Notice action={action} />
+          </form>
+        </div>
+      )}
     </>
   );
 }

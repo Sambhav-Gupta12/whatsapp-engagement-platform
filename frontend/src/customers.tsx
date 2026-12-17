@@ -847,7 +847,7 @@ export function SegmentsPage() {
         title="Segments"
         description="Static targeting groups; membership does not guarantee messaging eligibility."
       />
-      <div className="feature-grid">
+      <div className="feature-grid segments-grid">
         <section className="panel">
           <State query={segments}>
             {segments.data?.segments.length ? (
