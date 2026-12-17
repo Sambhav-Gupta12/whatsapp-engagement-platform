@@ -40,6 +40,71 @@ export class CrmRepository {
     this.db = db;
   }
 
+  async staff(search: string | undefined, page: number, pageSize: number) {
+    const start = (page - 1) * pageSize;
+    let query = this.db
+      .from('staff_profiles')
+      .select('user_id,display_name,role', { count: 'exact' })
+      .eq('status', 'active');
+    if (search)
+      query = query.ilike(
+        'display_name',
+        `%${search.replace(/[%_\\]/g, '\\$&')}%`,
+      );
+    const result = await query
+      .order('display_name')
+      .range(start, start + pageSize - 1);
+    if (result.error) unwrap(result);
+    return {
+      items: result.data ?? [],
+      total: result.count ?? 0,
+      page,
+      pageSize,
+    };
+  }
+
+  private async withNames<
+    T extends { customer_id: string; assigned_to: string | null },
+  >(items: T[]) {
+    const customerIds = [...new Set(items.map((item) => item.customer_id))];
+    const staffIds = [
+      ...new Set(
+        items
+          .map((item) => item.assigned_to)
+          .filter((id): id is string => !!id),
+      ),
+    ];
+    const [customers, staff] = await Promise.all([
+      customerIds.length
+        ? this.db
+            .from('customers')
+            .select('id,display_name')
+            .in('id', customerIds)
+        : Promise.resolve({ data: [], error: null }),
+      staffIds.length
+        ? this.db
+            .from('staff_profiles')
+            .select('user_id,display_name')
+            .in('user_id', staffIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (customers.error) unwrap(customers);
+    if (staff.error) unwrap(staff);
+    const customerNames = new Map(
+      (customers.data ?? []).map((item) => [item.id, item.display_name]),
+    );
+    const staffNames = new Map(
+      (staff.data ?? []).map((item) => [item.user_id, item.display_name]),
+    );
+    return items.map((item) => ({
+      ...item,
+      customer_name: customerNames.get(item.customer_id) ?? null,
+      assigned_name: item.assigned_to
+        ? (staffNames.get(item.assigned_to) ?? null)
+        : null,
+    }));
+  }
+
   async leads(input: z.output<typeof leadList>) {
     const start = (input.page - 1) * input.pageSize;
     let query = this.db
@@ -59,7 +124,10 @@ export class CrmRepository {
       .order('updated_at', { ascending: false })
       .range(start, start + input.pageSize - 1);
     if (result.error) unwrap(result);
-    return { items: result.data ?? [], total: result.count ?? 0 };
+    return {
+      items: await this.withNames(result.data ?? []),
+      total: result.count ?? 0,
+    };
   }
 
   async lead(id: string) {
@@ -70,7 +138,7 @@ export class CrmRepository {
       .maybeSingle();
     const data = unwrap(result);
     if (!data) throw new HttpError(404, 'NOT_FOUND', 'Lead not found');
-    return data;
+    return (await this.withNames([data]))[0];
   }
 
   async leadActivities(id: string, input: z.output<typeof paging>) {
@@ -86,6 +154,99 @@ export class CrmRepository {
       .range(start, start + input.pageSize - 1);
     if (result.error) unwrap(result);
     return { items: result.data ?? [], total: result.count ?? 0 };
+  }
+
+  async leadEvidence(id: string) {
+    const lead = await this.lead(id);
+    const activities = await this.db
+      .from('lead_activities')
+      .select('id,actor_id,activity_type,notes,details,occurred_at')
+      .eq('lead_id', id)
+      .order('occurred_at', { ascending: false })
+      .limit(100);
+    if (activities.error) unwrap(activities);
+    const sourceIds = [
+      ...new Set(
+        [
+          lead.source_message_id,
+          ...(activities.data ?? []).map(
+            (item) =>
+              (item.details as Record<string, unknown> | null)
+                ?.source_message_id,
+          ),
+        ].filter((value): value is string => typeof value === 'string'),
+      ),
+    ];
+    const decisionIds = [
+      ...new Set(
+        [
+          lead.engagement_decision_id,
+          ...(activities.data ?? []).map(
+            (item) =>
+              (item.details as Record<string, unknown> | null)
+                ?.engagement_decision_id,
+          ),
+        ].filter((value): value is string => typeof value === 'string'),
+      ),
+    ];
+    const [messages, decisions] = await Promise.all([
+      sourceIds.length
+        ? this.db
+            .from('messages')
+            .select('id,conversation_id,body,created_at')
+            .eq('customer_id', lead.customer_id)
+            .in('id', sourceIds)
+        : Promise.resolve({ data: [], error: null }),
+      decisionIds.length
+        ? this.db
+            .from('engagement_decisions')
+            .select(
+              'id,source_message_id,action,reason_codes,status,created_at',
+            )
+            .eq('customer_id', lead.customer_id)
+            .in('id', decisionIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (messages.error) unwrap(messages);
+    if (decisions.error) unwrap(decisions);
+    return {
+      activities: activities.data ?? [],
+      sources: messages.data ?? [],
+      decisions: decisions.data ?? [],
+    };
+  }
+
+  async followUpExecution(id: string) {
+    const followUp = await this.db
+      .from('follow_ups')
+      .select('id,customer_id,status')
+      .eq('id', id)
+      .maybeSingle();
+    if (followUp.error) unwrap(followUp);
+    if (!followUp.data)
+      throw new HttpError(404, 'NOT_FOUND', 'Follow-up not found');
+    const [jobs, messages] = await Promise.all([
+      this.db
+        .from('jobs')
+        .select(
+          'id,status,attempts,run_at,finished_at,last_error_code,updated_at',
+        )
+        .eq('follow_up_id', id)
+        .order('created_at', { ascending: false })
+        .limit(10),
+      this.db
+        .from('messages')
+        .select(
+          'id,conversation_id,status,submission_outcome,provider_accepted_at,sent_at,delivered_at,read_at,failed_at,failure_code',
+        )
+        .eq('follow_up_id', id)
+        .eq('customer_id', followUp.data.customer_id)
+        .order('created_at', { ascending: false })
+        .limit(10),
+    ]);
+    if (jobs.error) unwrap(jobs);
+    if (messages.error) unwrap(messages);
+    return { jobs: jobs.data ?? [], messages: messages.data ?? [] };
   }
 
   async createLead(
@@ -160,7 +321,10 @@ export class CrmRepository {
       .order('due_at', { ascending: true })
       .range(start, start + input.pageSize - 1);
     if (result.error) unwrap(result);
-    return { items: result.data ?? [], total: result.count ?? 0 };
+    return {
+      items: await this.withNames(result.data ?? []),
+      total: result.count ?? 0,
+    };
   }
   async createFollowUp(
     input: z.output<typeof followUpCreate>,

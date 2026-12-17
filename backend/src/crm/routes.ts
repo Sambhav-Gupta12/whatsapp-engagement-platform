@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { requireStaff } from '../auth/middleware.ts';
 import type { StaffAuthenticator, StaffIdentity } from '../auth/staff.ts';
 import { HttpError } from '../shared/errors.ts';
@@ -36,6 +37,18 @@ export function createCrmRoutes(
   const id = (value: unknown) => validate(idSchema, value);
   const actor = (response: { locals: Record<string, unknown> }) =>
     response.locals.staff as StaffIdentity;
+
+  router.get(
+    '/staff',
+    requireStaff(authenticate, 'admin', 'agent'),
+    async (request, response) => {
+      const query = validate(
+        paging.extend({ search: z.string().trim().min(1).max(100).optional() }),
+        request.query,
+      );
+      response.json(await db().staff(query.search, query.page, query.pageSize));
+    },
+  );
 
   router.get(
     '/leads',
@@ -127,6 +140,13 @@ export function createCrmRoutes(
       );
     },
   );
+  router.get(
+    '/leads/:id/evidence',
+    requireStaff(authenticate, 'admin', 'agent'),
+    async (request, response) => {
+      response.json(await db().leadEvidence(id(request.params.id)));
+    },
+  );
   router.post(
     '/leads/:id/notes',
     requireStaff(authenticate, 'admin', 'agent'),
@@ -151,6 +171,13 @@ export function createCrmRoutes(
       response.json(
         await db().followUps(validate(followUpList, request.query)),
       );
+    },
+  );
+  router.get(
+    '/follow-ups/:id/execution',
+    requireStaff(authenticate, 'admin', 'agent'),
+    async (request, response) => {
+      response.json(await db().followUpExecution(id(request.params.id)));
     },
   );
   router.post(

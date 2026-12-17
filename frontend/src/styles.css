@@ -166,10 +166,25 @@
   min-width: 0;
 }
 .inbox-list,
-.message-pane,
 .context-pane {
   max-height: calc(100vh - 230px);
   overflow-y: auto;
+}
+.message-pane {
+  height: calc(100vh - 230px);
+  min-height: 560px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.message-pane .messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+.message-pane .reply-form {
+  flex: 0 0 auto;
+  background: #fffaf2;
 }
 .conversation-item {
   display: grid;
@@ -263,6 +278,11 @@
   .inbox-grid > .mobile-conversation.message-pane,
   .inbox-grid > .mobile-context.context-pane {
     display: block;
+  }
+  .inbox-grid > .mobile-conversation.message-pane {
+    display: flex;
+    height: min(720px, calc(100dvh - 175px));
+    min-height: 420px;
   }
   .filter-row .field {
     flex: 1 1 145px;

@@ -22,6 +22,8 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { manualReplyAvailability, messageStatusLabel } from "./feature-rules";
 import { messageContent } from "./message-content";
+import { AiResult } from "./ai-result";
+import { EntitySelector } from "./entity-selector";
 
 type Conversation = Row & {
   id: string;
@@ -104,12 +106,20 @@ export function InboxPage() {
             ["human", "Human"],
           ]}
         />
-        <Field
-          label="Assigned staff ID"
+        <EntitySelector
+          kind="staff"
+          label="Assigned staff"
           value={assigned}
           onChange={setAssigned}
+          optional
         />
-        <Field label="Customer ID" value={customer} onChange={setCustomer} />
+        <EntitySelector
+          kind="customer"
+          label="Customer"
+          value={customer}
+          onChange={setCustomer}
+          optional
+        />
         <label className="field checkbox">
           <input
             type="checkbox"
@@ -314,13 +324,9 @@ function ConversationWorkspace({
         token,
         {},
       ),
-    onSuccess: (result, kind) => {
+    onSuccess: (result) => {
       setAi(result);
       setAiError("");
-      if (kind === "draft-reply" && typeof result.draftText === "string") {
-        setDraft(result.draftText);
-        sendKey.current = crypto.randomUUID();
-      }
       void cache.invalidateQueries({
         queryKey: [`/engagement/conversations/${id}/decisions`],
       });
@@ -598,7 +604,12 @@ function ConversationWorkspace({
         {staff?.role === "admin" && (
           <>
             <h3>Assignment</h3>
-            <Field label="Staff UUID" value={assignee} onChange={setAssignee} />
+            <EntitySelector
+              kind="staff"
+              label="Assign to staff"
+              value={assignee}
+              onChange={setAssignee}
+            />
             <button
               className="button"
               disabled={action.isPending || !/^[0-9a-f-]{36}$/i.test(assignee)}
@@ -640,7 +651,20 @@ function ConversationWorkspace({
         {ai && (
           <div className="panel" aria-live="polite">
             <strong>Advisory AI result · human review required</strong>
-            <pre className="result-json">{JSON.stringify(ai, null, 2)}</pre>
+            <AiResult result={ai} executed={typeof ai.action === "string"} />
+            {typeof ai.draftText === "string" && (
+              <button
+                className="button"
+                onClick={() => {
+                  setDraft(ai.draftText as string);
+                  sendKey.current = crypto.randomUUID();
+                  reply.reset();
+                  onView("conversation");
+                }}
+              >
+                Copy draft to composer
+              </button>
+            )}
             {Array.isArray(ai.sources) && ai.sources.length > 0 && (
               <div>
                 <h4>Verified knowledge sources</h4>

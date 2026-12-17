@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { parseRecipientPage } from "./campaign-recipient-contract";
+import { TemplatePreview } from "./template-preview";
 import { useEvidenceScope } from "./evidence-scope";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -23,7 +24,11 @@ import {
   uuid,
   type Row,
 } from "./feature-core";
-import { futureLocalDate, templateMappingComplete } from "./feature-rules";
+import {
+  futureLocalDate,
+  localDateTimeMinimum,
+  templateMappingComplete,
+} from "./feature-rules";
 
 type Campaign = Row & {
   id: string;
@@ -59,6 +64,34 @@ const eligibilityReasons: Record<string, string> = {
   IRRELEVANT_CAMPAIGN: "Campaign relevance mismatch",
   NEGATIVE_INTEREST: "Customer declined this topic",
 };
+export const businessReason = (code: unknown) => {
+  const value = String(code || "");
+  return (
+    eligibilityReasons[value] ||
+    value.toLowerCase().replaceAll("_", " ") ||
+    "No reason recorded"
+  );
+};
+export const recurrenceDate = (value: unknown, timezone: unknown) => {
+  if (!value) return "—";
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: String(timezone || "UTC"),
+    }).format(new Date(String(value)));
+  } catch {
+    return date(value);
+  }
+};
+function RecipientCustomer({ id }: { id: string }) {
+  const customer = useRecord<Row>(`/customers/${id}`);
+  return (
+    <Link to={`/customers/${id}`}>
+      {string(customer.data?.display_name || id)}
+    </Link>
+  );
+}
 export function CampaignEligibility({ preview }: { preview?: Row }) {
   return (
     <>
@@ -209,9 +242,18 @@ function TemplatePicker({
       </State>
       {selected && (
         <>
-          <pre className="result-json">
-            {JSON.stringify(selected.components, null, 2)}
-          </pre>
+          <TemplatePreview
+            name={selected.name}
+            language={selected.language_code}
+            category={selected.category}
+            approval={selected.approval_status}
+            components={selected.components}
+          />
+          <p>
+            Map each numbered body placeholder to a customer field. For example,{" "}
+            {"{{1}}"} → Customer name. Current interest and requirement use
+            available customer memory; check preview before scheduling.
+          </p>
           {placeholders.map((key) => (
             <Select
               key={key}
@@ -575,6 +617,7 @@ export function CampaignPage() {
     },
   );
   const metrics = analytics.data?.campaign;
+  const segments = useRecord<{ segments: Row[] }>("/segments");
   const [page, setPage] = useState(1);
   const token = useApi();
   const recipients = useQuery({
@@ -625,7 +668,22 @@ export function CampaignPage() {
               Status: <Badge>{string(detail.data?.status)}</Badge>
             </p>
             <p>Scheduled: {date(detail.data?.scheduled_at)}</p>
-            <p>Segment: {string(detail.data?.segment_id)}</p>
+            <p>
+              Segment:{" "}
+              {segments.data?.segments.find(
+                (s) => s.id === detail.data?.segment_id,
+              )?.name ? (
+                <Link to="/segments">
+                  {string(
+                    segments.data.segments.find(
+                      (s) => s.id === detail.data?.segment_id,
+                    )?.name,
+                  )}
+                </Link>
+              ) : (
+                string(detail.data?.segment_id)
+              )}
+            </p>
             <p>Template: {string(detail.data?.template_id)}</p>
             <p>Relevance topic: {string(detail.data?.relevance_topic)}</p>
             <div className="head-actions">
@@ -685,7 +743,7 @@ export function CampaignPage() {
                   value={scheduledAt}
                   onChange={setScheduledAt}
                   type="datetime-local"
-                  min={new Date(Date.now() + 60000).toISOString().slice(0, 16)}
+                  min={localDateTimeMinimum()}
                 />
                 <Confirm
                   label="Schedule campaign"
@@ -755,10 +813,23 @@ export function CampaignPage() {
                 </div>
               )}
               {metrics && (
-                <p>
-                  Suppression reasons:{" "}
-                  {JSON.stringify(metrics.suppression_reasons || {})}
-                </p>
+                <div>
+                  <h3>Historical suppression reasons</h3>
+                  {Object.entries(
+                    (metrics.suppression_reasons || {}) as Record<
+                      string,
+                      number
+                    >,
+                  ).map(([reason, total]) => (
+                    <p key={reason}>
+                      {businessReason(reason)}: {total}{" "}
+                      <details>
+                        <summary>Diagnostic code</summary>
+                        <code>{reason}</code>
+                      </details>
+                    </p>
+                  ))}
+                </div>
               )}
             </State>
           </section>
@@ -767,7 +838,11 @@ export function CampaignPage() {
           <CampaignForm campaign={detail.data} />
         )}
         <section className="panel">
-          <h2>Recipients</h2>
+          <h2>Historical recipient outcomes</h2>
+          <p>
+            These records reflect the campaign snapshot and dispatch history.
+            Current eligibility is shown in the preview above.
+          </p>
           <State query={recipients}>
             {recipients.data?.items.length ? (
               <div className="table-scroll">
@@ -784,17 +859,23 @@ export function CampaignPage() {
                     {recipients.data.items.map((r) => (
                       <tr key={string(r.id)}>
                         <td>
-                          <Link to={`/customers/${r.customer_id}`}>
-                            {string(r.customer_id)}
-                          </Link>
+                          <RecipientCustomer id={r.customer_id} />
                         </td>
                         <td>
-                          <Badge>{string(r.status)}</Badge>
+                          <Badge>{businessReason(r.status)}</Badge>
                         </td>
-                        <td>{string(r.outcome_code)}</td>
+                        <td>
+                          {businessReason(r.outcome_code)}
+                          {r.outcome_code && (
+                            <details>
+                              <summary>Diagnostic code</summary>
+                              <code>{r.outcome_code}</code>
+                            </details>
+                          )}
+                        </td>
                         <td>
                           <Badge>
-                            {string((r.message as Row | null)?.status)}
+                            {businessReason((r.message as Row | null)?.status)}
                           </Badge>
                         </td>
                       </tr>
@@ -867,7 +948,10 @@ export function RecurringPage() {
                       <td>{string(c.daily_time)}</td>
                       <td>{string(c.timezone)}</td>
                       <td>{string(c.max_recipients)}</td>
-                      <td>{date(c.next_run_at)}</td>
+                      <td>
+                        {recurrenceDate(c.next_run_at, c.timezone)}{" "}
+                        {string(c.timezone)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -935,8 +1019,11 @@ export function RecurringDetailPage() {
             {string(detail.data?.daily_time)} {string(detail.data?.timezone)}
           </p>
           <p>
-            Next execution: {date(detail.data?.next_run_at)} · Last execution:{" "}
-            {date(detail.data?.last_run_at)}
+            Next scheduled execution:{" "}
+            {recurrenceDate(detail.data?.next_run_at, detail.data?.timezone)}{" "}
+            {string(detail.data?.timezone)} · Last actual execution:{" "}
+            {recurrenceDate(detail.data?.last_run_at, detail.data?.timezone)}{" "}
+            {string(detail.data?.timezone)}
           </p>
           <p>
             Eligible audience, operational capacity, accepted sends and deferred
@@ -981,12 +1068,18 @@ export function RecurringDetailPage() {
             {occurrences.data?.items.length ? (
               occurrences.data.items.map((o) => (
                 <div className="list-row" key={string(o.id)}>
-                  <Link to={`/campaigns/${o.id}`}>
+                  <Link to={`/campaigns/${string(o.campaign_id || o.id)}`}>
                     {string(o.occurrence_local_date)} · {string(o.name)}
                   </Link>{" "}
                   <Badge>{string(o.status)}</Badge>
                   <p>
-                    {string(o.recurrence_outcome_code)} · {date(o.scheduled_at)}
+                    Outcome: {businessReason(o.recurrence_outcome_code)} ·
+                    Scheduled local time:{" "}
+                    {recurrenceDate(o.scheduled_at, detail.data?.timezone)}{" "}
+                    {string(detail.data?.timezone)} · Started:{" "}
+                    {recurrenceDate(o.started_at, detail.data?.timezone)} ·
+                    Finished:{" "}
+                    {recurrenceDate(o.finished_at, detail.data?.timezone)}
                   </p>
                 </div>
               ))

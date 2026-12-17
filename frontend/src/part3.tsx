@@ -404,6 +404,15 @@ export function KnowledgeEditor() {
               verification. Draft and archived articles cannot ground AI
               responses.
             </p>
+            <p>
+              <strong>Source:</strong>{" "}
+              {form.sourceReference ||
+                "Add a source reference before verification"}{" "}
+              · <strong>Verification:</strong>{" "}
+              {a?.status === "verified"
+                ? "Verified for AI grounding"
+                : "Not available for AI grounding"}
+            </p>
             <label>
               Article key
               <input
@@ -468,6 +477,11 @@ export function KnowledgeEditor() {
           {a && (
             <section className="panel">
               <h2>Verification</h2>
+              <p>
+                Verification makes this version available to grounded AI
+                responses. Archival removes the article from future grounding
+                and prevents further edits.
+              </p>
               <p>
                 Verified by: {string(a.verified_by)} · Verified at:{" "}
                 {date(a.verified_at)}
@@ -724,10 +738,12 @@ export function OperationsPage() {
                 onPage={setPage}
               />
               <details>
-                <summary>Diagnostic payload</summary>
-                <pre className="result-json">
-                  {JSON.stringify(status.data, null, 2)}
-                </pre>
+                <summary>Queue diagnostics</summary>
+                <p>
+                  Returned jobs: {jobs.length}; last update:{" "}
+                  {date(status.data.lastJobUpdateAt)}; expired leases:{" "}
+                  {status.data.expiredLeases}.
+                </p>
               </details>
             </>
           )}
@@ -759,10 +775,20 @@ export function OperationsPage() {
                       <td>
                         <code>{string(m.id).slice(0, 8)}</code>
                       </td>
-                      <td>{string(m.customer_id)}</td>
+                      <td>
+                        <Link to={`/customers/${string(m.customer_id)}`}>
+                          View customer
+                        </Link>
+                      </td>
                       <td>{humanLabel(string(m.sender_origin))}</td>
                       <td>{date(m.outcome_recorded_at)}</td>
-                      <td>{string(m.outcome_reason_code)}</td>
+                      <td>
+                        {humanLabel(string(m.outcome_reason_code))}
+                        <details>
+                          <summary>Diagnostic code</summary>
+                          <code>{string(m.outcome_reason_code)}</code>
+                        </details>
+                      </td>
                       <td>
                         <details>
                           <summary>Review evidence</summary>
@@ -918,6 +944,8 @@ export function SettingsPage() {
   const [draft, setDraft] = useState<PolicyDraft | null>(null);
   const [loadedVersion, setLoadedVersion] = useState(0);
   const [error, setError] = useState("");
+  const [conflict, setConflict] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   if (policy.data && loadedVersion !== policy.data.version && !draft) {
     setDraft(policyDraft(policy.data));
     setLoadedVersion(policy.data.version);
@@ -932,13 +960,22 @@ export function SettingsPage() {
     if (!draft || !policy.data) return;
     const parsed = policyDraftSchema.safeParse({
       ...draft,
-      expectedVersion: policy.data.version,
+      expectedVersion: loadedVersion,
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0].message);
+      setFieldErrors(
+        Object.fromEntries(
+          parsed.error.issues.map((issue) => [
+            String(issue.path[0]),
+            issue.message,
+          ]),
+        ),
+      );
+      setError("Review the highlighted policy fields before saving.");
       return;
     }
     setError("");
+    setFieldErrors({});
     try {
       const saved = await action.mutateAsync({
         method: "PUT",
@@ -947,8 +984,14 @@ export function SettingsPage() {
       });
       setDraft(policyDraft(saved as unknown as PolicySettings));
       setLoadedVersion(Number(saved.version));
-    } catch {
-      /* Notice shows error; conflict also refetches current values */
+    } catch (cause) {
+      if (
+        cause &&
+        typeof cause === "object" &&
+        "status" in cause &&
+        cause.status === 409
+      )
+        setConflict(true);
     }
   }
   return (
@@ -971,6 +1014,12 @@ export function SettingsPage() {
           Persisted dispatch defaults. All sending still requires the backend's
           consent, opt-out, template, window, and reservation checks.
         </p>
+        <p>
+          Contact days and hours use the business timezone. Cooldown spaces
+          proactive contact per customer; the customer cap limits rolling daily
+          reservations. Proactive and operational daily limits cap separate
+          reservation categories.
+        </p>
         <State query={policy}>
           {draft && (
             <form className="part3-form" onSubmit={save}>
@@ -988,6 +1037,11 @@ export function SettingsPage() {
                   value={draft.timezone}
                   onChange={(e) => field("timezone", e.target.value)}
                 />
+                {fieldErrors.timezone && (
+                  <small role="alert">
+                    Use a valid IANA timezone, such as Asia/Kolkata.
+                  </small>
+                )}
               </label>
               <div>
                 <strong>Applicable contact days</strong>
@@ -1018,6 +1072,9 @@ export function SettingsPage() {
                     </label>
                   ))}
                 </div>
+                {fieldErrors.contactDays && (
+                  <small role="alert">Select at least one contact day.</small>
+                )}
               </div>
               <div className="part3-two">
                 <label>
@@ -1029,6 +1086,9 @@ export function SettingsPage() {
                     onChange={(e) => field("contactStart", e.target.value)}
                   />
                 </label>
+                {fieldErrors.contactStart && (
+                  <small role="alert">Enter a valid start time.</small>
+                )}
                 <label>
                   Contact end
                   <input
@@ -1038,6 +1098,9 @@ export function SettingsPage() {
                     onChange={(e) => field("contactEnd", e.target.value)}
                   />
                 </label>
+                {fieldErrors.contactEnd && (
+                  <small role="alert">End time must follow start time.</small>
+                )}
               </div>
               {[
                 [
@@ -1078,6 +1141,11 @@ export function SettingsPage() {
                       field(key as keyof PolicyDraft, e.target.value)
                     }
                   />
+                  {fieldErrors[String(key)] && (
+                    <small role="alert">
+                      Enter a whole number from {min} to {max}.
+                    </small>
+                  )}
                 </label>
               ))}
               {error && (
@@ -1105,11 +1173,29 @@ export function SettingsPage() {
                   Discard changes
                 </button>
               </div>
-              {action.isError && (
-                <p>
-                  On a version conflict, review current values and discard your
-                  draft before editing again.
-                </p>
+              {conflict && (
+                <div className="alert" role="alert">
+                  <p>
+                    A newer policy version exists. Your draft was not saved.
+                    Refresh the policy, review its values, then reapply your
+                    changes.
+                  </p>
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={async () => {
+                      const current = await policy.refetch();
+                      if (current.data) {
+                        setDraft(policyDraft(current.data));
+                        setLoadedVersion(current.data.version);
+                        setConflict(false);
+                        setError("");
+                      }
+                    }}
+                  >
+                    Refresh and review current policy
+                  </button>
+                </div>
               )}
             </form>
           )}

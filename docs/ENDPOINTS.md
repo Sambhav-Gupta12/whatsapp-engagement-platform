@@ -112,3 +112,13 @@ Each method is counted separately, including repeated paths and route loops. See
 ## Phase 10E.2 recipient response
 
 Admin-only `GET /api/v1/campaigns/:id/recipients?page=1&pageSize=25` returns `{ items, total }`. Each recipient has `id`, `customer_id`, `status`, `outcome_code`, `created_at`, `updated_at`, and `message: { id, status, provider_message_id } | null`. `message` is the latest linked message by creation time; this is an explicit scalar contract rather than an embedded PostgREST relationship. A draft without a snapshot returns `items: []`, `total: 0`. Query failures remain errors. Pagination follows the campaign list bounds.
+# Staff lookup
+
+`GET /api/v1/staff?page=1&pageSize=25&search=...` requires an active admin or agent profile. It returns `{items,total,page,pageSize}`. Each active staff item contains only `user_id`, `display_name`, and `role`. Search matches display names; page size is limited to 100. Assignment mutations retain their existing role and database checks.
+
+
+Phase 10E.3B CRM reads: `GET /leads` and `GET /follow-ups` include nullable `customer_name` and `assigned_name` display fields. `GET /leads/:id` includes the same names. `GET /leads/:id/evidence` returns bounded `activities`, customer-scoped source `messages` and `decisions` referenced by the lead or its activity. `GET /follow-ups/:id/execution` returns bounded persisted `jobs` and outbound `messages` linked to the task; empty arrays mean that evidence is unavailable, not that delivery succeeded. These reads require active staff authentication.
+
+## Phase 10E.3C frontend workflow notes
+
+Existing campaign recipient, recurring occurrence, operations, policy, and knowledge endpoint contracts are unchanged. Campaign recipient outcomes and recurring execution timestamps are presented from existing fields. No migration is required.

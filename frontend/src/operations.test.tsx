@@ -46,9 +46,9 @@ describe("Operations monitoring", () => {
     expect(html).toContain("2 / 5");
     expect(html).toContain("Scheduled");
     expect(html).toContain("Failed");
-    expect(html).toContain("Diagnostic payload");
+    expect(html).toContain("Queue diagnostics");
     expect(html.indexOf("<table")).toBeLessThan(
-      html.indexOf("Diagnostic payload"),
+      html.indexOf("Queue diagnostics"),
     );
   });
 });

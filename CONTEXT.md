@@ -1,3 +1,11 @@
+Phase 10E.3B resolves customer and staff names in CRM views. Authenticated lead evidence reads expose source messages, engagement decisions and activity; follow-up execution reads expose persisted jobs and WhatsApp receipts. Task completion is presented separately from delivery. Live automated follow-up verification and authenticated visual review remain pending. No SQL migration or hosted mutation was made.
+
+Phase 10E.3B now resolves customer and staff names in CRM lists and lead detail. Authenticated lead evidence reads expose source messages, engagement decisions, and activity; follow-up execution reads expose persisted jobs and WhatsApp message receipts. CRM task completion is presented separately from delivery. Live automated follow-up verification and authenticated visual review remain pending. No SQL migration or hosted mutation was made.
+
+Phase 10E.3B adds an authenticated active-staff lookup and reusable paged customer, staff, and lead selectors. Segment options use the existing bounded segment list. Inbox assignment and CRM forms keep UUIDs internal. Customer import and preferences have structured presentation. No SQL migration or hosted mutation was made. Lead and follow-up evidence remains limited by current list contracts.
+
+Phase 10E.3 business workflow work has started in the frontend. Inbox history scrolls independently while the manual composer stays in the panel. AI assistance uses structured presentation and an explicit copy-to-composer action. Campaign scheduling calculates a browser-local minimum, and stored template components have a readable preview. The broader workflow remains incomplete. No SQL migration or hosted mutation was made.
+
 Phase 10E.2 introduces an explicit scalar campaign recipient message contract, selectable bounded campaign reporting period, mode-aware analytics evidence scope, and visible-tab Inbox polling. No SQL migration or hosted mutation is required. Hosted recipient endpoint verification remains unavailable without a staff access token.
 
 # Project context
@@ -105,3 +113,5 @@ Phase 9 Part 2 adds the core engagement frontend routes for inbox, customers, se
 - Confirm who owns the business knowledge, which templates are approved, and who handles escalations before activating customer-facing automation.
 
 Inbox history rendering now treats `rendered_content` as JSONB from message snapshots, including `{text}` for text and resolved component arrays for templates. The frontend formats these snapshots for display and has an Inbox route error boundary. Backend contract and dispatch behavior are unchanged.
+
+Phase 10E.3C refines campaign outcomes, recurring execution timestamps in configured timezones, segment filtering, operations evidence, policy conflict recovery, and knowledge verification cues. Existing APIs and SQL remain unchanged. Live follow-up verification remains postponed.

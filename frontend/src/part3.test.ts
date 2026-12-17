@@ -46,5 +46,12 @@ describe("Part 3 contract boundaries", () => {
       policyDraftSchema.safeParse({ ...valid, proactiveCustomerDailyCap: "0" })
         .success,
     ).toBe(false);
+    expect(
+      policyDraftSchema.safeParse({ ...valid, timezone: "Invalid/Zone" })
+        .success,
+    ).toBe(false);
+    expect(
+      policyDraftSchema.safeParse({ ...valid, expectedVersion: 0 }).success,
+    ).toBe(false);
   });
 });

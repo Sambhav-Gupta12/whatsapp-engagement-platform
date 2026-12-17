@@ -37,6 +37,13 @@ export function futureLocalDate(value: string, now = Date.now()) {
     date.getTime() > now
   );
 }
+export function localDateTimeMinimum(now = new Date()) {
+  const future = new Date(now.getTime() + 60_000);
+  const local = new Date(
+    future.getTime() - future.getTimezoneOffset() * 60_000,
+  );
+  return local.toISOString().slice(0, 16);
+}
 export function consentEvidenceValid(
   decision: string,
   source: string,

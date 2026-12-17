@@ -140,6 +140,7 @@ export function CustomersPage() {
   const [status, setStatus] = useState("");
   const [consent, setConsent] = useState("");
   const [segment, setSegment] = useState("");
+  const segments = useRecord<{ segments: Row[] }>("/segments");
   const [form, setForm] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const list = useList<Customer>("/customers", {
@@ -209,7 +210,20 @@ export function CustomersPage() {
             ["unknown", "Unknown"],
           ]}
         />
-        <Field label="Segment ID" value={segment} onChange={setSegment} />
+        <Select
+          label="Segment"
+          value={segment}
+          onChange={(v) => {
+            setSegment(v);
+            setPage(1);
+          }}
+          options={[
+            ["", "All segments"],
+            ...(segments.data?.segments || []).map(
+              (s) => [String(s.id), String(s.name)] as [string, string],
+            ),
+          ]}
+        />
       </div>
       <section className="panel">
         <State query={list}>
@@ -344,7 +358,12 @@ function CsvImport() {
       )}
       <Notice action={action} />
       {result && (
-        <pre className="result-json">{JSON.stringify(result, null, 2)}</pre>
+        <p role="status">
+          Created {Number(result.created ?? 0)} customers.{" "}
+          {Array.isArray(result.duplicates) && result.duplicates.length > 0
+            ? `Duplicate CSV rows: ${result.duplicates.join(", ")}.`
+            : "No duplicates reported."}
+        </p>
       )}
     </form>
   );
@@ -478,6 +497,10 @@ export function CustomerPage() {
     `/customers`,
     `/segments`,
     `/customers/${id}/marketing-restrictions`,
+    `/customers/${id}/contact-preferences`,
+    "/leads",
+    "/follow-ups",
+    "/conversations",
   ]);
   const submitConsent = (e: FormEvent) => {
     e.preventDefault();
@@ -520,7 +543,17 @@ export function CustomerPage() {
               Language: {string(customer?.preferred_language)} ·{" "}
               {customer?.is_test ? "Test customer" : "Live customer"}
             </p>
-            <p>Tags: {JSON.stringify(customer?.tags || [])}</p>
+            <p>
+              Tags:{" "}
+              {(customer?.tags || [])
+                .map((tag) =>
+                  typeof tag === "string"
+                    ? tag
+                    : String((tag as Row).name ?? ""),
+                )
+                .filter(Boolean)
+                .join(", ") || "None"}
+            </p>
             <p>Interests: {(customer?.interests || []).join(", ") || "—"}</p>
             {staff?.role === "admin" && (
               <>
@@ -537,6 +570,10 @@ export function CustomerPage() {
                     )
                   }
                 />
+                <p>
+                  Archiving removes this customer from active outreach
+                  selection. Existing records remain available.
+                </p>
                 {edit && customer && (
                   <CustomerForm
                     customer={customer}
@@ -549,6 +586,11 @@ export function CustomerPage() {
           </section>
           <section className="panel">
             <h2>Consent history</h2>
+            <p>
+              Communication consent governs whether outreach is allowed.
+              Revoking it blocks future proactive contact; granting it requires
+              recorded evidence.
+            </p>
             <State query={consent}>
               {consent.data?.events.length ? (
                 consent.data.events.map((e, i) => (
@@ -610,6 +652,11 @@ export function CustomerPage() {
           </section>
           <section className="panel">
             <h2>Communication controls</h2>
+            <p>
+              Marketing restrictions are separate from general communication
+              consent and can block promotional campaigns even when consent is
+              granted.
+            </p>
             <State query={restrictions}>
               {restrictions.data?.restrictions.length ? (
                 restrictions.data.restrictions.map((r) => (
@@ -649,9 +696,22 @@ export function CustomerPage() {
             </State>
             <h3>Contact preferences</h3>
             <State query={preferences}>
-              <pre className="result-json">
-                {JSON.stringify(preferences.data?.contactPreferences, null, 2)}
-              </pre>
+              <dl>
+                {Object.entries(
+                  (preferences.data?.contactPreferences ?? {}) as Row,
+                ).map(([key, value]) => (
+                  <div key={key}>
+                    <dt>{key.replace(/_/g, " ")}</dt>
+                    <dd>
+                      {Array.isArray(value)
+                        ? value.join(", ")
+                        : value == null
+                          ? "Not set"
+                          : String(value)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
               {staff?.role === "admin" &&
                 preferences.data?.contactPreferences && (
                   <ContactPreferencesForm
@@ -694,7 +754,7 @@ export function CustomerPage() {
                   })
                 }
               >
-                Replace membership
+                Save memberships
               </button>
             )}
           </section>

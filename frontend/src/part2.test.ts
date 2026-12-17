@@ -3,6 +3,7 @@ import { apiRequest } from "./api";
 import {
   consentEvidenceValid,
   futureLocalDate,
+  localDateTimeMinimum,
   manualReplyAvailability,
   messageStatusLabel,
   nextLeadStatuses,
@@ -59,6 +60,15 @@ describe("communication presentation", () => {
 });
 
 describe("lead and scheduling validation", () => {
+  it("computes a local datetime minimum from the browser offset", () => {
+    const now = new Date("2026-12-18T10:00:00Z");
+    const expected = new Date(
+      now.getTime() + 60_000 - now.getTimezoneOffset() * 60_000,
+    )
+      .toISOString()
+      .slice(0, 16);
+    expect(localDateTimeMinimum(now)).toBe(expected);
+  });
   it("allows only documented lead stage changes", () => {
     expect(nextLeadStatuses("new")).toEqual(["contacted", "lost"]);
     expect(nextLeadStatuses("qualified")).toEqual(["converted", "lost"]);

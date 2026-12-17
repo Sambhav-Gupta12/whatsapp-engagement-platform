@@ -22,6 +22,8 @@ import {
 } from "./feature-core";
 import { useMutation } from "@tanstack/react-query";
 import { futureLocalDate, nextLeadStatuses } from "./feature-rules";
+import { AiResult } from "./ai-result";
+import { EntitySelector } from "./entity-selector";
 
 type Lead = Row & {
   id: string;
@@ -30,6 +32,10 @@ type Lead = Row & {
   purchase_intent: string;
   assigned_to: string | null;
   version: number;
+  customer_name?: string | null;
+  assigned_name?: string | null;
+  source_message_id?: string | null;
+  engagement_decision_id?: string | null;
 };
 type FollowUp = Row & {
   id: string;
@@ -39,6 +45,9 @@ type FollowUp = Row & {
   due_at: string;
   reason: string;
   version: number;
+  customer_name?: string | null;
+  assigned_name?: string | null;
+  finished_at?: string | null;
 };
 export function LeadsPage() {
   const [page, setPage] = useState(1);
@@ -58,7 +67,7 @@ export function LeadsPage() {
     }),
     ...(uuid.test(customer) && { customerId: customer }),
   });
-  const action = useAction(["/leads"]);
+  const action = useAction(["/leads", "/customers", "/follow-ups"]);
   const create = (e: FormEvent) => {
     e.preventDefault();
     action.mutate({
@@ -102,12 +111,20 @@ export function LeadsPage() {
             ),
           ]}
         />
-        <Field
-          label="Assigned staff ID"
+        <EntitySelector
+          kind="staff"
+          label="Assigned staff"
           value={assigned}
           onChange={setAssigned}
+          optional
         />
-        <Field label="Customer ID" value={customer} onChange={setCustomer} />
+        <EntitySelector
+          kind="customer"
+          label="Customer"
+          value={customer}
+          onChange={setCustomer}
+          optional
+        />
       </div>
       <section className="panel">
         <State query={list}>
@@ -131,14 +148,18 @@ export function LeadsPage() {
                       </td>
                       <td>
                         <Link to={`/customers/${l.customer_id}`}>
-                          {l.customer_id}
+                          {l.customer_name || "Customer name unavailable"}
                         </Link>
                       </td>
                       <td>
                         <Badge>{l.status}</Badge>
                       </td>
                       <td>{l.purchase_intent}</td>
-                      <td>{l.assigned_to || "Unassigned"}</td>
+                      <td>
+                        {l.assigned_to
+                          ? l.assigned_name || "Staff name unavailable"
+                          : "Unassigned"}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -157,11 +178,11 @@ export function LeadsPage() {
       </section>
       <form className="panel feature-form" onSubmit={create}>
         <h2>Create lead</h2>
-        <Field
-          label="Customer UUID"
+        <EntitySelector
+          kind="customer"
+          label="Customer for new lead"
           value={newCustomer}
           onChange={setNewCustomer}
-          required
         />
         <Select
           label="Purchase intent"
@@ -189,6 +210,11 @@ export function LeadPage() {
   const { id } = useParams();
   const { staff } = useAuth();
   const detail = useRecord<Lead>(`/leads/${id}`);
+  const evidence = useRecord<{
+    activities: Row[];
+    sources: Row[];
+    decisions: Row[];
+  }>(`/leads/${id}/evidence`);
   const activity = useList<Row>(`/leads/${id}/activities`, {
     page: 1,
     pageSize: 25,
@@ -207,6 +233,8 @@ export function LeadPage() {
     `/leads/${id}`,
     "/leads",
     `/leads/${id}/activities`,
+    "/follow-ups",
+    `/customers/${detail.data?.customer_id}`,
   ]);
   const token = useApi();
   const ai = useMutation({
@@ -249,14 +277,19 @@ export function LeadPage() {
             <p>
               Customer:{" "}
               <Link to={`/customers/${detail.data?.customer_id}`}>
-                {string(detail.data?.customer_id)}
+                {detail.data?.customer_name || "Customer name unavailable"}
               </Link>
               {" · "}
               <Link to={`/inbox?customerId=${detail.data?.customer_id}`}>
                 Conversations
               </Link>
             </p>
-            <p>Assigned: {string(detail.data?.assigned_to)}</p>
+            <p>
+              Assigned:{" "}
+              {detail.data?.assigned_to
+                ? detail.data.assigned_name || "Staff name unavailable"
+                : "Unassigned"}
+            </p>
             {!terminal && (
               <>
                 <Select
@@ -312,8 +345,9 @@ export function LeadPage() {
                 </button>
                 {staff?.role === "admin" && (
                   <>
-                    <Field
-                      label="Assignee UUID"
+                    <EntitySelector
+                      kind="staff"
+                      label="Assignee"
                       value={assignee}
                       onChange={setAssignee}
                     />
@@ -333,6 +367,36 @@ export function LeadPage() {
             <Notice action={action} />
           </section>
           <section className="panel">
+            <h2>Purchase evidence</h2>
+            <State query={evidence}>
+              {evidence.data?.sources.length ? (
+                evidence.data.sources.map((source) => (
+                  <div key={string(source.id)}>
+                    <p>
+                      Customer message ? {date(source.created_at)}:{" "}
+                      {string(source.body)}
+                    </p>
+                    {typeof source.conversation_id === "string" && (
+                      <Link to={`/inbox/${source.conversation_id}`}>
+                        Open conversation
+                      </Link>
+                    )}
+                  </div>
+                ))
+              ) : (
+                <p>Source message evidence unavailable.</p>
+              )}
+              {evidence.data?.decisions.map((decision) => (
+                <p key={string(decision.id)}>
+                  Engagement decision: {string(decision.action)} ?{" "}
+                  {string(decision.status)} ? {date(decision.created_at)} ?
+                  Reasons:{" "}
+                  {Array.isArray(decision.reason_codes)
+                    ? decision.reason_codes.join(", ")
+                    : "unavailable"}
+                </p>
+              ))}
+            </State>
             <h2>Notes and activity</h2>
             {!terminal && (
               <div className="feature-form">
@@ -372,11 +436,7 @@ export function LeadPage() {
               Generate suggestion
             </button>
             {ai.isError && <p className="alert">{ai.error.message}</p>}
-            {ai.data && (
-              <pre className="result-json">
-                {JSON.stringify(ai.data, null, 2)}
-              </pre>
-            )}
+            {ai.data && <AiResult result={ai.data} />}
           </section>
           <section className="panel">
             <h2>Follow-ups</h2>
@@ -424,7 +484,11 @@ export function FollowUpsPage() {
     ...(customer && uuid.test(customer) && { customerId: customer }),
     ...(lead && uuid.test(lead) && { leadId: lead }),
   });
-  const action = useAction(["/follow-ups"]);
+  const action = useAction([
+    "/follow-ups",
+    "/leads",
+    ...(customer ? [`/customers/${customer}`] : []),
+  ]);
   const create = (e: FormEvent) => {
     e.preventDefault();
     if (action.isPending || !futureLocalDate(dueAt)) return;
@@ -477,19 +541,34 @@ export function FollowUpsPage() {
           onChange={setDue}
           type="datetime-local"
         />
-        <Field
-          label="Customer UUID"
+        <EntitySelector
+          kind="customer"
+          label="Customer filter"
           value={customer}
           onChange={(v) => {
             setCustomer(v);
+            setLead("");
             setUrl({
               ...(v && { customerId: v }),
-              ...(lead && { leadId: lead }),
             });
           }}
+          optional
         />
-        <Field label="Lead UUID" value={lead} onChange={setLead} />
-        <Field label="Assignee UUID" value={assigned} onChange={setAssigned} />
+        <EntitySelector
+          kind="lead"
+          label="Lead filter"
+          value={lead}
+          onChange={setLead}
+          customerId={customer}
+          optional
+        />
+        <EntitySelector
+          kind="staff"
+          label="Assignee filter"
+          value={assigned}
+          onChange={setAssigned}
+          optional
+        />
       </div>
       <section className="panel">
         <State query={list}>
@@ -507,11 +586,16 @@ export function FollowUpsPage() {
                         : ""}
                     </p>
                     <p>
-                      <Link to={`/customers/${f.customer_id}`}>Customer</Link>
+                      <Link to={`/customers/${f.customer_id}`}>
+                        {f.customer_name || "Customer name unavailable"}
+                      </Link>
                       {" · "}
                       <Link to={`/inbox?customerId=${f.customer_id}`}>
                         Conversation
                       </Link>{" "}
+                      {f.assigned_to
+                        ? ` ? Assigned: ${f.assigned_name || "Staff name unavailable"}`
+                        : " ? Unassigned"}
                       {f.lead_id && (
                         <>
                           · <Link to={`/leads/${f.lead_id}`}>Lead</Link>
@@ -534,6 +618,11 @@ export function FollowUpsPage() {
                     </div>
                   )}
                 </div>
+                <FollowUpExecution
+                  id={f.id}
+                  taskStatus={f.status}
+                  finishedAt={f.finished_at}
+                />
                 {f.status === "scheduled" && (
                   <div className="form-inline">
                     <Field
@@ -577,16 +666,26 @@ export function FollowUpsPage() {
       </section>
       <form className="panel feature-form" onSubmit={create}>
         <h2>Schedule manual follow-up</h2>
-        <Field
-          label="Customer UUID"
+        <EntitySelector
+          kind="customer"
+          label="Customer for task"
           value={customer}
-          onChange={setCustomer}
-          required
+          onChange={(v) => {
+            setCustomer(v);
+            setLead("");
+          }}
         />
-        <Field label="Lead UUID (optional)" value={lead} onChange={setLead} />
+        <EntitySelector
+          kind="lead"
+          label="Related lead"
+          value={lead}
+          onChange={setLead}
+          customerId={customer}
+          optional
+        />
         <Field label="Reason" value={reason} onChange={setReason} required />
         <Field
-          label="Due at"
+          label={`Due at (${Intl.DateTimeFormat().resolvedOptions().timeZone})`}
           value={dueAt}
           onChange={setDueAt}
           type="datetime-local"
@@ -608,5 +707,74 @@ export function FollowUpsPage() {
         </button>
       </form>
     </>
+  );
+}
+
+export function FollowUpExecution({
+  id,
+  taskStatus,
+  finishedAt,
+}: {
+  id: string;
+  taskStatus: string;
+  finishedAt?: string | null;
+}) {
+  const execution = useRecord<{ jobs: Row[]; messages: Row[] }>(
+    `/follow-ups/${id}/execution`,
+  );
+  return (
+    <div className="evidence-detail">
+      <p>
+        CRM task: {taskStatus}
+        {finishedAt ? ` ? Finished ${date(finishedAt)}` : ""}. Task completion
+        does not confirm WhatsApp delivery.
+      </p>
+      <State query={execution}>
+        {execution.data?.jobs.length ? (
+          execution.data.jobs.map((job) => (
+            <p key={string(job.id)}>
+              Background job: {string(job.status)} ? Attempts:{" "}
+              {string(job.attempts)} ? Scheduled {date(job.run_at)}
+              {job.last_error_code
+                ? ` ? Reason: ${string(job.last_error_code)}`
+                : ""}
+            </p>
+          ))
+        ) : (
+          <p>Background execution evidence unavailable for this task.</p>
+        )}
+        {execution.data?.messages.length ? (
+          execution.data.messages.map((message) => (
+            <p key={string(message.id)}>
+              WhatsApp: {string(message.status)}
+              {message.submission_outcome
+                ? ` ? Submission: ${string(message.submission_outcome)}`
+                : ""}
+              {message.provider_accepted_at
+                ? ` ? Accepted ${date(message.provider_accepted_at)}`
+                : ""}
+              {message.delivered_at
+                ? ` ? Delivered ${date(message.delivered_at)}`
+                : ""}
+              {message.read_at ? ` ? Read ${date(message.read_at)}` : ""}
+              {message.failed_at ? ` ? Failed ${date(message.failed_at)}` : ""}
+              {message.failure_code
+                ? ` ? Reason: ${string(message.failure_code)}`
+                : ""}
+              {typeof message.conversation_id === "string" && (
+                <Link to={`/inbox/${message.conversation_id}`}>
+                  {" "}
+                  ? Conversation
+                </Link>
+              )}
+            </p>
+          ))
+        ) : (
+          <p>
+            WhatsApp submission and delivery evidence unavailable for this task.
+          </p>
+        )}
+      </State>
+    </div>
   );
 }
