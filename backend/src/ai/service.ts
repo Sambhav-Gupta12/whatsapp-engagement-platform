@@ -158,6 +158,7 @@ function fallback(language: Language) {
         : 'Could you share a little more detail so our team can give you accurate information?';
   return {
     kind: 'clarify' as const,
+    knowledgeStatus: 'no_relevant_verified_knowledge' as const,
     language,
     draftText: disclose(language, text),
     citationIds: [],
@@ -291,6 +292,7 @@ export class AiService {
     ) {
       return {
         kind: 'handoff' as const,
+        knowledgeStatus: 'conflicting_verified_knowledge' as const,
         language,
         draftText: disclose(
           language,

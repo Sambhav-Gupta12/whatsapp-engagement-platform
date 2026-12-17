@@ -101,6 +101,35 @@ begin
   if (select count(*) from public.leads where customer_id='20000000-0000-4000-8000-000000000092')<>1
     or (select count(*) from public.lead_activities where activity_type='system_evidence')<>1 then
     raise exception 'lead replay duplicated'; end if;
+  insert into public.messages(id,conversation_id,customer_id,direction,sender_type,
+    message_type,status,provider_message_id,provider_occurred_at,body) values
+    ('40000000-0000-4000-8000-000000000094','30000000-0000-4000-8000-000000000092',
+     '20000000-0000-4000-8000-000000000092','inbound','customer','text','received',
+     'fgh-in-4',now(),'I am interested in purchasing the Premium plan. How can I proceed?');
+  insert into public.engagement_decisions(id,conversation_id,customer_id,source_message_id,
+    action,reason_codes) values
+    ('70000000-0000-4000-8000-000000000094','30000000-0000-4000-8000-000000000092',
+     '20000000-0000-4000-8000-000000000092','40000000-0000-4000-8000-000000000094',
+     'handoff',array['KNOWLEDGE_UNAVAILABLE']);
+  perform app_private.record_engagement_lead('70000000-0000-4000-8000-000000000094');
+  if (select count(*) from public.leads where customer_id='20000000-0000-4000-8000-000000000092')<>1
+    or (select count(*) from public.lead_activities where activity_type='system_evidence')<>2 then
+    raise exception 'purchase handoff did not reuse active lead'; end if;
+  update public.leads set status='converted',converted_at=now()
+    where customer_id='20000000-0000-4000-8000-000000000092';
+  insert into public.messages(id,conversation_id,customer_id,direction,sender_type,
+    message_type,status,provider_message_id,provider_occurred_at,body) values
+    ('40000000-0000-4000-8000-000000000095','30000000-0000-4000-8000-000000000092',
+     '20000000-0000-4000-8000-000000000092','inbound','customer','text','received',
+     'fgh-in-5',now(),'I want to subscribe to the Premium plan.');
+  insert into public.engagement_decisions(id,conversation_id,customer_id,source_message_id,
+    action,reason_codes) values
+    ('70000000-0000-4000-8000-000000000095','30000000-0000-4000-8000-000000000092',
+     '20000000-0000-4000-8000-000000000092','40000000-0000-4000-8000-000000000095',
+     'handoff',array['KNOWLEDGE_UNAVAILABLE']);
+  if app_private.record_engagement_lead('70000000-0000-4000-8000-000000000095') is not null
+    or (select count(*) from public.leads where customer_id='20000000-0000-4000-8000-000000000092')<>1 then
+    raise exception 'terminal lead protection failed'; end if;
 
   v_prepared:=public.reserve_whatsapp_message_with_snapshot(
     '20000000-0000-4000-8000-000000000091','phone-1',null,'Test outcome',

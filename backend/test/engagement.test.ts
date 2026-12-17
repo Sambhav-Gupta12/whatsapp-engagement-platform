@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   EngagementService,
+  explicitPurchaseInterest,
   policyGate,
   relevantMemory,
 } from '../src/engagement/service.ts';
@@ -89,6 +90,63 @@ function harness(
 }
 
 describe('engagement journey', () => {
+  it.each([
+    'I am interested in purchasing the Premium plan. How can I proceed?',
+    'I want to subscribe to the Premium plan.',
+    'Please buy the Premium plan for me.',
+  ])(
+    'records explicit purchase on knowledge handoff despite failed extraction: %s',
+    async (body) => {
+      const h = harness(snapshot(body));
+      h.ai.extract.mockRejectedValue(new Error('optional extraction failed'));
+      h.ai.draftReply.mockResolvedValue({
+        kind: 'handoff',
+        sources: [],
+        draftText: 'Please ask our team.',
+      });
+      await expect(h.service.process(conversationId)).resolves.toMatchObject({
+        action: 'handoff',
+        purchaseInterest: true,
+        reasonCodes: ['KNOWLEDGE_UNAVAILABLE', 'PROVIDER_GENERATED_HANDOFF'],
+      });
+      expect(h.repo.apply).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sourceMessageId: messageId,
+          purchaseInterest: true,
+        }),
+      );
+    },
+  );
+  it('records explicit purchase when extraction has no interest item', async () => {
+    const h = harness(snapshot('I want to purchase the Premium plan.'));
+    await expect(h.service.process(conversationId)).resolves.toMatchObject({
+      purchaseInterest: true,
+    });
+  });
+  it.each([
+    'I do not want to purchase the Premium plan.',
+    'If I buy the Premium plan, what happens?',
+    'Maybe I will buy the Premium plan.',
+    'Can I purchase the Premium plan?',
+  ])('rejects uncertain purchase evidence: %s', (body) => {
+    expect(explicitPurchaseInterest(body)).toBe(false);
+  });
+  it('does not override negative extracted interest', async () => {
+    const h = harness(snapshot('I want to purchase the Premium plan.'));
+    h.ai.extract.mockResolvedValue({
+      items: [
+        {
+          kind: 'interest',
+          polarity: 'negative',
+          sourceMessageId: messageId,
+          value: 'Premium plan',
+        },
+      ],
+    });
+    await expect(h.service.process(conversationId)).resolves.toMatchObject({
+      purchaseInterest: false,
+    });
+  });
   it('continues from optional extraction failure to a grounded reply', async () => {
     const h = harness();
     h.ai.extract.mockRejectedValue(new Error('temporary'));
@@ -384,7 +442,17 @@ describe('engagement journey', () => {
     });
     expect(await h.service.process(conversationId)).toMatchObject({
       action: 'handoff',
-      reasonCodes: ['KNOWLEDGE_UNAVAILABLE'],
+      reasonCodes: ['KNOWLEDGE_UNAVAILABLE', 'INSUFFICIENT_CITED_EVIDENCE'],
+    });
+    const noKnowledge = harness();
+    noKnowledge.ai.draftReply.mockResolvedValue({
+      kind: 'clarify',
+      sources: [],
+      knowledgeStatus: 'no_relevant_verified_knowledge',
+      draftText: 'Ask staff.',
+    });
+    expect(await noKnowledge.service.process(conversationId)).toMatchObject({
+      reasonCodes: ['KNOWLEDGE_UNAVAILABLE', 'NO_RELEVANT_VERIFIED_KNOWLEDGE'],
     });
     const second = harness();
     second.ai.classify.mockRejectedValue(new Error('Gemini unavailable'));

@@ -65,6 +65,43 @@ export class AiProviderError extends Error {
   }
 }
 
+function safeInvalidRequestDetails(error: ApiError): Record<string, string> {
+  const details = (error as ApiError & { errorDetails?: unknown }).errorDetails;
+  if (!Array.isArray(details)) return {};
+  const allowedCodes = new Set([
+    'INVALID_ARGUMENT',
+    'FAILED_PRECONDITION',
+    'OUT_OF_RANGE',
+  ]);
+  const allowedPaths = new Set([
+    'model',
+    'contents',
+    'config.responseJsonSchema',
+    'config.responseMimeType',
+    'config.systemInstruction',
+    'config.maxOutputTokens',
+    'config.temperature',
+  ]);
+  for (const detail of details) {
+    if (!detail || typeof detail !== 'object') continue;
+    const record = detail as Record<string, unknown>;
+    const providerCode =
+      typeof record.reason === 'string' && allowedCodes.has(record.reason)
+        ? record.reason
+        : undefined;
+    const fieldPath =
+      typeof record.field === 'string' && allowedPaths.has(record.field)
+        ? record.field
+        : undefined;
+    if (providerCode || fieldPath)
+      return {
+        ...(providerCode ? { providerCode } : {}),
+        ...(fieldPath ? { fieldPath } : {}),
+      };
+  }
+  return {};
+}
+
 export class GeminiJsonClient implements AiJsonClient {
   private readonly generateContent: (
     request: GenerateContentParameters,
@@ -140,21 +177,26 @@ export class GeminiJsonClient implements AiJsonClient {
       } catch (error) {
         const status = error instanceof ApiError ? error.status : 0;
         const category =
-          status === 429
-            ? 'rate_limited'
-            : status === 504 ||
-                status === 408 ||
-                (error instanceof Error && /timeout|abort/i.test(error.name))
-              ? 'provider_timeout'
-              : status === 401 || status === 403
-                ? 'invalid_configuration'
-                : 'provider_unavailable';
+          status === 400
+            ? 'invalid_request'
+            : status === 429
+              ? 'rate_limited'
+              : status === 504 ||
+                  status === 408 ||
+                  (error instanceof Error && /timeout|abort/i.test(error.name))
+                ? 'provider_timeout'
+                : status === 401 || status === 403
+                  ? 'invalid_configuration'
+                  : 'provider_unavailable';
         createLogger()('warn', 'ai_operation', {
           operation: request.task,
           model: this.model,
           attempt,
           category,
           providerStatus: status,
+          ...(status === 400 && error instanceof ApiError
+            ? safeInvalidRequestDetails(error)
+            : {}),
           durationMs: Date.now() - started,
         });
         const transient =

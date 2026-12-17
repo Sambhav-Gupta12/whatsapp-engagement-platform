@@ -26,6 +26,32 @@ export interface EngagementPlan {
   purchaseInterest?: boolean;
 }
 
+// The database independently verifies purchase evidence before writing a lead.
+export function explicitPurchaseInterest(body: string): boolean {
+  const text = body.trim().toLowerCase();
+  if (
+    !/\b(buy|buying|purchase|purchasing|order|ordering|book|booking|subscribe|subscribing|subscription)\b|\bkharid\w*|खरीद/u.test(
+      text,
+    )
+  )
+    return false;
+  if (
+    /\b(not|never|don't|do not|no longer|cancel|refund|complaint|maybe|perhaps|considering|thinking about|if|would|could|might|hypothetical)\b|\b(do i|should i)\b|\bcan i\s+(buy|purchase|order|subscribe|book)\b/u.test(
+      text,
+    )
+  )
+    return false;
+  return /\b(i (am interested in|want to|would like to|want|need|am ready to|will)\s+(purchasing|buying|ordering|booking|subscribing|purchase|buy|order|book|subscribe|a subscription)|please\s+(help me\s+)?(purchase|buy|order|book|subscribe)|sign me up\b)/u.test(
+    text,
+  );
+}
+
+function disqualifiesPurchaseInterest(body: string): boolean {
+  return /\b(not|never|don't|do not|no longer|cancel|refund|complaint|maybe|perhaps|considering|thinking about|if|would|could|might|hypothetical)\b|\b(do i|should i)\b|\bcan i\s+(buy|purchase|order|subscribe|book)\b/i.test(
+    body,
+  );
+}
+
 const humanRequest =
   /\b(human|person|agent|representative|manager|real person|insaan|aadmi|staff)\b|इंसान|व्यक्ति|एजेंट|मैनेजर/i;
 const complaint =
@@ -379,12 +405,19 @@ export class EngagementService {
             'interaction',
           ].includes(item.kind),
       );
-      const purchaseInterest = items.some(
+      const extractedPurchaseInterest = items.some(
         (item) =>
           item.kind === 'interest' &&
           item.polarity === 'positive' &&
           /\b(buy|purchase|order|kharid|book)\b|खरीद/i.test(latest.body),
       );
+      const contradictoryInterest = items.some(
+        (item) => item.kind === 'interest' && item.polarity === 'negative',
+      );
+      const purchaseInterest =
+        !contradictoryInterest &&
+        !disqualifiesPurchaseInterest(latest.body) &&
+        (extractedPurchaseInterest || explicitPurchaseInterest(latest.body));
       for (const item of items)
         await this.repository.saveMemory({
           customerId: snapshot.customerId,
@@ -490,7 +523,16 @@ export class EngagementService {
       )
         return {
           action: 'handoff',
-          reasonCodes: ['KNOWLEDGE_UNAVAILABLE'],
+          reasonCodes: [
+            'KNOWLEDGE_UNAVAILABLE',
+            draft.knowledgeStatus === 'no_relevant_verified_knowledge'
+              ? 'NO_RELEVANT_VERIFIED_KNOWLEDGE'
+              : draft.knowledgeStatus === 'conflicting_verified_knowledge'
+                ? 'CONFLICTING_VERIFIED_KNOWLEDGE'
+                : draft.kind === 'handoff'
+                  ? 'PROVIDER_GENERATED_HANDOFF'
+                  : 'INSUFFICIENT_CITED_EVIDENCE',
+          ],
           purchaseInterest,
         };
       if (draft.kind === 'answer' && draft.sources.length > 0)

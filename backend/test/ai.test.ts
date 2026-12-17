@@ -557,6 +557,31 @@ describe('official SDK adapter', () => {
       new GeminiJsonClient('model', 'key', 1500, permanent).generate(request),
     ).rejects.toMatchObject({ code: 'AI_PROVIDER_FAILED' });
     expect(permanent).toHaveBeenCalledTimes(1);
+    const invalidError = Object.assign(
+      new ApiError({ status: 400, message: 'raw customer content' }),
+      {
+        errorDetails: [
+          { reason: 'INVALID_ARGUMENT', field: 'config.responseJsonSchema' },
+        ],
+      },
+    );
+    const invalid = vi.fn().mockRejectedValue(invalidError);
+    const logged = vi
+      .spyOn(process.stderr, 'write')
+      .mockImplementation(() => true);
+    try {
+      await expect(
+        new GeminiJsonClient('model', 'key', 1500, invalid).generate(request),
+      ).rejects.toMatchObject({ code: 'AI_PROVIDER_FAILED', status: 400 });
+      const entry = logged.mock.calls.map(([line]) => String(line)).join('');
+      expect(entry).toContain('"category":"invalid_request"');
+      expect(entry).toContain('"providerCode":"INVALID_ARGUMENT"');
+      expect(entry).toContain('"fieldPath":"config.responseJsonSchema"');
+      expect(entry).not.toContain('raw customer content');
+    } finally {
+      logged.mockRestore();
+    }
+    expect(invalid).toHaveBeenCalledTimes(1);
   });
   it('requests JSON output with a timeout and no tools', async () => {
     const generator = vi.fn().mockResolvedValue({ text: '{"ok":true}' });

@@ -1,5 +1,12 @@
 # Project progress
 
+## Phase 10C — automated lead reliability correction (2026-12-17)
+
+- Added a conservative latest-message purchase/subscription fallback when optional extraction fails or lacks positive purchase evidence. Negative extracted interest and negated, conditional, hypothetical, or ambiguous wording suppress the signal. The existing source-linked decision RPC creates or reuses leads on handoff; AI qualification and terminal-lead protections remain guarded.
+- Forward migration `20261217000200_purchase_lead_evidence.sql` extends the SQL evidence gate to purchasing and subscription wording without removing its source, duplicate, or terminal checks. It was tested only in embedded PostgreSQL and has not been applied to hosted Supabase.
+- Knowledge handoffs now retain `KNOWLEDGE_UNAVAILABLE` with an internal cause code. Gemini HTTP 400 is `invalid_request`, remains non-retryable, and logs only allowlisted structured code/path details when available.
+- Verification: backend 185 tests across 21 files, typecheck, lint, format check, build, embedded SQL assertions (including replay, active-lead reuse, handoff purchase wording, and terminal protection), and `git diff --check` passed. No hosted or environment changes, provider calls, messages, commits, or pushes.
+
 ## Phase 10C — structured AI output reliability (2026-12-17)
 
 - Traced successful Gemini HTTP responses through JSON parsing, strict Zod draft validation, citation checks, URL checks, and numeric grounding. The supplied live logs do not expose the rejected draft, so its exact failed field cannot be established. A confirmed application inconsistency rejected contextual answers that repeated the customer's own budget because numeric grounding checked cited articles only.

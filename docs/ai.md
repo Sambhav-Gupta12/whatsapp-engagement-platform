@@ -32,3 +32,6 @@ AI outputs remain suggestions. Citation checking proves that IDs came from verif
 # Phase 7.5D structured memory extraction
 
 Extraction now requires a normalized subject and positive, negative, or neutral polarity for each explicit customer statement, alongside its value and inbound source message ID. The prompt excludes hypotheticals, quotes, third-party preferences, mere enquiries, and inferred facts. The service accepts only IDs present in that conversation's inbound context; the database also checks that a structured memory's source is an inbound message belonging to the same customer. The database supplies the observation time from that message rather than the model. English, Hindi, and Hinglish remain supported. Model interpretation is still advisory and can make mistakes; ambiguous evidence should receive human review.
+# Provider request diagnostics
+
+Gemini HTTP 400 is treated as a non-retryable `invalid_request`. Operation logs may include only allowlisted structured provider codes and request field paths. Provider messages and raw responses are never logged; an HTTP 400 without safe structured details remains identifiable by status and category only.
