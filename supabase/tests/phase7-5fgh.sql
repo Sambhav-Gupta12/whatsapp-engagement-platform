@@ -105,7 +105,7 @@ begin
     message_type,status,provider_message_id,provider_occurred_at,body) values
     ('40000000-0000-4000-8000-000000000094','30000000-0000-4000-8000-000000000092',
      '20000000-0000-4000-8000-000000000092','inbound','customer','text','received',
-     'fgh-in-4',now(),'I am interested in purchasing the Premium plan. How can I proceed?');
+     'fgh-in-4',now(),'I would like to purchase the premium plan. How can I proceed?');
   insert into public.engagement_decisions(id,conversation_id,customer_id,source_message_id,
     action,reason_codes) values
     ('70000000-0000-4000-8000-000000000094','30000000-0000-4000-8000-000000000092',
@@ -130,6 +130,25 @@ begin
   if app_private.record_engagement_lead('70000000-0000-4000-8000-000000000095') is not null
     or (select count(*) from public.leads where customer_id='20000000-0000-4000-8000-000000000092')<>1 then
     raise exception 'terminal lead protection failed'; end if;
+  insert into public.customers(id,phone_e164,display_name,is_test) values
+    ('20000000-0000-4000-8000-000000000094','+15550000994','Mock Four',true);
+  insert into public.conversations(id,customer_id,business_phone_number_id) values
+    ('30000000-0000-4000-8000-000000000094','20000000-0000-4000-8000-000000000094','phone-1');
+  insert into public.messages(id,conversation_id,customer_id,direction,sender_type,
+    message_type,status,provider_message_id,provider_occurred_at,body) values
+    ('40000000-0000-4000-8000-000000000096','30000000-0000-4000-8000-000000000094',
+     '20000000-0000-4000-8000-000000000094','inbound','customer','text','received',
+     'fgh-in-6',now(),'I would like to purchase the premium plan. How can I proceed?');
+  insert into public.engagement_decisions(id,conversation_id,customer_id,source_message_id,
+    action,reason_codes) values
+    ('70000000-0000-4000-8000-000000000096','30000000-0000-4000-8000-000000000094',
+     '20000000-0000-4000-8000-000000000094','40000000-0000-4000-8000-000000000096',
+     'reply',array['VERIFIED_ANSWER']);
+  perform app_private.record_engagement_lead('70000000-0000-4000-8000-000000000096');
+  if not exists(select 1 from public.leads where customer_id='20000000-0000-4000-8000-000000000094'
+    and source_message_id='40000000-0000-4000-8000-000000000096'
+    and engagement_decision_id='70000000-0000-4000-8000-000000000096') then
+    raise exception 'affirmative purchase lead creation failed'; end if;
 
   v_prepared:=public.reserve_whatsapp_message_with_snapshot(
     '20000000-0000-4000-8000-000000000091','phone-1',null,'Test outcome',

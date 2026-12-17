@@ -357,6 +357,42 @@ export class EngagementRepository {
     return result?.id ?? null;
   }
 
+  async leadOutcomeForDecision(
+    decisionId: string,
+    customerId: string,
+  ): Promise<
+    'created' | 'reused' | 'skipped_terminal' | 'skipped_database_guard'
+  > {
+    const activities =
+      unwrap(
+        await this.db
+          .from('lead_activities')
+          .select('lead_id')
+          .eq('activity_type', 'system_evidence')
+          .eq('details->>engagement_decision_id', decisionId)
+          .limit(1),
+      ) ?? [];
+    const leads =
+      unwrap(
+        await this.db
+          .from('leads')
+          .select('id,status,engagement_decision_id')
+          .eq('customer_id', customerId),
+      ) ?? [];
+    const linked = leads.find((lead) => lead.id === activities[0]?.lead_id);
+    if (linked)
+      return linked.engagement_decision_id === decisionId
+        ? 'created'
+        : 'reused';
+    if (
+      leads.some(
+        (lead) => lead.status === 'converted' || lead.status === 'lost',
+      )
+    )
+      return 'skipped_terminal';
+    return 'skipped_database_guard';
+  }
+
   async qualifyLead(input: {
     leadId: string;
     sourceMessageId: string;

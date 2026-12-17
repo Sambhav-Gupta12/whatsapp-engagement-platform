@@ -1,5 +1,17 @@
 # Project progress
 
+## Phase 10C — essential AI failure lead correction (2026-12-17)
+
+- Confirmed the control-flow cause: `advise()` computed purchase evidence only after classification; its classification error handoff had no `purchaseInterest`, so the decision RPC skipped `record_engagement_lead`. The optional summary then ran before the decision, adding outage delay.
+- Added decision-boundary deterministic evidence for eligible plans when classification fails, while retaining extracted negative evidence when available. Essential AI handoffs skip optional summary. The existing transactional lead function handles creation, active reuse, source attribution, idempotency and terminal protection; no new migration is required beyond the existing `20261217000300` migration.
+- Verification: backend `npm test` passed (196 tests, 21 files); typecheck, lint, format check and build passed. Embedded PostgreSQL `run-phase7-5fgh.mjs` passed with the current migrations. No hosted data, environment value, live send, commit or push changed. Hosted worker deployment and real provider behavior remain unverified.
+
+## Phase 10C — final automatic lead creation correction (2026-12-17)
+
+- Read-only hosted checks found affirmative `would like to purchase` wording, an active eligible customer, granted consent, a succeeded single-attempt engagement job, a `VERIFIED_ANSWER` decision, an accepted/read autonomous outbound, no source-linked memory, and no customer lead or decision-linked lead activity. The phrase was rejected by TypeScript's broad `would` exclusion before the RPC. The synchronized `20261217000200` SQL source had the same exclusion. Direct effective hosted function inspection was blocked because `pg_catalog` is not exposed by PostgREST (`PGRST106`); no SQL connection or dashboard session was available. The live worker artifact could not be inspected, and no local worker process was running.
+- Narrowed both guards to admit affirmative `would like to` while retaining conditional `would` rejection. Added forward migration `20261217000300_affirmative_purchase_would_like.sql`; it was tested in embedded PostgreSQL but not applied remotely. Added sanitized detected/created/reused/skipped outcome logging after job decision application, without customer text or identifiers. The existing source, lease, consent, stale-state, active-lead, terminal-lead, AI qualification, citation, and restricted-recipient checks remain.
+- Focused tests use the exact hosted wording for verified replies, extraction failure/handoff, and SQL lead creation and active-lead reuse; existing SQL assertions cover replay and terminal protection. Backend full verification: 192 tests across 21 files, typecheck, lint, format check, build, embedded SQL regressions, and `git diff --check` passed. Typecheck and build initially found a nullable query result; corrected it before final verification. No hosted write, historical replay, WhatsApp send, commit, or push.
+
 ## Phase 10C — automated lead reliability correction (2026-12-17)
 
 - Added a conservative latest-message purchase/subscription fallback when optional extraction fails or lacks positive purchase evidence. Negative extracted interest and negated, conditional, hypothetical, or ambiguous wording suppress the signal. The existing source-linked decision RPC creates or reuses leads on handoff; AI qualification and terminal-lead protections remain guarded.

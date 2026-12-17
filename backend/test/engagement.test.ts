@@ -18,6 +18,7 @@ import type { WhatsAppClient } from '../src/whatsapp/client.ts';
 import { WhatsAppApiError } from '../src/whatsapp/client.ts';
 import { processClaimedJob } from '../src/engagement/process-dispatch.ts';
 import { dispatchAutonomousReplyJob } from '../src/engagement/auto-reply.ts';
+import { AiProviderError } from '../src/ai/client.ts';
 
 const conversationId = '11111111-1111-4111-8111-111111111111';
 const customerId = '22222222-2222-4222-8222-222222222222';
@@ -56,6 +57,8 @@ function harness(
     snapshot: vi.fn().mockResolvedValue(state),
     saveMemory: vi.fn().mockResolvedValue('memory'),
     apply: vi.fn().mockImplementation(async (input) => input),
+    leadOutcomeForDecision: vi.fn().mockResolvedValue('created'),
+    leadForDecision: vi.fn().mockResolvedValue(null),
   };
   const ai = {
     extract: vi.fn().mockResolvedValue({ items: [], advisory: true }),
@@ -90,6 +93,100 @@ function harness(
 }
 
 describe('engagement journey', () => {
+  it.each([
+    [
+      'I would like to purchase the premium plan. Please tell me how to proceed.',
+      true,
+    ],
+    ['I do not want to purchase the premium plan.', false],
+    ['I would purchase the premium plan if it had discounts.', false],
+    ['Can I purchase the premium plan?', false],
+  ])(
+    'keeps deterministic evidence through classification outage: %s',
+    async (body, detected) => {
+      const h = harness(snapshot(body), true);
+      h.ai.classify.mockRejectedValue(
+        new AiProviderError('AI_PROVIDER_FAILED', 503),
+      );
+      h.ai.summarize.mockRejectedValue(new AiProviderError('AI_TIMEOUT', 504));
+      h.repo.apply.mockImplementation(async (input) => ({
+        ...input,
+        id: 'decision',
+      }));
+      await expect(
+        h.service.process(conversationId, {
+          jobId: 'job',
+          leaseToken: 'lease',
+          sourceMessageId: messageId,
+        }),
+      ).resolves.toMatchObject({
+        action: 'handoff',
+        reasonCodes: ['AI_UNAVAILABLE'],
+        purchaseInterest: detected,
+      });
+      expect(h.repo.apply).toHaveBeenCalledWith(
+        expect.objectContaining({
+          purchaseInterest: detected,
+          autoCategory: undefined,
+        }),
+      );
+      expect(h.ai.summarize).not.toHaveBeenCalled();
+      expect(h.ai.draftReply).not.toHaveBeenCalled();
+      expect(h.ai.extract).not.toHaveBeenCalled();
+      expect(h.repo.leadOutcomeForDecision).toHaveBeenCalledTimes(
+        detected ? 1 : 0,
+      );
+    },
+  );
+  const livePurchase =
+    'I would like to purchase the premium plan. How can I proceed?';
+  it('detects the exact live purchase wording on a verified reply', async () => {
+    const h = harness(snapshot(livePurchase));
+    await expect(h.service.process(conversationId)).resolves.toMatchObject({
+      action: 'reply',
+      reasonCodes: ['VERIFIED_ANSWER'],
+      purchaseInterest: true,
+    });
+    expect(h.repo.apply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceMessageId: messageId,
+        purchaseInterest: true,
+      }),
+    );
+  });
+  it.each(['created', 'reused', 'skipped_terminal', 'skipped_database_guard'])(
+    'reports sanitized lead outcome %s after an applied decision',
+    async (outcome) => {
+      const h = harness(snapshot(livePurchase));
+      h.repo.leadOutcomeForDecision.mockResolvedValue(outcome);
+      h.repo.apply.mockImplementation(async (input) => ({
+        ...input,
+        id: 'decision',
+      }));
+      await h.service.process(conversationId, {
+        jobId: 'job',
+        leaseToken: 'lease',
+        sourceMessageId: messageId,
+      });
+      expect(h.repo.leadOutcomeForDecision).toHaveBeenCalledWith(
+        'decision',
+        customerId,
+      );
+    },
+  );
+  it('keeps purchase evidence on knowledge handoff after extraction failure', async () => {
+    const h = harness(snapshot(livePurchase));
+    h.ai.extract.mockRejectedValue(new Error('optional extraction failed'));
+    h.ai.draftReply.mockResolvedValue({
+      kind: 'handoff',
+      sources: [],
+      draftText: 'Staff will help.',
+    });
+    await expect(h.service.process(conversationId)).resolves.toMatchObject({
+      action: 'handoff',
+      purchaseInterest: true,
+    });
+  });
   it.each([
     'I am interested in purchasing the Premium plan. How can I proceed?',
     'I want to subscribe to the Premium plan.',
@@ -128,6 +225,7 @@ describe('engagement journey', () => {
     'If I buy the Premium plan, what happens?',
     'Maybe I will buy the Premium plan.',
     'Can I purchase the Premium plan?',
+    'I would purchase the premium plan if it had discounts.',
   ])('rejects uncertain purchase evidence: %s', (body) => {
     expect(explicitPurchaseInterest(body)).toBe(false);
   });

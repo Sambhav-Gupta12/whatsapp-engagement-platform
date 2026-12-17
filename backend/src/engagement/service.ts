@@ -36,7 +36,7 @@ export function explicitPurchaseInterest(body: string): boolean {
   )
     return false;
   if (
-    /\b(not|never|don't|do not|no longer|cancel|refund|complaint|maybe|perhaps|considering|thinking about|if|would|could|might|hypothetical)\b|\b(do i|should i)\b|\bcan i\s+(buy|purchase|order|subscribe|book)\b/u.test(
+    /\b(not|never|don't|do not|no longer|cancel|refund|complaint|maybe|perhaps|considering|thinking about|if|would(?!\s+like\s+to\b)|could|might|hypothetical)\b|\b(do i|should i)\b|\bcan i\s+(buy|purchase|order|subscribe|book)\b/u.test(
       text,
     )
   )
@@ -47,7 +47,7 @@ export function explicitPurchaseInterest(body: string): boolean {
 }
 
 function disqualifiesPurchaseInterest(body: string): boolean {
-  return /\b(not|never|don't|do not|no longer|cancel|refund|complaint|maybe|perhaps|considering|thinking about|if|would|could|might|hypothetical)\b|\b(do i|should i)\b|\bcan i\s+(buy|purchase|order|subscribe|book)\b/i.test(
+  return /\b(not|never|don't|do not|no longer|cancel|refund|complaint|maybe|perhaps|considering|thinking about|if|would(?!\s+like\s+to\b)|could|might|hypothetical)\b|\b(do i|should i)\b|\bcan i\s+(buy|purchase|order|subscribe|book)\b/i.test(
     body,
   );
 }
@@ -227,11 +227,28 @@ export class EngagementService {
           () => this.advise(snapshot),
           execution?.signal,
         );
-      } catch {
+      } catch (error) {
+        createLogger()('warn', 'engagement_ai_unavailable', {
+          operation: 'pipeline',
+          category:
+            error instanceof AiProviderError ? error.code : 'INTERNAL_FAILURE',
+          providerStatus:
+            error instanceof AiProviderError ? (error.status ?? 0) : 0,
+        });
         plan = { action: 'handoff', reasonCodes: ['AI_UNAVAILABLE'] };
       }
     }
-    if (plan.action === 'handoff') {
+    if (
+      !gate &&
+      plan.action !== 'none' &&
+      plan.purchaseInterest === undefined &&
+      snapshot.consent === 'granted'
+    )
+      plan.purchaseInterest = explicitPurchaseInterest(snapshot.latest.body);
+    if (
+      plan.action === 'handoff' &&
+      !plan.reasonCodes.includes('AI_UNAVAILABLE')
+    ) {
       try {
         const summary = await runWithAiDeadline(
           deadlineAt,
@@ -282,6 +299,30 @@ export class EngagementService {
       citations: plan.citations,
       purchaseInterest: plan.purchaseInterest,
     });
+    if (execution) {
+      if (plan.purchaseInterest) {
+        try {
+          const outcome = await this.repository.leadOutcomeForDecision(
+            (decision as { id: string }).id,
+            snapshot.customerId,
+          );
+          createLogger()('info', 'engagement_lead_outcome', {
+            detected: true,
+            outcome,
+          });
+        } catch {
+          createLogger()('warn', 'engagement_lead_outcome', {
+            detected: true,
+            outcome: 'unavailable',
+          });
+        }
+      } else {
+        createLogger()('info', 'engagement_lead_outcome', {
+          detected: false,
+          outcome: 'skipped_no_explicit_evidence',
+        });
+      }
+    }
     if (
       execution &&
       Date.now() < deadlineAt &&
