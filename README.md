@@ -4,7 +4,52 @@
 
 Engage is an internship evaluation project for consent-aware outreach, inbound conversations, grounded AI assistance, leads, follow-ups, and operational reporting in one staff workspace. **[Live demonstration](https://engage-crm-vert.vercel.app/)** (staff sign-in required; restricted live messaging).
 
-> Screenshot placeholder: dashboard and inbox. Recommended captures appear below; no screenshots are bundled.
+
+## Screenshots
+
+### Dashboard
+
+![Engage dashboard](docs/screenshots/01-dashboard.png)
+
+### Inbox
+
+![Engage inbox](docs/screenshots/02-inbox.png)
+
+### Customer profiles
+
+![Customer profile overview](docs/screenshots/03-customer-profile-1.png)
+
+![Customer profile details](docs/screenshots/03-customer-profile-2.png)
+
+![Customer profile history](docs/screenshots/03-customer-profile-3.png)
+
+### Leads
+
+![Engage leads](docs/screenshots/04-leads.png)
+
+### Campaigns
+
+![Engage campaigns](docs/screenshots/05-campaigns.png)
+
+### Recurring campaigns
+
+![Engage recurring campaigns](docs/screenshots/06-recurring-campaigns.png)
+
+### Analytics
+
+![Engage analytics](docs/screenshots/07-analytics.png)
+
+### Knowledge base
+
+![Engage knowledge base](docs/screenshots/08-knowledge-base.png)
+
+### Operations
+
+![Engage operations](docs/screenshots/09-operations.png)
+
+### Settings
+
+![Engage settings](docs/screenshots/10-Settings.png)
 
 ## Business problem and solution
 
@@ -185,10 +230,6 @@ VITE_API_BASE_URL=http://127.0.0.1:3000
 - Live automated follow-up delivery awaits Meta utility-template approval and has not been verified live.
 - Production-scale load testing and commercial infrastructure readiness have not been established.
 - The current free-tier deployment is for restricted personal demonstration, not commercial operations.
-
-## Recommended screenshots
-
-Capture with synthetic or redacted records: dashboard; inbox and human takeover; customer profile and consent; campaign preview and recipient outcomes; recurring execution history; lead source and follow-up execution evidence; analytics with scope visible; knowledge and operations. Review captures for names, numbers, message bodies and credentials before adding them.
 
 ## Author
 

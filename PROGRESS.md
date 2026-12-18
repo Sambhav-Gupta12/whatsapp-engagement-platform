@@ -605,3 +605,14 @@ Implemented explicit recipient message shaping and frontend validation, campaign
 - Backend typecheck, lint, format check, all 206 tests in 23 files, and production build passed. Frontend typecheck, lint, format check, all 46 tests in 14 files, and production build passed. All 15 existing embedded PostgreSQL runner suites passed. `git diff --check` passed.
 - No confirmed code regression or deployment blocker requiring a source change was found. Platform manifests, hosted domain and Auth/CORS settings, production frontend build values, and hosted migration ledger comparison remain Phase 11B/C prerequisites. Hosted migration state was not verified; the repository includes migrations through `20261218000100_staff_lookup_service_role_select.sql`.
 - Pre-existing uncommitted campaign-detail UI and style changes plus a progress note were present; they were preserved and checked. No deployment, hosted data change, remote migration, live message, campaign execution, commit, or push was performed. Live automated follow-up verification remains postponed pending Meta utility template approval and is not verified.
+
+## Phase 12B � final technical architecture (2026-12-18)
+
+- Inspected current frontend/backend entry points, WhatsApp webhook and dispatch paths, engagement processing, worker behavior, SQL migrations, and existing feature, API, operations, deployment, and phase notes. Added `docs/TECHNICAL_ARCHITECTURE.md` as a cross-system map covering all requested areas with source/RPC references and Mermaid flows. Kept existing feature documents as detailed references rather than duplicating their endpoint and metric contracts.
+- Distinguished implemented safeguards and restricted hosted evidence from unverified production throughput and multi-worker contention. Documented commercial migration prerequisites for a client's own Meta Business Account. Discrepancy: older phase-specific `docs/database.md` and `docs/PHASE_11A_DEPLOYMENT_READINESS.md` still describe then-future or then-unverified work; their historical scope is identified in the new architecture document. Live automated follow-up delivery remains unverified pending Meta utility-template approval.
+- Verification: documentation/source inspection and `git diff --check` only. No backend typecheck, lint, tests, or build were rerun because application code and SQL were unchanged. No application code, database record, environment value, hosted service, live message, commit, or push was changed.
+
+## README screenshots (2026-12-18)
+
+- Embedded all 12 existing Engage screenshots from `docs/screenshots/` in `README.md` and removed the obsolete screenshot placeholder and capture instructions.
+- Verification: checked all referenced filenames against the directory and ran `git diff --check` (passed). Documentation-only change; backend checks were not rerun. No application, database, or hosted service changed.
