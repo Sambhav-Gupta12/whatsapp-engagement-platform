@@ -94,9 +94,21 @@ export const recurrenceDate = (value: unknown, timezone: unknown) => {
 function RecipientCustomer({ id }: { id: string }) {
   const customer = useRecord<Row>(`/customers/${id}`);
   return (
-    <Link to={`/customers/${id}`}>
-      {string(customer.data?.display_name || id)}
-    </Link>
+    <span className="campaign-recipient-name">
+      <Link to={`/customers/${id}`}>
+        {customer.data?.display_name
+          ? string(customer.data.display_name)
+          : customer.isPending
+            ? "Loading customer…"
+            : "Unavailable customer"}
+      </Link>
+      {!customer.isPending && !customer.data?.display_name && (
+        <details>
+          <summary>Diagnostic ID</summary>
+          <code>{id}</code>
+        </details>
+      )}
+    </span>
   );
 }
 export function CampaignEligibility({ preview }: { preview?: Row }) {
@@ -145,6 +157,8 @@ export function CampaignEligibility({ preview }: { preview?: Row }) {
           </tbody>
         </table>
       </div>
+      {!((preview?.recipientEligibility as Eligibility[] | undefined) || [])
+        .length && <p>No current eligibility records in this preview.</p>}
       {Number(preview?.segmentCount || 0) >
         Number(preview?.recipientEligibilityLimit || 100) && (
         <p>Showing the first 100 customers.</p>
@@ -746,6 +760,11 @@ export function CampaignPage() {
   );
   const metrics = analytics.data?.campaign;
   const segments = useRecord<{ segments: Row[] }>("/segments");
+  const templates = useRecord<{ templates: Row[] }>(
+    "/whatsapp/templates/stored",
+  );
+  const segmentNames = campaignEntityNames(segments.data?.segments);
+  const templateNames = campaignEntityNames(templates.data?.templates);
   const [page, setPage] = useState(1);
   const token = useApi();
   const recipients = useQuery({
@@ -778,42 +797,57 @@ export function CampaignPage() {
       });
   };
   return (
-    <>
-      <Heading
-        title={detail.data?.name || "Campaign"}
-        description="Lifecycle, eligibility and recipient evidence"
-        action={
-          <Link className="button" to="/campaigns">
-            All campaigns
+    <div className="campaign-detail">
+      <header className="campaign-detail-header">
+        <div>
+          <Link className="button campaign-back" to="/campaigns">
+            ← Back to Campaigns
           </Link>
-        }
-      />
+          <div className="campaign-title-row">
+            <h1>{detail.data?.name || "Campaign"}</h1>
+            {detail.data && <Badge>{string(detail.data.status)}</Badge>}
+          </div>
+          <p>Scheduled {date(detail.data?.scheduled_at)}</p>
+        </div>
+      </header>
       <State query={detail}>
-        <div className="feature-grid">
+        <div className="campaign-detail-grid">
           <section className="panel">
-            <h2>Summary</h2>
-            <p>
-              Status: <Badge>{string(detail.data?.status)}</Badge>
-            </p>
-            <p>Scheduled: {date(detail.data?.scheduled_at)}</p>
-            <p>
-              Segment:{" "}
-              {segments.data?.segments.find(
-                (s) => s.id === detail.data?.segment_id,
-              )?.name ? (
+            <h2>Campaign summary</h2>
+            <dl className="campaign-summary">
+              <dt>Segment</dt>
+              <dd>
                 <Link to="/segments">
-                  {string(
-                    segments.data.segments.find(
-                      (s) => s.id === detail.data?.segment_id,
-                    )?.name,
+                  {campaignEntityLabel(
+                    segmentNames,
+                    detail.data?.segment_id || "",
+                    "segment",
                   )}
                 </Link>
-              ) : (
-                string(detail.data?.segment_id)
-              )}
-            </p>
-            <p>Template: {string(detail.data?.template_id)}</p>
-            <p>Relevance topic: {string(detail.data?.relevance_topic)}</p>
+              </dd>
+              <dt>Template</dt>
+              <dd>
+                {campaignEntityLabel(
+                  templateNames,
+                  detail.data?.template_id || "",
+                  "template",
+                )}
+              </dd>
+              <dt>Relevance topic</dt>
+              <dd>{string(detail.data?.relevance_topic)}</dd>
+            </dl>
+            <details className="campaign-diagnostics">
+              <summary>Diagnostic IDs</summary>
+              <p>
+                Campaign: <code>{id}</code>
+              </p>
+              <p>
+                Segment: <code>{detail.data?.segment_id}</code>
+              </p>
+              <p>
+                Template: <code>{detail.data?.template_id}</code>
+              </p>
+            </details>
             <div className="head-actions">
               {detail.data?.status === "draft" && (
                 <>
@@ -856,14 +890,15 @@ export function CampaignPage() {
             </div>
             <Notice action={action} />
           </section>
-          <section className="panel">
-            <h2>Eligibility preview</h2>
+          <section className="panel campaign-eligibility">
+            <h2>Current eligibility</h2>
+            <p className="campaign-caption">
+              Point-in-time estimate; dispatch rechecks policy. Completed
+              campaign outcomes appear below.
+            </p>
             <State query={preview}>
               <CampaignEligibility preview={preview.data} />
             </State>
-            <p>
-              Preview is a point-in-time estimate. Dispatch rechecks policy.
-            </p>
             {detail.data?.status === "draft" && (
               <div className="feature-form">
                 <Field
@@ -889,49 +924,45 @@ export function CampaignPage() {
               </div>
             )}
           </section>
-          <section className="panel">
-            <h2>Analytics</h2>
-            <p>
+          <section className="panel campaign-analytics">
+            <h2>Campaign analytics</h2>
+            <p className="campaign-caption">
               Creation cohort: {reportStart.toISOString().slice(0, 10)} to{" "}
               {reportEnd.toISOString().slice(0, 10)} UTC (end exclusive).
               Outcomes are observed through now. Historical outcomes are
               separate from the eligibility preview.
             </p>
-            <Select
-              label="Reporting period"
-              value={String(reportDays)}
-              onChange={(value) => setReportDays(Number(value))}
-              options={[
-                ["7", "7 days"],
-                ["30", "30 days"],
-                ["90", "90 days"],
-              ]}
-            />
-            <Select
-              label="Send mode"
-              value={scope}
-              onChange={setScope}
-              options={[
-                ["mock", "Simulated mock"],
-                ["live", "Live evidence"],
-              ]}
-            />
+            <div className="campaign-toolbar">
+              <Select
+                label="Reporting period"
+                value={String(reportDays)}
+                onChange={(value) => setReportDays(Number(value))}
+                options={[
+                  ["7", "7 days"],
+                  ["30", "30 days"],
+                  ["90", "90 days"],
+                ]}
+              />
+              <Select
+                label="Send mode"
+                value={scope}
+                onChange={setScope}
+                options={[
+                  ["mock", "Simulated mock"],
+                  ["live", "Live evidence"],
+                ]}
+              />
+            </div>
             <State query={analytics}>
               {metrics && (
-                <div className="metric-list">
+                <div className="campaign-kpis">
                   {[
-                    ["Recipient records", "recipient_count"],
-                    ["Eligible now", "eligible"],
-                    ["Pending", "pending"],
-                    ["Deferred", "deferred"],
-                    ["Suppressed", "suppressed"],
-                    ["Failed recipients", "failed_recipients"],
-                    ["Reserved", "reserved"],
+                    ["Targeted", "recipient_count"],
                     ["Accepted", "accepted"],
                     ["Delivered", "delivered"],
                     ["Read", "read_count"],
-                    ["Uncertain", "uncertain"],
                     ["Responses", "responding_customers"],
+                    ["Failed", "failed_recipients"],
                   ].map(([label, key]) => (
                     <div key={key}>
                       <span>{label}</span>
@@ -941,21 +972,48 @@ export function CampaignPage() {
                 </div>
               )}
               {metrics && (
-                <div>
+                <div className="campaign-analytics-secondary">
+                  <h3>Additional outcomes</h3>
+                  <div className="metric-list">
+                    {[
+                      ["Eligible now", "eligible"],
+                      ["Pending", "pending"],
+                      ["Deferred", "deferred"],
+                      ["Suppressed", "suppressed"],
+                      ["Reserved", "reserved"],
+                      ["Uncertain", "uncertain"],
+                    ].map(([label, key]) => (
+                      <div key={key}>
+                        <span>{label}</span>
+                        <strong>{string(metrics[key])}</strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {metrics && (
+                <div className="campaign-suppressions">
                   <h3>Historical suppression reasons</h3>
                   {Object.entries(
                     (metrics.suppression_reasons || {}) as Record<
                       string,
                       number
                     >,
+                  ).length === 0 && <p>No suppression reasons recorded.</p>}
+                  {Object.entries(
+                    (metrics.suppression_reasons || {}) as Record<
+                      string,
+                      number
+                    >,
                   ).map(([reason, total]) => (
-                    <p key={reason}>
-                      {businessReason(reason)}: {total}{" "}
+                    <div className="campaign-suppression" key={reason}>
+                      <span>{businessReason(reason)}</span>
+                      <strong>{total}</strong>
                       <details>
                         <summary>Diagnostic code</summary>
                         <code>{reason}</code>
                       </details>
-                    </p>
+                    </div>
                   ))}
                 </div>
               )}
@@ -965,7 +1023,7 @@ export function CampaignPage() {
         {edit && detail.data?.status === "draft" && (
           <CampaignForm campaign={detail.data} />
         )}
-        <section className="panel">
+        <section className="panel campaign-outcomes">
           <h2>Historical recipient outcomes</h2>
           <p>
             These records reflect the campaign snapshot and dispatch history.
@@ -1027,7 +1085,7 @@ export function CampaignPage() {
           />
         </section>
       </State>
-    </>
+    </div>
   );
 }
 export function RecurringPage() {

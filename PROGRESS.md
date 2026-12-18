@@ -579,3 +579,7 @@ Implemented explicit recipient message shaping and frontend validation, campaign
 
 - Rebuilt `/customers/:id` with a profile header, responsive two-column cards, structured profile and effective contact schedule, day chips, grouped segment controls, concise history rows, and empty states. Existing customer, consent, restriction, preference, segment, lead, follow-up, memory, activity, and message requests and mutations remain in place. No backend or database change.
 - Verification: frontend typecheck, lint, 46 tests in 14 files, production build, and `git diff --check` passed. Authenticated browser visual review was not performed.
+## Campaign Details visual redesign (2026-12-18)
+
+- Reworked `/campaigns/:id` with a compact lifecycle header, structured summary, resolved segment/template names, full-width analytics, compact KPI and eligibility indicators, and clearer historical recipient outcomes. Customer profile links remain; unavailable names and technical IDs use diagnostic disclosures. Existing actions, API requests, reporting fields, and dispatch behavior were preserved. The Campaigns and Recurring Campaigns listing pages were not changed.
+- Verification: frontend typecheck, lint, all 46 tests, Prettier check, production build, and `git diff --check` passed. Authenticated visual review was not performed.
