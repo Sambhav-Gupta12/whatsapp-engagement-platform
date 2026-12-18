@@ -583,3 +583,7 @@ Implemented explicit recipient message shaping and frontend validation, campaign
 
 - Reworked `/campaigns/:id` with a compact lifecycle header, structured summary, resolved segment/template names, full-width analytics, compact KPI and eligibility indicators, and clearer historical recipient outcomes. Customer profile links remain; unavailable names and technical IDs use diagnostic disclosures. Existing actions, API requests, reporting fields, and dispatch behavior were preserved. The Campaigns and Recurring Campaigns listing pages were not changed.
 - Verification: frontend typecheck, lint, all 46 tests, Prettier check, production build, and `git diff --check` passed. Authenticated visual review was not performed.
+## Recurring Campaign Details visual redesign (2026-12-18)
+
+- Reworked `/recurring-campaigns/:id` with a compact lifecycle header, four schedule cards, resolved segment and template names, a modal Edit form, and a full-width execution table. Paused and disabled states make automatic execution status explicit; the daily target remains labeled as a ceiling. Existing actions, confirmation, navigation, and API contracts remain in place.
+- Verification: frontend typecheck, lint, all 46 tests, Prettier check, production build, and `git diff --check` passed. Authenticated browser visual review was not performed. No backend, SQL, or hosted data changed.

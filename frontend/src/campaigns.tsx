@@ -80,7 +80,7 @@ export const businessReason = (code: unknown) => {
   );
 };
 export const recurrenceDate = (value: unknown, timezone: unknown) => {
-  if (!value) return "—";
+  if (!value) return "â€”";
   try {
     return new Intl.DateTimeFormat(undefined, {
       dateStyle: "medium",
@@ -99,7 +99,7 @@ function RecipientCustomer({ id }: { id: string }) {
         {customer.data?.display_name
           ? string(customer.data.display_name)
           : customer.isPending
-            ? "Loading customer…"
+            ? "Loading customerâ€¦"
             : "Unavailable customer"}
       </Link>
       {!customer.isPending && !customer.data?.display_name && (
@@ -147,7 +147,7 @@ export function CampaignEligibility({ preview }: { preview?: Row }) {
                         timeStyle: "short",
                         timeZone: item.contactTimezone || "Asia/Kolkata",
                       }).format(new Date(item.nextAt))
-                    : "—"}
+                    : "â€”"}
                   {item.nextAt
                     ? ` (${item.contactTimezone || "Asia/Kolkata"})`
                     : ""}
@@ -246,7 +246,7 @@ function TemplatePicker({
                   )
                   .map(
                     (t) =>
-                      [t.id, `${t.name} · ${t.language_code}`] as [
+                      [t.id, `${t.name} Â· ${t.language_code}`] as [
                         string,
                         string,
                       ],
@@ -272,7 +272,7 @@ function TemplatePicker({
           />
           <p>
             Map each numbered body placeholder to a customer field. For example,{" "}
-            {"{{1}}"} → Customer name. Current interest and requirement use
+            {"{{1}}"} â†’ Customer name. Current interest and requirement use
             available customer memory; check preview before scheduling.
           </p>
           {placeholders.map((key) => (
@@ -447,7 +447,7 @@ function CampaignForm({
             aria-label="Close create campaign"
             onClick={onClose}
           >
-            ×
+            Ã—
           </button>
         )}
       </div>
@@ -801,7 +801,7 @@ export function CampaignPage() {
       <header className="campaign-detail-header">
         <div>
           <Link className="button campaign-back" to="/campaigns">
-            ← Back to Campaigns
+            â† Back to Campaigns
           </Link>
           <div className="campaign-title-row">
             <h1>{detail.data?.name || "Campaign"}</h1>
@@ -1190,8 +1190,20 @@ export function RecurringCreatePage() {
 export function RecurringDetailPage() {
   const { id } = useParams();
   const detail = useRecord<Campaign>(`/campaigns/recurring/${id}`);
+  const segments = useRecord<{ segments: Row[] }>("/segments");
+  const templates = useRecord<{ templates: Row[] }>(
+    "/whatsapp/templates/stored",
+  );
+  const segmentNames = campaignEntityNames(segments.data?.segments);
+  const templateNames = campaignEntityNames(templates.data?.templates);
   const [page, setPage] = useState(1);
   const [edit, setEdit] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const editedOnce = useRef(false);
+  useEffect(() => {
+    if (edit) editedOnce.current = true;
+    else if (editedOnce.current) editButton.current?.focus();
+  }, [edit]);
   const occurrences = useList<Row>(`/campaigns/recurring/${id}/occurrences`, {
     page,
     pageSize: 25,
@@ -1206,103 +1218,209 @@ export function RecurringDetailPage() {
       path: `/campaigns/recurring/${id}/${status}`,
       body: { expectedVersion: Number(detail.data?.version) },
     });
+  const timezone = detail.data?.timezone;
   return (
-    <>
-      <Heading
-        title={detail.data?.name || "Recurring campaign"}
-        action={
-          <Link className="button" to="/recurring-campaigns">
-            All recurrences
+    <div className="campaign-detail recurring-detail">
+      <header className="campaign-detail-header recurring-detail-header">
+        <div>
+          <Link className="button campaign-back" to="/recurring-campaigns">
+            ← Back to Recurring Campaigns
           </Link>
-        }
-      />
-      <State query={detail}>
-        <section className="panel">
-          <p>
-            Status: <Badge>{string(detail.data?.status)}</Badge> · Version{" "}
-            {string(detail.data?.version)}
-          </p>
-          <p>
-            Daily target ceiling: {string(detail.data?.max_recipients)} ·{" "}
-            {string(detail.data?.daily_time)} {string(detail.data?.timezone)}
-          </p>
-          <p>
-            Next scheduled execution:{" "}
-            {recurrenceDate(detail.data?.next_run_at, detail.data?.timezone)}{" "}
-            {string(detail.data?.timezone)} · Last actual execution:{" "}
-            {recurrenceDate(detail.data?.last_run_at, detail.data?.timezone)}{" "}
-            {string(detail.data?.timezone)}
-          </p>
-          <p>
-            Eligible audience, operational capacity, accepted sends and deferred
-            outcomes are determined by backend policy and worker execution.
-          </p>
-          <div className="head-actions">
-            {detail.data?.status !== "disabled" && (
-              <button className="button" onClick={() => setEdit(!edit)}>
-                Edit
-              </button>
-            )}
-            {detail.data?.status === "active" && (
-              <Confirm
-                label="Pause recurrence"
-                disabled={action.isPending}
-                onConfirm={() => change("pause")}
-              />
-            )}
-            {detail.data?.status === "paused" && (
-              <Confirm
-                label="Resume recurrence"
-                disabled={action.isPending}
-                onConfirm={() => change("resume")}
-              />
-            )}
-            {detail.data?.status !== "disabled" && (
+          <div className="campaign-title-row">
+            <h1>{detail.data?.name || "Recurring campaign"}</h1>
+            {detail.data && <Badge>{string(detail.data.status)}</Badge>}
+          </div>
+        </div>
+        <div className="head-actions recurring-detail-actions">
+          {detail.data?.status !== "disabled" && (
+            <button
+              ref={editButton}
+              className="button"
+              onClick={() => setEdit(true)}
+            >
+              Edit
+            </button>
+          )}
+          {detail.data?.status === "active" && (
+            <Confirm
+              label="Pause recurrence"
+              disabled={action.isPending}
+              onConfirm={() => change("pause")}
+            />
+          )}
+          {detail.data?.status === "paused" && (
+            <Confirm
+              label="Resume recurrence"
+              disabled={action.isPending}
+              onConfirm={() => change("resume")}
+            />
+          )}
+          {detail.data?.status !== "disabled" && (
+            <span className="recurring-disable">
               <Confirm
                 label="Disable recurrence"
                 disabled={action.isPending}
                 onConfirm={() => change("disable")}
               />
-            )}
+            </span>
+          )}
+        </div>
+      </header>
+      <State query={detail}>
+        <Notice action={action} />
+        <section className="panel recurring-summary-panel">
+          <h2>Schedule at a glance</h2>
+          <div className="recurring-summary-cards">
+            <div>
+              <span>Daily target ceiling</span>
+              <strong>{string(detail.data?.max_recipients)}</strong>
+              <small>
+                Maximum selected; delivery depends on eligibility and dispatch.
+              </small>
+            </div>
+            <div>
+              <span>Daily execution time</span>
+              <strong>{string(detail.data?.daily_time)}</strong>
+              <small>{string(timezone)}</small>
+            </div>
+            <div>
+              <span>Next scheduled execution</span>
+              <strong>
+                {detail.data?.status === "active"
+                  ? recurrenceDate(detail.data?.next_run_at, timezone)
+                  : "Not scheduled"}
+              </strong>
+              <small>
+                {detail.data?.status === "paused"
+                  ? "Paused — automatic execution is off"
+                  : detail.data?.status === "disabled"
+                    ? "Disabled — automatic execution is off"
+                    : string(timezone)}
+              </small>
+            </div>
+            <div>
+              <span>Last actual execution</span>
+              <strong>
+                {recurrenceDate(detail.data?.last_run_at, timezone)}
+              </strong>
+              <small>{string(timezone)}</small>
+            </div>
           </div>
-          <Notice action={action} />
+        </section>
+        <section className="panel recurring-configuration">
+          <h2>Configuration</h2>
+          <dl className="campaign-summary">
+            <dt>Audience segment</dt>
+            <dd>
+              {campaignEntityLabel(
+                segmentNames,
+                detail.data?.segment_id || "",
+                "segment",
+              )}
+            </dd>
+            <dt>WhatsApp template</dt>
+            <dd>
+              {campaignEntityLabel(
+                templateNames,
+                detail.data?.template_id || "",
+                "template",
+              )}
+            </dd>
+            <dt>Relevance topic</dt>
+            <dd>{string(detail.data?.relevance_topic)}</dd>
+            <dt>Start date</dt>
+            <dd>{string(detail.data?.start_date)}</dd>
+            <dt>End date</dt>
+            <dd>{string(detail.data?.end_date)}</dd>
+          </dl>
+          <details className="campaign-diagnostics">
+            <summary>Technical details</summary>
+            <p>Version: {string(detail.data?.version)}</p>
+            <p>
+              Recurrence: <code>{id}</code>
+            </p>
+            <p>
+              Segment: <code>{detail.data?.segment_id}</code>
+            </p>
+            <p>
+              Template: <code>{detail.data?.template_id}</code>
+            </p>
+          </details>
         </section>
         {edit && detail.data && (
-          <CampaignForm campaign={detail.data} recurring />
+          <div
+            className="dialog-backdrop leads-dialog-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setEdit(false);
+            }}
+          >
+            <CampaignForm
+              campaign={detail.data}
+              recurring
+              onClose={() => setEdit(false)}
+            />
+          </div>
         )}
-        <section className="panel">
+        <section className="panel recurring-history">
           <h2>Execution history</h2>
+          <p className="campaign-caption">Times shown in {string(timezone)}.</p>
           <State query={occurrences}>
             {occurrences.data?.items.length ? (
-              occurrences.data.items.map((o) => (
-                <div className="list-row" key={string(o.id)}>
-                  <Link to={`/campaigns/${string(o.campaign_id || o.id)}`}>
-                    {string(o.occurrence_local_date)} · {string(o.name)}
-                  </Link>{" "}
-                  <Badge>{string(o.status)}</Badge>
-                  <p>
-                    Outcome: {businessReason(o.recurrence_outcome_code)} ·
-                    Scheduled local time:{" "}
-                    {recurrenceDate(o.scheduled_at, detail.data?.timezone)}{" "}
-                    {string(detail.data?.timezone)} · Started:{" "}
-                    {recurrenceDate(o.started_at, detail.data?.timezone)} ·
-                    Finished:{" "}
-                    {recurrenceDate(o.finished_at, detail.data?.timezone)}
-                  </p>
-                </div>
-              ))
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Generated campaign</th>
+                      <th>Scheduled time</th>
+                      <th>Started at</th>
+                      <th>Completed at</th>
+                      <th>Status</th>
+                      <th>Outcome / reason</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {occurrences.data.items.map((o) => (
+                      <tr key={string(o.id)}>
+                        <td>
+                          <Link
+                            to={`/campaigns/${string(o.campaign_id || o.id)}`}
+                          >
+                            {string(o.name)}
+                          </Link>
+                        </td>
+                        <td>{recurrenceDate(o.scheduled_at, timezone)}</td>
+                        <td>{recurrenceDate(o.started_at, timezone)}</td>
+                        <td>{recurrenceDate(o.finished_at, timezone)}</td>
+                        <td>
+                          <Badge>{string(o.status)}</Badge>
+                        </td>
+                        <td>
+                          {o.recurrence_outcome_code
+                            ? businessReason(o.recurrence_outcome_code)
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             ) : (
-              <p>No executions recorded.</p>
+              <p className="recurring-empty">
+                No executions recorded yet. Generated campaigns will appear here
+                after a scheduled run.
+              </p>
             )}
           </State>
-          <Pager
-            page={page}
-            total={occurrences.data?.total || 0}
-            pageSize={25}
-            onPage={setPage}
-          />
+          {(occurrences.data?.total || 0) > 25 && (
+            <Pager
+              page={page}
+              total={occurrences.data?.total || 0}
+              pageSize={25}
+              onPage={setPage}
+            />
+          )}
         </section>
       </State>
-    </>
+    </div>
   );
 }
