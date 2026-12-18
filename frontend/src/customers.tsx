@@ -32,6 +32,20 @@ type Customer = Row & {
   interests?: string[];
   segment_ids?: string[];
 };
+const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const readable = (value: unknown) =>
+  typeof value === "string" && value.trim()
+    ? value
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (letter) => letter.toUpperCase())
+    : "Not set";
+const dayList = (value: unknown) =>
+  Array.isArray(value) && value.length
+    ? value
+        .map((day) => dayNames[Number(day) - 1])
+        .filter(Boolean)
+        .join(", ")
+    : "Not set";
 function CustomerForm({
   customer,
   onDone,
@@ -400,48 +414,49 @@ function ContactPreferencesForm({
     });
   };
   return (
-    <form className="feature-form" onSubmit={submit}>
+    <form className="feature-form customer-preference-form" onSubmit={submit}>
+      <h3>Set customer schedule</h3>
       <Field
         label="Timezone (blank uses business default)"
         value={timezone}
         onChange={setTimezone}
       />
       <div
-        className="filter-row"
+        className="customer-day-list"
         role="group"
         aria-label="Allowed contact days"
       >
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(
-          (label, index) => (
-            <label className="field checkbox" key={label}>
-              <input
-                type="checkbox"
-                checked={days.includes(index + 1)}
-                onChange={(e) =>
-                  setDays(
-                    e.target.checked
-                      ? [...days, index + 1].sort()
-                      : days.filter((d) => d !== index + 1),
-                  )
-                }
-              />
-              {label}
-            </label>
-          ),
-        )}
+        {dayNames.map((label, index) => (
+          <label className="customer-day-chip" key={label}>
+            <input
+              type="checkbox"
+              checked={days.includes(index + 1)}
+              onChange={(e) =>
+                setDays(
+                  e.target.checked
+                    ? [...days, index + 1].sort()
+                    : days.filter((d) => d !== index + 1),
+                )
+              }
+            />
+            <span>{label}</span>
+          </label>
+        ))}
       </div>
-      <Field
-        label="Start time (optional)"
-        value={start}
-        onChange={setStart}
-        type="time"
-      />
-      <Field
-        label="End time (optional)"
-        value={end}
-        onChange={setEnd}
-        type="time"
-      />
+      <div className="customer-time-row">
+        <Field
+          label="Start time (optional)"
+          value={start}
+          onChange={setStart}
+          type="time"
+        />
+        <Field
+          label="End time (optional)"
+          value={end}
+          onChange={setEnd}
+          type="time"
+        />
+      </div>
       <button className="button" disabled={action.isPending}>
         Save contact preferences
       </button>
@@ -522,297 +537,393 @@ export function CustomerPage() {
   };
   return (
     <>
-      <Heading
-        title={customer?.display_name || "Customer"}
-        description={customer?.phone_e164}
-        action={
-          <Link className="button" to="/customers">
-            All customers
-          </Link>
-        }
-      />
-      <State query={detail}>
-        <div className="feature-grid">
-          <section className="panel">
-            <h2>Profile</h2>
-            <p>
-              Status: <Badge>{string(customer?.status)}</Badge> · Consent:{" "}
-              <Badge>{string(customer?.consent_status)}</Badge>
-            </p>
-            <p>
-              Language: {string(customer?.preferred_language)} ·{" "}
-              {customer?.is_test ? "Test customer" : "Live customer"}
-            </p>
-            <p>
-              Tags:{" "}
-              {(customer?.tags || [])
-                .map((tag) =>
-                  typeof tag === "string"
-                    ? tag
-                    : String((tag as Row).name ?? ""),
-                )
-                .filter(Boolean)
-                .join(", ") || "None"}
-            </p>
-            <p>Interests: {(customer?.interests || []).join(", ") || "—"}</p>
-            {staff?.role === "admin" && (
-              <>
-                <button className="button" onClick={() => setEdit(!edit)}>
-                  Edit
-                </button>{" "}
-                <Confirm
-                  label="Archive customer"
-                  disabled={action.isPending}
-                  onConfirm={() =>
-                    action.mutate(
-                      { method: "DELETE", path: `/customers/${id}` },
-                      { onSuccess: () => navigate("/customers") },
-                    )
-                  }
-                />
-                <p>
-                  Archiving removes this customer from active outreach
-                  selection. Existing records remain available.
-                </p>
-                {edit && customer && (
-                  <CustomerForm
-                    customer={customer}
-                    onDone={() => setEdit(false)}
-                  />
-                )}
-              </>
-            )}
-            <Notice action={action} />
-          </section>
-          <section className="panel">
-            <h2>Consent history</h2>
-            <p>
-              Communication consent governs whether outreach is allowed.
-              Revoking it blocks future proactive contact; granting it requires
-              recorded evidence.
-            </p>
-            <State query={consent}>
-              {consent.data?.events.length ? (
-                consent.data.events.map((e, i) => (
-                  <p key={i}>
-                    {string(e.decision)} · {string(e.source)} ·{" "}
-                    {date(e.occurred_at)} · Evidence:{" "}
-                    {string(e.evidence_reference)}
-                  </p>
-                ))
-              ) : (
-                <p>No consent evidence.</p>
-              )}
-            </State>
-            <form onSubmit={submitConsent} className="feature-form">
-              <Select
-                label="Decision"
-                value={decision}
-                onChange={setDecision}
-                options={
-                  staff?.role === "admin"
-                    ? [
-                        ["revoked", "Revoke"],
-                        ["granted", "Grant"],
-                      ]
-                    : [["revoked", "Revoke"]]
-                }
-              />
-              <Select
-                label="Source"
-                value={source}
-                onChange={setSource}
-                options={[
-                  ["customer_request", "Customer request"],
-                  ["web_form", "Web form"],
-                  ["in_person", "In person"],
-                  ["other", "Other"],
-                ]}
-              />
-              <Field
-                label="Evidence reference"
-                value={evidence}
-                onChange={setEvidence}
-                required
-              />
-              <button
-                className="button primary"
-                disabled={
-                  !consentEvidenceValid(
-                    decision,
-                    source,
-                    evidence,
-                    staff?.role || "",
-                  ) || action.isPending
-                }
-              >
-                Record consent event
-              </button>
-            </form>
-          </section>
-          <section className="panel">
-            <h2>Communication controls</h2>
-            <p>
-              Marketing restrictions are separate from general communication
-              consent and can block promotional campaigns even when consent is
-              granted.
-            </p>
-            <State query={restrictions}>
-              {restrictions.data?.restrictions.length ? (
-                restrictions.data.restrictions.map((r) => (
-                  <div key={string(r.id)}>
-                    <p>
-                      {string(r.restriction_type || r.kind)} ·{" "}
-                      <Badge>{string(r.status)}</Badge> · source{" "}
-                      {string(r.source_message_id)}
-                    </p>
-                    {staff?.role === "admin" && r.status === "active" && (
-                      <>
-                        <Field
-                          label="Resolution reason"
-                          value={resolution}
-                          onChange={setResolution}
-                        />
-                        <Confirm
-                          label="Resolve restriction"
-                          disabled={
-                            action.isPending || resolution.trim().length < 3
-                          }
-                          onConfirm={() =>
-                            action.mutate({
-                              method: "POST",
-                              path: `/customers/${id}/marketing-restrictions/${r.id}/resolve`,
-                              body: { reason: resolution.trim() },
-                            })
-                          }
-                        />
-                      </>
-                    )}
-                  </div>
-                ))
-              ) : (
-                <p>No restrictions returned.</p>
-              )}
-            </State>
-            <h3>Contact preferences</h3>
-            <State query={preferences}>
-              <dl>
-                {Object.entries(
-                  (preferences.data?.contactPreferences ?? {}) as Row,
-                ).map(([key, value]) => (
-                  <div key={key}>
-                    <dt>{key.replace(/_/g, " ")}</dt>
-                    <dd>
-                      {Array.isArray(value)
-                        ? value.join(", ")
-                        : value == null
-                          ? "Not set"
-                          : String(value)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              {staff?.role === "admin" &&
-                preferences.data?.contactPreferences && (
-                  <ContactPreferencesForm
-                    key={JSON.stringify(preferences.data.contactPreferences)}
-                    customerId={id || ""}
-                    current={preferences.data.contactPreferences}
-                  />
-                )}
-            </State>
-          </section>
-          <section className="panel">
-            <h2>Segments</h2>
-            <State query={segments}>
-              {segments.data?.segments.map((s) => (
-                <label key={string(s.id)} className="field checkbox">
-                  <input
-                    type="checkbox"
-                    checked={selectedSegments.includes(String(s.id))}
-                    onChange={(e) =>
-                      setSelectedSegments(
-                        e.target.checked
-                          ? [...selectedSegments, String(s.id)]
-                          : selectedSegments.filter((v) => v !== s.id),
+      <div className="customer-detail-page">
+        <State query={detail}>
+          <>
+            <header className="panel customer-hero">
+              <div>
+                <Link className="customer-back" to="/customers">
+                  ← All customers
+                </Link>
+                <h1>{customer?.display_name || "Customer"}</h1>
+                <p>{customer?.phone_e164 || "Phone not set"}</p>
+                <div className="customer-hero-badges">
+                  <Badge>{readable(customer?.status)}</Badge>
+                  <Badge>{readable(customer?.consent_status)} consent</Badge>
+                  <span>
+                    {customer?.is_test ? "Test customer" : "Live customer"}
+                  </span>
+                </div>
+              </div>
+              {staff?.role === "admin" && (
+                <div className="customer-hero-actions">
+                  <button className="button" onClick={() => setEdit(!edit)}>
+                    Edit customer
+                  </button>
+                  <Confirm
+                    label="Archive customer"
+                    disabled={action.isPending}
+                    onConfirm={() =>
+                      action.mutate(
+                        { method: "DELETE", path: `/customers/${id}` },
+                        { onSuccess: () => navigate("/customers") },
                       )
                     }
                   />
-                  {string(s.name)}
-                </label>
-              ))}
-            </State>
-            {staff?.role === "admin" && (
-              <button
-                className="button"
-                disabled={action.isPending}
-                onClick={() =>
-                  action.mutate({
-                    method: "PUT",
-                    path: `/customers/${id}/segments`,
-                    body: { segmentIds: selectedSegments },
-                  })
-                }
-              >
-                Save memberships
-              </button>
+                </div>
+              )}
+            </header>
+            {edit && customer && (
+              <CustomerForm customer={customer} onDone={() => setEdit(false)} />
             )}
-          </section>
-          <section className="panel">
-            <h2>Related leads and follow-ups</h2>
-            <State query={leads}>
-              {leads.data?.items.map((l) => (
-                <p key={string(l.id)}>
-                  <Link to={`/leads/${l.id}`}>Lead · {string(l.status)}</Link>
+            <Notice action={action} />
+            <div className="customer-detail-grid">
+              <section className="panel customer-card">
+                <h2>Profile</h2>
+                <dl className="customer-facts">
+                  <div>
+                    <dt>Preferred language</dt>
+                    <dd>{readable(customer?.preferred_language)}</dd>
+                  </div>
+                  <div>
+                    <dt>Customer type</dt>
+                    <dd>{customer?.is_test ? "Test" : "Live"}</dd>
+                  </div>
+                  <div>
+                    <dt>Tags</dt>
+                    <dd>
+                      {(customer?.tags || [])
+                        .map((tag) =>
+                          typeof tag === "string"
+                            ? tag
+                            : String((tag as Row).name ?? ""),
+                        )
+                        .filter(Boolean)
+                        .join(", ") || "None"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Interests</dt>
+                    <dd>{(customer?.interests || []).join(", ") || "None"}</dd>
+                  </div>
+                </dl>
+              </section>
+              <section className="panel customer-card">
+                <h2>Consent history</h2>
+                <p>
+                  Communication consent governs whether outreach is allowed.
+                  Revoking it blocks future proactive contact; granting it
+                  requires recorded evidence.
                 </p>
-              ))}
-            </State>
-            <State query={followUps}>
-              {followUps.data?.items.map((f) => (
-                <p key={string(f.id)}>
-                  <Link to={`/follow-ups?customerId=${id}`}>
-                    Follow-up · {date(f.due_at)}
-                  </Link>
+                <State query={consent}>
+                  {consent.data?.events.length ? (
+                    consent.data.events.map((e, i) => (
+                      <div className="customer-list-row" key={i}>
+                        <div>
+                          <Badge>{readable(e.decision)}</Badge>
+                          <strong>{readable(e.source)}</strong>
+                        </div>
+                        <small>{date(e.occurred_at)}</small>
+                        <span>
+                          Evidence: {string(e.evidence_reference) || "Not set"}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="customer-empty">
+                      No consent events recorded.
+                    </p>
+                  )}
+                </State>
+                <form
+                  onSubmit={submitConsent}
+                  className="feature-form customer-consent-form"
+                >
+                  <h3>Record an event</h3>
+                  <Select
+                    label="Decision"
+                    value={decision}
+                    onChange={setDecision}
+                    options={
+                      staff?.role === "admin"
+                        ? [
+                            ["revoked", "Revoke"],
+                            ["granted", "Grant"],
+                          ]
+                        : [["revoked", "Revoke"]]
+                    }
+                  />
+                  <Select
+                    label="Source"
+                    value={source}
+                    onChange={setSource}
+                    options={[
+                      ["customer_request", "Customer request"],
+                      ["web_form", "Web form"],
+                      ["in_person", "In person"],
+                      ["other", "Other"],
+                    ]}
+                  />
+                  <Field
+                    label="Evidence reference"
+                    value={evidence}
+                    onChange={setEvidence}
+                    required
+                  />
+                  <button
+                    className="button primary"
+                    disabled={
+                      !consentEvidenceValid(
+                        decision,
+                        source,
+                        evidence,
+                        staff?.role || "",
+                      ) || action.isPending
+                    }
+                  >
+                    Record consent event
+                  </button>
+                </form>
+              </section>
+              <section className="panel customer-card">
+                <h2>Communication controls</h2>
+                <p>
+                  Marketing restrictions are separate from general communication
+                  consent and can block promotional campaigns even when consent
+                  is granted.
                 </p>
-              ))}
-            </State>
-          </section>
-          <section className="panel">
-            <h2>Customer memory</h2>
-            <State query={memories}>
-              {memories.data?.map((m) => (
-                <p key={string(m.id)}>
-                  <Badge>{string(m.status)}</Badge> {string(m.kind)}:{" "}
-                  {string(m.value)} · source {string(m.source_message_id)}
+                <State query={restrictions}>
+                  {restrictions.data?.restrictions.length ? (
+                    restrictions.data.restrictions.map((r) => (
+                      <div className="customer-list-row" key={string(r.id)}>
+                        <div>
+                          <strong>
+                            {readable(r.restriction_type || r.kind)}
+                          </strong>
+                          <Badge>{readable(r.status)}</Badge>
+                        </div>
+                        {staff?.role === "admin" && r.status === "active" && (
+                          <>
+                            <Field
+                              label="Resolution reason"
+                              value={resolution}
+                              onChange={setResolution}
+                            />
+                            <Confirm
+                              label="Resolve restriction"
+                              disabled={
+                                action.isPending || resolution.trim().length < 3
+                              }
+                              onConfirm={() =>
+                                action.mutate({
+                                  method: "POST",
+                                  path: `/customers/${id}/marketing-restrictions/${r.id}/resolve`,
+                                  body: { reason: resolution.trim() },
+                                })
+                              }
+                            />
+                          </>
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    <p className="customer-empty">
+                      No marketing restrictions recorded.
+                    </p>
+                  )}
+                </State>
+                <h3>Contact preferences</h3>
+                <State query={preferences}>
+                  <dl className="customer-facts">
+                    <div>
+                      <dt>Timezone</dt>
+                      <dd>
+                        {String(
+                          preferences.data?.contactPreferences
+                            .effectiveTimezone || "Not set",
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Allowed days</dt>
+                      <dd>
+                        {dayList(
+                          preferences.data?.contactPreferences.effectiveDays,
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Contact hours</dt>
+                      <dd>
+                        {String(
+                          preferences.data?.contactPreferences.effectiveStart ||
+                            "Not set",
+                        )}{" "}
+                        –{" "}
+                        {String(
+                          preferences.data?.contactPreferences.effectiveEnd ||
+                            "Not set",
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="customer-note">
+                    Customer settings override the business schedule. Blank
+                    fields use the business defaults shown above.
+                  </p>
+                  {staff?.role === "admin" &&
+                    preferences.data?.contactPreferences && (
+                      <ContactPreferencesForm
+                        key={JSON.stringify(
+                          preferences.data.contactPreferences,
+                        )}
+                        customerId={id || ""}
+                        current={preferences.data.contactPreferences}
+                      />
+                    )}
+                </State>
+              </section>
+              <section className="panel customer-card">
+                <h2>Segments</h2>
+                <p className="customer-note">
+                  Select the groups this customer belongs to.
                 </p>
-              ))}
-            </State>
-          </section>
-          <section className="panel">
-            <h2>Activity</h2>
-            <State query={activities}>
-              {activities.data?.items.map((a) => (
-                <p key={string(a.id)}>
-                  {string(a.activity_type || a.type)} · {date(a.created_at)}
-                </p>
-              ))}
-            </State>
-          </section>
-          <section className="panel">
-            <h2>Conversation history</h2>
-            <State query={messages}>
-              {messages.data?.items.map((m) => (
-                <p key={string(m.id)}>
-                  <Link to={`/inbox/${m.conversation_id}`}>
-                    {date(m.created_at)} · {string(m.direction)} ·{" "}
-                    {string(m.body || m.rendered_content)}
-                  </Link>
-                </p>
-              ))}
-            </State>
-          </section>
-        </div>
-      </State>
+                <State query={segments}>
+                  {segments.data?.segments.length ? (
+                    segments.data.segments.map((s) => (
+                      <label
+                        key={string(s.id)}
+                        className="customer-segment-row"
+                      >
+                        <input
+                          type="checkbox"
+                          disabled={staff?.role !== "admin"}
+                          checked={selectedSegments.includes(String(s.id))}
+                          onChange={(e) =>
+                            setSelectedSegments(
+                              e.target.checked
+                                ? [...selectedSegments, String(s.id)]
+                                : selectedSegments.filter((v) => v !== s.id),
+                            )
+                          }
+                        />
+                        <span>{string(s.name)}</span>
+                      </label>
+                    ))
+                  ) : (
+                    <p className="customer-empty">No segments available.</p>
+                  )}
+                </State>
+                {staff?.role === "admin" && (
+                  <button
+                    className="button"
+                    disabled={action.isPending}
+                    onClick={() =>
+                      action.mutate({
+                        method: "PUT",
+                        path: `/customers/${id}/segments`,
+                        body: { segmentIds: selectedSegments },
+                      })
+                    }
+                  >
+                    Save memberships
+                  </button>
+                )}
+              </section>
+              <section className="panel customer-card">
+                <h2>Related leads and follow-ups</h2>
+                <h3>Leads</h3>
+                <State query={leads}>
+                  {leads.data?.items.length ? (
+                    leads.data.items.map((l) => (
+                      <div className="customer-list-row" key={string(l.id)}>
+                        <Link to={`/leads/${l.id}`}>View lead</Link>
+                        <Badge>{readable(l.status)}</Badge>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="customer-empty">No related leads.</p>
+                  )}
+                </State>
+                <h3>Follow-ups</h3>
+                <State query={followUps}>
+                  {followUps.data?.items.length ? (
+                    followUps.data.items.map((f) => (
+                      <div className="customer-list-row" key={string(f.id)}>
+                        <Link to={`/follow-ups?customerId=${id}`}>
+                          {string(f.reason) || "Follow-up"}
+                        </Link>
+                        <small>Due {date(f.due_at)}</small>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="customer-empty">No follow-ups scheduled.</p>
+                  )}
+                </State>
+              </section>
+              <section className="panel customer-card">
+                <h2>Customer memory</h2>
+                <State query={memories}>
+                  {memories.data?.length ? (
+                    memories.data.map((m) => (
+                      <div className="customer-list-row" key={string(m.id)}>
+                        <div>
+                          <Badge>{readable(m.status)}</Badge>
+                          <strong>{readable(m.kind)}</strong>
+                        </div>
+                        <span>{string(m.value)}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="customer-empty">
+                      No customer memory recorded.
+                    </p>
+                  )}
+                </State>
+              </section>
+              <section className="panel customer-card">
+                <h2>Activity</h2>
+                <State query={activities}>
+                  {activities.data?.items.length ? (
+                    activities.data.items.map((a) => (
+                      <div className="customer-list-row" key={string(a.id)}>
+                        <strong>{readable(a.activity_type || a.type)}</strong>
+                        <small>{date(a.created_at)}</small>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="customer-empty">No activity yet.</p>
+                  )}
+                </State>
+              </section>
+              <section className="panel customer-card">
+                <h2>Conversation history</h2>
+                <State query={messages}>
+                  {messages.data?.items.length ? (
+                    messages.data.items.map((m) => (
+                      <div className="customer-list-row" key={string(m.id)}>
+                        <div>
+                          <Badge>{readable(m.direction)}</Badge>
+                          <small>{date(m.created_at)}</small>
+                        </div>
+                        <Link to={`/inbox/${m.conversation_id}`}>
+                          {typeof m.body === "string"
+                            ? m.body
+                            : "Open conversation"}
+                        </Link>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="customer-empty">
+                      No conversation history yet.
+                    </p>
+                  )}
+                </State>
+              </section>
+            </div>
+          </>
+        </State>
+      </div>
     </>
   );
 }

@@ -1,5 +1,11 @@
 ﻿import { useEvidenceScope } from "./evidence-scope";
-import { useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
 import {
@@ -16,6 +22,13 @@ import {
   type Row,
 } from "./feature-core";
 import { useAuth } from "./auth";
+import {
+  CalendarClock,
+  Gauge,
+  ShieldCheck,
+  Clock3,
+  ArrowUpRight,
+} from "lucide-react";
 
 export const count = (value: unknown) =>
   value == null
@@ -49,6 +62,12 @@ function Metrics({
   data?: Row;
   labels: Array<[string, string, boolean?]>;
 }) {
+  const unavailableReasons: Record<string, string> = {
+    humanAverageLatencySeconds:
+      "Human replies have no reliable link to the inbound message they answer, so response latency cannot be calculated.",
+    automatedDispatchAttempts:
+      "Follow-up jobs store a current attempt count, but not individual attempt times needed for this reporting period.",
+  };
   return (
     <section className="panel">
       <h2>{title}</h2>
@@ -56,9 +75,19 @@ function Metrics({
         {labels.map(([key, label, isRate]) => (
           <div key={key} className="metric">
             <small>{label}</small>
-            <strong>
-              {isRate ? percent(data?.[key]) : count(data?.[key])}
-            </strong>
+            {data?.[key] == null && unavailableReasons[key] ? (
+              <span
+                className="metric-unavailable"
+                aria-label={`N/A: ${unavailableReasons[key]}`}
+                title={unavailableReasons[key]}
+              >
+                N/A
+              </span>
+            ) : (
+              <strong>
+                {isRate ? percent(data?.[key]) : count(data?.[key])}
+              </strong>
+            )}
           </div>
         ))}
       </div>
@@ -237,10 +266,144 @@ export const articleSchema = z.object({
   body: z.string().trim().min(1).max(10000),
   sourceReference: z.string().trim().min(1).max(500),
 });
+const emptyArticle = () => ({
+  articleKey: "",
+  language: "en",
+  title: "",
+  body: "",
+  sourceReference: "",
+});
+type ArticleForm = ReturnType<typeof emptyArticle>;
+function ArticleFields({
+  form,
+  update,
+}: {
+  form: ArticleForm;
+  update: (key: keyof ArticleForm, value: string) => void;
+}) {
+  return (
+    <>
+      <div className="knowledge-field-row">
+        <label className="field">
+          Article key
+          <input
+            required
+            value={form.articleKey}
+            onChange={(e) => update("articleKey", e.target.value)}
+            pattern="[a-z0-9_]{2,80}"
+            maxLength={80}
+            placeholder="e.g. delivery_policy"
+          />
+        </label>
+        <Select
+          label="Language"
+          value={form.language}
+          onChange={(v) => update("language", v)}
+          options={[
+            ["en", "English"],
+            ["hi", "Hindi"],
+            ["hinglish", "Hinglish"],
+          ]}
+        />
+      </div>
+      <label className="field">
+        Title
+        <input
+          required
+          maxLength={200}
+          value={form.title}
+          onChange={(e) => update("title", e.target.value)}
+          placeholder="Article title"
+        />
+      </label>
+      <label className="field">
+        Content
+        <textarea
+          required
+          maxLength={10000}
+          rows={8}
+          value={form.body}
+          onChange={(e) => update("body", e.target.value)}
+          placeholder="Write the verified business information here"
+        />
+      </label>
+      <label className="field">
+        Source reference
+        <input
+          required
+          maxLength={500}
+          value={form.sourceReference}
+          onChange={(e) => update("sourceReference", e.target.value)}
+          placeholder="Where this information was confirmed"
+        />
+      </label>
+    </>
+  );
+}
 export function KnowledgePage() {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
   const [language, setLanguage] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [form, setForm] = useState(emptyArticle);
+  const [error, setError] = useState("");
+  const action = useAction(["/knowledge"]);
+  const createButton = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLFormElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!createOpen) return;
+    closeButton.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      createButton.current?.focus();
+    };
+  }, [createOpen]);
+  const update = (key: keyof ArticleForm, value: string) =>
+    setForm((f) => ({ ...f, [key]: value }));
+  async function create(event: FormEvent) {
+    event.preventDefault();
+    const parsed = articleSchema.safeParse(form);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0].message);
+      return;
+    }
+    setError("");
+    try {
+      await action.mutateAsync({
+        method: "POST",
+        path: "/knowledge",
+        body: parsed.data,
+      });
+      setCreateOpen(false);
+      setForm(emptyArticle());
+    } catch {
+      /* Preserve values and show the API error. */
+    }
+  }
+  const onDialogKey = (event: KeyboardEvent<HTMLFormElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setCreateOpen(false);
+    }
+    if (event.key !== "Tab" || !dialog.current) return;
+    const focusable = Array.from(
+      dialog.current.querySelectorAll<HTMLElement>(
+        "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])",
+      ),
+    ).filter((element) => element.getClientRects().length > 0);
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  };
   const list = useList<Row>("/knowledge", {
     page,
     pageSize: 25,
@@ -254,9 +417,14 @@ export function KnowledgePage() {
           <h1>Knowledge base</h1>
           <p>Only verified articles are eligible for grounded AI context.</p>
         </div>
-        <Link className="button primary" to="/knowledge/new">
+        <button
+          ref={createButton}
+          type="button"
+          className="button primary"
+          onClick={() => setCreateOpen(true)}
+        >
           Create article
-        </Link>
+        </button>
       </div>
       <div className="head-actions">
         <Select
@@ -329,6 +497,60 @@ export function KnowledgePage() {
           onPage={setPage}
         />
       </section>
+      {createOpen && (
+        <div
+          className="dialog-backdrop leads-dialog-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setCreateOpen(false);
+          }}
+        >
+          <form
+            ref={dialog}
+            className="panel feature-form leads-dialog knowledge-dialog knowledge-form"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-article-title"
+            onKeyDown={onDialogKey}
+            onSubmit={create}
+          >
+            <div className="leads-dialog-head">
+              <h2 id="create-article-title">Create article</h2>
+              <button
+                ref={closeButton}
+                type="button"
+                className="button"
+                aria-label="Close create article"
+                onClick={() => setCreateOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <p className="knowledge-form-note">
+              New articles start as drafts. Verify the saved article before it
+              can support AI responses.
+            </p>
+            <ArticleFields form={form} update={update} />
+            {error && (
+              <p role="alert" className="alert">
+                {error}
+              </p>
+            )}
+            <div className="head-actions knowledge-form-footer">
+              <button
+                type="button"
+                className="button"
+                onClick={() => setCreateOpen(false)}
+              >
+                Cancel
+              </button>
+              <button className="button primary" disabled={action.isPending}>
+                Save article
+              </button>
+            </div>
+            <Notice action={action} />
+          </form>
+        </div>
+      )}
     </>
   );
 }
@@ -338,13 +560,7 @@ export function KnowledgeEditor() {
   const navigate = useNavigate();
   const detail = useRecord<Row>(`/knowledge/${id}`, !creating);
   const action = useAction(["/knowledge", `/knowledge/${id}`]);
-  const [form, setForm] = useState({
-    articleKey: "",
-    language: "en",
-    title: "",
-    body: "",
-    sourceReference: "",
-  });
+  const [form, setForm] = useState(emptyArticle);
   const [loaded, setLoaded] = useState("");
   const [error, setError] = useState("");
   const a = detail.data;
@@ -393,85 +609,29 @@ export function KnowledgeEditor() {
       {!creating && <State query={detail}>{null}</State>}
       {(creating || a) && (
         <div className="part3-stack">
-          <form className="panel part3-form" onSubmit={save}>
-            <p>
-              Status: {creating ? "draft" : string(a?.status)} · Version:{" "}
-              {creating ? "new" : string(a?.version)} · Created:{" "}
-              {date(a?.created_at)} · Updated: {date(a?.updated_at)}
+          <form className="panel part3-form knowledge-form" onSubmit={save}>
+            <p className="knowledge-form-note">
+              {creating
+                ? "New articles start as drafts. Verify the saved article before it can support AI responses."
+                : "Saving a verified article returns it to draft. Verify the updated version before it can support AI responses."}
             </p>
-            <p>
-              Editing a verified article returns it to draft and clears
-              verification. Draft and archived articles cannot ground AI
-              responses.
-            </p>
-            <p>
-              <strong>Source:</strong>{" "}
-              {form.sourceReference ||
-                "Add a source reference before verification"}{" "}
-              · <strong>Verification:</strong>{" "}
-              {a?.status === "verified"
-                ? "Verified for AI grounding"
-                : "Not available for AI grounding"}
-            </p>
-            <label>
-              Article key
-              <input
-                required
-                value={form.articleKey}
-                onChange={(e) => update("articleKey", e.target.value)}
-                pattern="[a-z0-9_]{2,80}"
-                maxLength={80}
-              />
-            </label>
-            <Select
-              label="Language"
-              value={form.language}
-              onChange={(v) => update("language", v)}
-              options={[
-                ["en", "English"],
-                ["hi", "Hindi"],
-                ["hinglish", "Hinglish"],
-              ]}
-            />
-            <label>
-              Title
-              <input
-                required
-                maxLength={200}
-                value={form.title}
-                onChange={(e) => update("title", e.target.value)}
-              />
-            </label>
-            <label>
-              Content
-              <textarea
-                required
-                maxLength={10000}
-                rows={12}
-                value={form.body}
-                onChange={(e) => update("body", e.target.value)}
-              />
-            </label>
-            <label>
-              Source reference
-              <input
-                required
-                maxLength={500}
-                value={form.sourceReference}
-                onChange={(e) => update("sourceReference", e.target.value)}
-              />
-            </label>
+            <ArticleFields form={form} update={update} />
             {error && (
               <p role="alert" className="alert">
                 {error}
               </p>
             )}
-            <button
-              className="button primary"
-              disabled={action.isPending || a?.status === "archived"}
-            >
-              Save article
-            </button>
+            <div className="head-actions knowledge-form-footer">
+              <Link className="button" to="/knowledge">
+                Cancel
+              </Link>
+              <button
+                className="button primary"
+                disabled={action.isPending || a?.status === "archived"}
+              >
+                Save article
+              </button>
+            </div>
             <Notice action={action} />
           </form>
           {a && (
@@ -1002,214 +1162,287 @@ export function SettingsPage() {
           <p>Workspace and communication configuration</p>
         </div>
       </div>
-      <section className="panel">
-        <h2>Authenticated account</h2>
-        <p>
-          {staff?.displayName} · {staff?.role} · {staff?.userId}
-        </p>
-      </section>
-      <section className="panel">
-        <h2>Communication policy</h2>
-        <p>
-          Persisted dispatch defaults. All sending still requires the backend's
-          consent, opt-out, template, window, and reservation checks.
-        </p>
-        <p>
-          Contact days and hours use the business timezone. Cooldown spaces
-          proactive contact per customer; the customer cap limits rolling daily
-          reservations. Proactive and operational daily limits cap separate
-          reservation categories.
-        </p>
+      <div className="settings-page">
+        <section
+          className="panel settings-account"
+          aria-label="Authenticated account"
+        >
+          <span className="settings-avatar" aria-hidden="true">
+            {staff?.displayName?.trim().charAt(0).toUpperCase() || "?"}
+          </span>
+          <div className="settings-account-copy">
+            <h2>{staff?.displayName || "Workspace account"}</h2>
+            <p>Authenticated workspace account</p>
+          </div>
+          <span className="settings-role">
+            {staff?.role === "admin" ? "Administrator" : staff?.role || "Staff"}
+          </span>
+        </section>
         <State query={policy}>
           {draft && (
-            <form className="part3-form" onSubmit={save}>
-              <p>
-                Version {policy.data?.version} · Updated{" "}
-                {date(policy.data?.updated_at)}{" "}
-                {changed && (
-                  <strong className="unsaved-note">· Unsaved changes</strong>
-                )}
-              </p>
-              <label>
-                Business timezone
-                <input
-                  required
-                  value={draft.timezone}
-                  onChange={(e) => field("timezone", e.target.value)}
-                />
-                {fieldErrors.timezone && (
-                  <small role="alert">
-                    Use a valid IANA timezone, such as Asia/Kolkata.
-                  </small>
-                )}
-              </label>
-              <div>
-                <strong>Applicable contact days</strong>
-                <div className="part3-days">
-                  {[
-                    [1, "Mon"],
-                    [2, "Tue"],
-                    [3, "Wed"],
-                    [4, "Thu"],
-                    [5, "Fri"],
-                    [6, "Sat"],
-                    [7, "Sun"],
-                  ].map(([day, label]) => (
-                    <label key={day}>
-                      <input
-                        type="checkbox"
-                        checked={draft.contactDays.includes(Number(day))}
-                        onChange={(e) =>
-                          field(
-                            "contactDays",
-                            e.target.checked
-                              ? [...draft.contactDays, Number(day)].sort()
-                              : draft.contactDays.filter((n) => n !== day),
-                          )
-                        }
-                      />
-                      {label}
-                    </label>
-                  ))}
+            <form className="settings-form" onSubmit={save}>
+              <section className="panel settings-section settings-schedule">
+                <div className="settings-section-head">
+                  <Clock3 aria-hidden="true" size={20} />
+                  <div>
+                    <h2>Contact schedule</h2>
+                    <p>When proactive customer communication is permitted.</p>
+                  </div>
                 </div>
-                {fieldErrors.contactDays && (
-                  <small role="alert">Select at least one contact day.</small>
-                )}
-              </div>
-              <div className="part3-two">
                 <label>
-                  Contact start
+                  Business timezone
                   <input
                     required
-                    type="time"
-                    value={draft.contactStart}
-                    onChange={(e) => field("contactStart", e.target.value)}
+                    value={draft.timezone}
+                    onChange={(e) => field("timezone", e.target.value)}
                   />
-                </label>
-                {fieldErrors.contactStart && (
-                  <small role="alert">Enter a valid start time.</small>
-                )}
-                <label>
-                  Contact end
-                  <input
-                    required
-                    type="time"
-                    value={draft.contactEnd}
-                    onChange={(e) => field("contactEnd", e.target.value)}
-                  />
-                </label>
-                {fieldErrors.contactEnd && (
-                  <small role="alert">End time must follow start time.</small>
-                )}
-              </div>
-              {[
-                [
-                  "proactiveCooldownHours",
-                  "Proactive cooldown (hours)",
-                  0,
-                  720,
-                ],
-                [
-                  "proactiveCustomerDailyCap",
-                  "Customer reservations per rolling day",
-                  1,
-                  100,
-                ],
-                [
-                  "proactiveDailyCap",
-                  "Daily proactive reservation limit",
-                  1,
-                  1000000,
-                ],
-                [
-                  "operationalDailyCap",
-                  "Daily operational reservation limit",
-                  1,
-                  1000000,
-                ],
-              ].map(([key, label, min, max]) => (
-                <label key={String(key)}>
-                  {label}
-                  <input
-                    required
-                    type="number"
-                    min={Number(min)}
-                    max={Number(max)}
-                    step="1"
-                    value={String(draft[key as keyof PolicyDraft])}
-                    onChange={(e) =>
-                      field(key as keyof PolicyDraft, e.target.value)
-                    }
-                  />
-                  {fieldErrors[String(key)] && (
+                  {fieldErrors.timezone && (
                     <small role="alert">
-                      Enter a whole number from {min} to {max}.
+                      Use a valid IANA timezone, such as Asia/Kolkata.
                     </small>
                   )}
                 </label>
-              ))}
-              {error && (
-                <p className="alert" role="alert">
-                  {error}
-                </p>
-              )}
-              <Notice action={action} />
-              <div className="head-actions">
-                <button
-                  className="button primary"
-                  disabled={!changed || action.isPending}
-                >
-                  Save policy
-                </button>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={!changed || action.isPending}
-                  onClick={() => {
-                    setDraft(original || null);
-                    setError("");
-                  }}
-                >
-                  Discard changes
-                </button>
+                <fieldset className="settings-days">
+                  <legend>Applicable contact days</legend>
+                  <div className="settings-day-list">
+                    {[
+                      [1, "Mon"],
+                      [2, "Tue"],
+                      [3, "Wed"],
+                      [4, "Thu"],
+                      [5, "Fri"],
+                      [6, "Sat"],
+                      [7, "Sun"],
+                    ].map(([day, label]) => (
+                      <label key={day} className="settings-day-chip">
+                        <input
+                          type="checkbox"
+                          checked={draft.contactDays.includes(Number(day))}
+                          onChange={(e) =>
+                            field(
+                              "contactDays",
+                              e.target.checked
+                                ? [...draft.contactDays, Number(day)].sort()
+                                : draft.contactDays.filter((n) => n !== day),
+                            )
+                          }
+                        />
+                        <span>{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                  {fieldErrors.contactDays && (
+                    <small role="alert">Select at least one contact day.</small>
+                  )}
+                </fieldset>
+                <div className="settings-time-row">
+                  <label>
+                    Contact start
+                    <input
+                      required
+                      type="time"
+                      value={draft.contactStart}
+                      onChange={(e) => field("contactStart", e.target.value)}
+                    />
+                  </label>
+                  {fieldErrors.contactStart && (
+                    <small role="alert">Enter a valid start time.</small>
+                  )}
+                  <label>
+                    Contact end
+                    <input
+                      required
+                      type="time"
+                      value={draft.contactEnd}
+                      onChange={(e) => field("contactEnd", e.target.value)}
+                    />
+                  </label>
+                  {fieldErrors.contactEnd && (
+                    <small role="alert">End time must follow start time.</small>
+                  )}
+                </div>
+              </section>
+              <div className="settings-policy-grid">
+                <section className="panel settings-section">
+                  <div className="settings-section-head">
+                    <ShieldCheck aria-hidden="true" size={20} />
+                    <div>
+                      <h2>Customer protection</h2>
+                    </div>
+                  </div>
+                  {[
+                    [
+                      "proactiveCooldownHours",
+                      "Proactive cooldown",
+                      0,
+                      720,
+                      "hours",
+                      "Minimum time between proactive contacts.",
+                    ],
+                    [
+                      "proactiveCustomerDailyCap",
+                      "Customer reservation cap",
+                      1,
+                      100,
+                      "per rolling day",
+                      "Limits repeated proactive outreach.",
+                    ],
+                  ].map(([key, label, min, max, unit, description]) => (
+                    <label key={String(key)}>
+                      {label}
+                      <span className="settings-number">
+                        <input
+                          required
+                          type="number"
+                          min={Number(min)}
+                          max={Number(max)}
+                          step="1"
+                          value={String(draft[key as keyof PolicyDraft])}
+                          onChange={(e) =>
+                            field(key as keyof PolicyDraft, e.target.value)
+                          }
+                        />
+                        <span>{unit}</span>
+                      </span>
+                      <small>{description}</small>
+                      {fieldErrors[String(key)] && (
+                        <small role="alert">
+                          Enter a whole number from {min} to {max}.
+                        </small>
+                      )}
+                    </label>
+                  ))}
+                </section>
+                <section className="panel settings-section">
+                  <div className="settings-section-head">
+                    <Gauge aria-hidden="true" size={20} />
+                    <div>
+                      <h2>Daily reservation limits</h2>
+                    </div>
+                  </div>
+                  {[
+                    [
+                      "proactiveDailyCap",
+                      "Proactive reservations",
+                      1,
+                      1000000,
+                      "/ day",
+                      "Daily proactive reservation ceiling.",
+                    ],
+                    [
+                      "operationalDailyCap",
+                      "Operational reservations",
+                      1,
+                      1000000,
+                      "/ day",
+                      "Separate operational reservation ceiling.",
+                    ],
+                  ].map(([key, label, min, max, unit, description]) => (
+                    <label key={String(key)}>
+                      {label}
+                      <span className="settings-number">
+                        <input
+                          required
+                          type="number"
+                          min={Number(min)}
+                          max={Number(max)}
+                          step="1"
+                          value={String(draft[key as keyof PolicyDraft])}
+                          onChange={(e) =>
+                            field(key as keyof PolicyDraft, e.target.value)
+                          }
+                        />
+                        <span>{unit}</span>
+                      </span>
+                      <small>{description}</small>
+                      {fieldErrors[String(key)] && (
+                        <small role="alert">
+                          Enter a whole number from {min} to {max}.
+                        </small>
+                      )}
+                    </label>
+                  ))}
+                </section>
               </div>
-              {conflict && (
-                <div className="alert" role="alert">
-                  <p>
-                    A newer policy version exists. Your draft was not saved.
-                    Refresh the policy, review its values, then reapply your
-                    changes.
+              <section className="panel settings-footer">
+                <p>
+                  Policy version {policy.data?.version} · Last updated{" "}
+                  {date(policy.data?.updated_at)}{" "}
+                  {changed && (
+                    <strong className="unsaved-note">· Unsaved changes</strong>
+                  )}
+                </p>
+                {error && (
+                  <p className="alert" role="alert">
+                    {error}
                   </p>
+                )}
+                <Notice action={action} />
+                <div className="head-actions settings-actions">
                   <button
                     type="button"
                     className="button"
-                    onClick={async () => {
-                      const current = await policy.refetch();
-                      if (current.data) {
-                        setDraft(policyDraft(current.data));
-                        setLoadedVersion(current.data.version);
-                        setConflict(false);
-                        setError("");
-                      }
+                    disabled={!changed || action.isPending}
+                    onClick={() => {
+                      setDraft(original || null);
+                      setError("");
                     }}
                   >
-                    Refresh and review current policy
+                    Discard changes
+                  </button>
+                  <button
+                    className="button primary"
+                    disabled={!changed || action.isPending}
+                  >
+                    Save policy
                   </button>
                 </div>
-              )}
+                {conflict && (
+                  <div className="alert" role="alert">
+                    <p>
+                      A newer policy version exists. Your draft was not saved.
+                      Refresh the policy, review its values, then reapply your
+                      changes.
+                    </p>
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={async () => {
+                        const current = await policy.refetch();
+                        if (current.data) {
+                          setDraft(policyDraft(current.data));
+                          setLoadedVersion(current.data.version);
+                          setConflict(false);
+                          setError("");
+                        }
+                      }}
+                    >
+                      Refresh and review current policy
+                    </button>
+                  </div>
+                )}
+              </section>
             </form>
           )}
         </State>
-      </section>
-      <section className="panel">
-        <h2>Automation and recurring campaigns</h2>
-        <p>
-          Automation rollout flags and credentials are deployment settings and
-          are unavailable here. Recurring campaign schedules and limits can be
-          managed on their individual records.
-        </p>
-        <Link to="/recurring-campaigns">Manage recurring campaigns</Link>
-      </section>
+        <section className="panel settings-automation">
+          <div className="settings-section-head">
+            <CalendarClock aria-hidden="true" size={20} />
+            <div>
+              <h2>Automation and recurring campaigns</h2>
+              <p>
+                Manage recurring schedules and limits on each campaign.
+                Automation credentials and rollout controls are set during
+                deployment.
+              </p>
+            </div>
+          </div>
+          <Link className="button" to="/recurring-campaigns">
+            Manage recurring campaigns{" "}
+            <ArrowUpRight size={15} aria-hidden="true" />
+          </Link>
+        </section>
+      </div>
     </>
   );
 }

@@ -555,3 +555,27 @@ Implemented explicit recipient message shaping and frontend validation, campaign
 - Compact responsive Follow-ups filters now use the existing paged customer, lead, and staff combobox popovers. Customer selection still scopes lead options. The schedule form moved into a header-opened, keyboard-managed modal with separate form values, close and Cancel actions. Successful creation closes the modal and invalidates the follow-up list; failed creation retains values and displays the error. Existing task records, execution evidence, actions, timezone conversion, and API contracts remain unchanged.
 - Verification: frontend typecheck, lint, all 46 tests in 14 files, production build, and git diff --check passed. Authenticated browser interaction was not verified. No backend or other screen was changed by this task.
 
+## Analytics unavailable metrics investigation (2026-12-18)
+
+- Human latency remains unavailable: accepted manual replies have timestamps, but no dependable source inbound message link for the documented response interval. Follow-up dispatch attempts remain unavailable: jobs retain cumulative attempt counts, but no individual attempt timestamps for the selected period. Neither null establishes zero attempts. The analytics SQL and API definitions were left unchanged.
+- The two Analytics cards now show a smaller muted `N/A` with an accessible explanation. Other metrics, periods, scope, and layout remain unchanged. No hosted records were modified.
+- Verification: frontend typecheck, lint, 46 tests, and build passed; backend typecheck, lint, 206 tests, and build passed. `git diff --check` passed. No hosted row verification or embedded database test was performed because no database behavior changed.
+
+## Knowledge article creation UI (2026-12-18)
+
+- The Knowledge base Create article action opens a centered, keyboard-managed dialog using the existing Leads/Follow-ups backdrop and focus pattern. The direct `/knowledge/new` route remains available. Create and edit forms share styled article fields, with a responsive key/language row, resizable content area, concise draft guidance, and right-aligned actions. Successful creation closes the dialog and invalidates the article list; failed creation retains entered values.
+- Verification: frontend typecheck, lint, 46 tests in 14 files, and production build passed. No backend, API, permission, verification, or AI grounding changes were made. Authenticated browser interaction was not verified.
+## Campaign creation dialogs (2026-12-18)
+
+- Campaign and recurring campaign list actions now open their existing creation forms in centered, wide dialogs. The direct creation routes remain available. Dialogs have backdrop dismissal, close and Cancel controls, Escape and focus handling, viewport-bound scrolling, and fixed action footers. Successful creation closes the dialog and uses the existing campaign query invalidation; failed creation retains form values. No list, detail, API, scheduling, or eligibility changes were made.
+- Verification: frontend typecheck, lint, all 46 tests in 14 files, production build, and `git diff --check` passed. Authenticated browser interaction was not verified.
+
+## Settings page visual redesign (2026-12-18)
+
+- Reworked the authenticated account card, contact schedule, customer protection, daily reservation limits, policy footer, and recurring campaign navigation using Settings-scoped styling. Kept the existing policy draft, validation, authorization-dependent data, versioned PUT, and conflict refresh path. No backend or API change.
+- Verification: frontend typecheck, lint, 46 tests in 14 files, production build, and `git diff --check` passed. Authenticated browser visual review was not performed.
+
+## Customer detail visual redesign (2026-12-18)
+
+- Rebuilt `/customers/:id` with a profile header, responsive two-column cards, structured profile and effective contact schedule, day chips, grouped segment controls, concise history rows, and empty states. Existing customer, consent, restriction, preference, segment, lead, follow-up, memory, activity, and message requests and mutations remain in place. No backend or database change.
+- Verification: frontend typecheck, lint, 46 tests in 14 files, production build, and `git diff --check` passed. Authenticated browser visual review was not performed.

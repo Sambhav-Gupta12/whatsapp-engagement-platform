@@ -3,7 +3,13 @@ import { parseRecipientPage } from "./campaign-recipient-contract";
 import { TemplatePreview } from "./template-preview";
 import { campaignEntityLabel, campaignEntityNames } from "./campaign-lookup";
 import { useEvidenceScope } from "./evidence-scope";
-import { useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { apiGet } from "./api";
@@ -278,11 +284,48 @@ function TemplatePicker({
 function CampaignForm({
   campaign,
   recurring = false,
+  onClose,
 }: {
   campaign?: Campaign;
   recurring?: boolean;
+  onClose?: () => void;
 }) {
   const navigate = useNavigate();
+  const dialog = useRef<HTMLFormElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!onClose) return;
+    closeButton.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [onClose]);
+  const onDialogKey = (event: KeyboardEvent<HTMLFormElement>) => {
+    if (event.key === "Escape") {
+      if ((event.target as HTMLElement).closest(".entity-selector-menu"))
+        return;
+      event.preventDefault();
+      onClose?.();
+    }
+    if (event.key !== "Tab" || !dialog.current) return;
+    const focusable = Array.from(
+      dialog.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((element) => element.getClientRects().length > 0);
+    if (event.shiftKey && document.activeElement === focusable[0]) {
+      event.preventDefault();
+      focusable[focusable.length - 1]?.focus();
+    } else if (
+      !event.shiftKey &&
+      document.activeElement === focusable[focusable.length - 1]
+    ) {
+      event.preventDefault();
+      focusable[0]?.focus();
+    }
+  };
   const [name, setName] = useState(campaign?.name || "");
   const [segment, setSegment] = useState(campaign?.segment_id || "");
   const [template, setTemplate] = useState(campaign?.template_id || "");
@@ -357,120 +400,171 @@ function CampaignForm({
       },
       {
         onSuccess: (data) =>
-          navigate(
-            recurring
-              ? `/recurring-campaigns/${campaign?.id || data.id}`
-              : `/campaigns/${campaign?.id || data.id}`,
-          ),
+          onClose
+            ? onClose()
+            : navigate(
+                recurring
+                  ? `/recurring-campaigns/${campaign?.id || data.id}`
+                  : `/campaigns/${campaign?.id || data.id}`,
+              ),
       },
     );
   };
   return (
-    <form className="panel feature-form" onSubmit={submit}>
-      <h2>
-        {campaign ? "Edit" : "Create"}{" "}
-        {recurring ? "recurring campaign" : "campaign"}
-      </h2>
-      <Field label="Campaign name" value={name} onChange={setName} required />
-      <State query={segments}>
-        <Select
-          label="Audience segment"
-          value={segment}
-          onChange={setSegment}
-          options={[
-            ["", "Choose segment"],
-            ...(segments.data?.segments
-              .filter((s) => s.status === "active")
-              .map((s) => [String(s.id), String(s.name)] as [string, string]) ||
-              []),
-          ]}
+    <form
+      ref={dialog}
+      className={`panel feature-form campaign-form${onClose ? " campaign-dialog" : ""}`}
+      role={onClose ? "dialog" : undefined}
+      aria-modal={onClose ? "true" : undefined}
+      aria-labelledby={onClose ? "campaign-create-title" : undefined}
+      onKeyDown={onClose ? onDialogKey : undefined}
+      onSubmit={submit}
+    >
+      <div className="leads-dialog-head campaign-dialog-head">
+        <h2 id={onClose ? "campaign-create-title" : undefined}>
+          {campaign ? "Edit" : "Create"}{" "}
+          {recurring ? "recurring campaign" : "campaign"}
+        </h2>
+        {onClose && (
+          <button
+            ref={closeButton}
+            type="button"
+            className="button"
+            aria-label="Close create campaign"
+            onClick={onClose}
+          >
+            ×
+          </button>
+        )}
+      </div>
+      <div className="campaign-form-body">
+        <div className="campaign-field-row">
+          <Field
+            label="Campaign name"
+            value={name}
+            onChange={setName}
+            required
+          />
+          <State query={segments}>
+            <Select
+              label="Audience segment"
+              value={segment}
+              onChange={setSegment}
+              options={[
+                ["", "Choose segment"],
+                ...(segments.data?.segments
+                  .filter((s) => s.status === "active")
+                  .map(
+                    (s) => [String(s.id), String(s.name)] as [string, string],
+                  ) || []),
+              ]}
+            />
+          </State>
+        </div>
+        <TemplatePicker
+          value={template}
+          onChange={(v) => {
+            setTemplate(v);
+            setMap({});
+          }}
+          map={map}
+          onMap={setMap}
         />
-      </State>
-      <TemplatePicker
-        value={template}
-        onChange={(v) => {
-          setTemplate(v);
-          setMap({});
-        }}
-        map={map}
-        onMap={setMap}
-      />
-      <Field
-        label="Relevance topic (optional)"
-        value={topic}
-        onChange={setTopic}
-      />
-      {recurring && (
-        <>
-          <Field
-            label="Daily time"
-            value={dailyTime}
-            onChange={setDailyTime}
-            type="time"
-            required
-          />
-          <Field
-            label="IANA timezone"
-            value={timezone}
-            onChange={setTimezone}
-            required
-          />
-          <Field
-            label="Daily recipient ceiling"
-            value={target}
-            onChange={setTarget}
-            type="number"
-            required
-            min="1"
-          />
-          <Field
-            label="Start date (optional)"
-            value={startDate}
-            onChange={setStartDate}
-            type="date"
-          />
-          <Field
-            label="End date (optional)"
-            value={endDate}
-            onChange={setEndDate}
-            type="date"
-          />
-          {startDate && endDate && endDate < startDate && (
-            <p className="alert" role="alert">
-              End date must follow start date.
+        <Field
+          label="Relevance topic (optional)"
+          value={topic}
+          onChange={setTopic}
+        />
+        {recurring && (
+          <>
+            <div className="campaign-field-row">
+              <Field
+                label="Daily time"
+                value={dailyTime}
+                onChange={setDailyTime}
+                type="time"
+                required
+              />
+              <Field
+                label="IANA timezone"
+                value={timezone}
+                onChange={setTimezone}
+                required
+              />
+            </div>
+            <Field
+              label="Daily recipient ceiling"
+              value={target}
+              onChange={setTarget}
+              type="number"
+              required
+              min="1"
+            />
+            <div className="campaign-field-row">
+              <Field
+                label="Start date (optional)"
+                value={startDate}
+                onChange={setStartDate}
+                type="date"
+              />
+              <Field
+                label="End date (optional)"
+                value={endDate}
+                onChange={setEndDate}
+                type="date"
+              />
+            </div>
+            {startDate && endDate && endDate < startDate && (
+              <p className="alert" role="alert">
+                End date must follow start date.
+              </p>
+            )}
+            <p>
+              Configured target is a ceiling. Eligibility, capacity, accepted
+              sends, and delivery are separate outcomes.
             </p>
-          )}
-          <p>
-            Configured target is a ceiling. Eligibility, capacity, accepted
-            sends, and delivery are separate outcomes.
+          </>
+        )}
+        {template && !templateReady && (
+          <p className="alert">
+            Select an approved marketing template and map every required body
+            parameter.
           </p>
-        </>
-      )}
-      <button
-        className="button primary"
-        disabled={
-          action.isPending ||
-          !name.trim() ||
-          !uuid.test(segment) ||
-          !uuid.test(template) ||
-          !templateReady ||
-          (recurring && !!endDate && !!startDate && endDate < startDate)
-        }
-      >
-        {recurring ? "Save configuration" : "Save draft"}
-      </button>
-      {template && !templateReady && (
-        <p className="alert">
-          Select an approved marketing template and map every required body
-          parameter.
-        </p>
-      )}
-      <Notice action={action} />
+        )}
+        <Notice action={action} />
+      </div>
+      <div className="campaign-form-footer">
+        {onClose && (
+          <button type="button" className="button" onClick={onClose}>
+            Cancel
+          </button>
+        )}
+        <button
+          className="button primary"
+          disabled={
+            action.isPending ||
+            !name.trim() ||
+            !uuid.test(segment) ||
+            !uuid.test(template) ||
+            !templateReady ||
+            (recurring && !!endDate && !!startDate && endDate < startDate)
+          }
+        >
+          {recurring ? "Save configuration" : "Save draft"}
+        </button>
+      </div>
     </form>
   );
 }
 export function CampaignsPage() {
   const [page, setPage] = useState(1);
+  const [createOpen, setCreateOpen] = useState(false);
+  const createButton = useRef<HTMLButtonElement>(null);
+  const openedOnce = useRef(false);
+  useEffect(() => {
+    if (createOpen) openedOnce.current = true;
+    else if (openedOnce.current) createButton.current?.focus();
+  }, [createOpen]);
   const { scope, setScope, ready: scopeReady } = useEvidenceScope();
   const list = useList<Campaign>("/campaigns", { page, pageSize: 25 });
   const segments = useRecord<{ segments: Row[] }>("/segments");
@@ -505,9 +599,14 @@ export function CampaignsPage() {
         title="Campaigns"
         description="Approved template outreach and actual dispatch outcomes"
         action={
-          <Link className="button primary" to="/campaigns/new">
+          <button
+            ref={createButton}
+            type="button"
+            className="button primary"
+            onClick={() => setCreateOpen(true)}
+          >
             Create campaign
-          </Link>
+          </button>
         }
       />
       <section className="panel">
@@ -592,6 +691,16 @@ export function CampaignsPage() {
           onPage={setPage}
         />
       </section>
+      {createOpen && (
+        <div
+          className="dialog-backdrop leads-dialog-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setCreateOpen(false);
+          }}
+        >
+          <CampaignForm onClose={() => setCreateOpen(false)} />
+        </div>
+      )}
     </>
   );
 }
@@ -923,6 +1032,13 @@ export function CampaignPage() {
 }
 export function RecurringPage() {
   const [page, setPage] = useState(1);
+  const [createOpen, setCreateOpen] = useState(false);
+  const createButton = useRef<HTMLButtonElement>(null);
+  const openedOnce = useRef(false);
+  useEffect(() => {
+    if (createOpen) openedOnce.current = true;
+    else if (openedOnce.current) createButton.current?.focus();
+  }, [createOpen]);
   const list = useList<Campaign>("/campaigns/recurring", {
     page,
     pageSize: 25,
@@ -933,9 +1049,14 @@ export function RecurringPage() {
         title="Recurring campaigns"
         description="Daily configuration; worker execution remains authoritative"
         action={
-          <Link className="button primary" to="/recurring-campaigns/new">
+          <button
+            ref={createButton}
+            type="button"
+            className="button primary"
+            onClick={() => setCreateOpen(true)}
+          >
             New recurrence
-          </Link>
+          </button>
         }
       />
       <section className="panel">
@@ -987,6 +1108,16 @@ export function RecurringPage() {
           onPage={setPage}
         />
       </section>
+      {createOpen && (
+        <div
+          className="dialog-backdrop leads-dialog-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setCreateOpen(false);
+          }}
+        >
+          <CampaignForm recurring onClose={() => setCreateOpen(false)} />
+        </div>
+      )}
     </>
   );
 }
