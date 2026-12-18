@@ -1,5 +1,10 @@
 # Project progress
 
+## Phase 11C frontend Vercel preparation (2026-12-18)
+
+- Added a Vercel SPA rewrite for direct navigation and refreshes with the existing BrowserRouter. The API client appends `/api/v1` to the configured origin, so `VITE_API_BASE_URL` should be the API origin without that suffix. Supabase URL and publishable key are read by the existing auth client. No UI, auth, backend, or database files changed.
+- Verification: all three required variables were present in `frontend/.env` and their configured values were found in the production JavaScript bundles without printing them. The configured API base has no `/api/v1` suffix, matching the client path construction. `npm run build` passed (TypeScript and Vite), and `git diff --check` passed. No deployed route test was run. No deploy, commit, or push.
+
 ## Segments form layout refinement (2026-12-18)
 
 - Scoped the Segments grid and form layout to top-align the cards, size form rows to their content, use 18px field spacing, and place a 42px Save segment button at the bottom right. The segment list markup, theme, and form behavior are unchanged.
