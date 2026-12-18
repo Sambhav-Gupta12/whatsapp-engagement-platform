@@ -1,5 +1,12 @@
 # Project progress
 
+## Phase 11 completion and Phase 12A documentation (2026-12-18)
+
+- Phase 11 completed for restricted recruiter demonstration scope. Hosted migration ledger matched all 25 repository migrations. Hosted authentication, CORS, SPA routing and database retrieval were verified. Restricted live WhatsApp inbound/outbound messaging, autonomous AI replies with high purchase intent classification and lead generation, and one-time/recurring campaign delivery were verified manually.
+- Phase 11A automated local checks passed: backend typecheck, lint, formatting, 206 tests and build; frontend typecheck, lint, formatting, 46 tests and build; all 15 embedded PostgreSQL test runners. Manual hosted results are separate evidence.
+- Phase 12A root README was rewritten against source, migrations, tests, example environment files and deployment documentation. Live automated follow-up delivery remains pending Meta utility-template approval. AI naturalness/personalization/diversity, minor frontend improvements, production-scale load testing and commercial infrastructure readiness remain open. The free-tier deployment is restricted to personal demonstration.
+- Documentation only; no application code, database records, deployment configuration, environment variables, commit or push. `git diff --check` passed.
+
 ## Phase 11C frontend Vercel preparation (2026-12-18)
 
 - Added a Vercel SPA rewrite for direct navigation and refreshes with the existing BrowserRouter. The API client appends `/api/v1` to the configured origin, so `VITE_API_BASE_URL` should be the API origin without that suffix. Supabase URL and publishable key are read by the existing auth client. No UI, auth, backend, or database files changed.

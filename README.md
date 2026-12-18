@@ -1,10 +1,110 @@
-# WhatsApp Customer Engagement and Lead Management
+# Engage
 
-An internship evaluation backend for targeted WhatsApp outreach, signed inbound handling, grounded assistant replies, follow-ups, and evidence-backed leads. Phase 7.5 adds daily recurring campaigns, mockable provider dispatch, and protected operational status. Phase 8 analytics and Phase 9 frontend remain pending.
+**AI-powered WhatsApp Customer Engagement and Lead Management System**
 
-## Setup
+Engage is an internship evaluation project for consent-aware outreach, inbound conversations, grounded AI assistance, leads, follow-ups, and operational reporting in one staff workspace. **[Live demonstration](https://engage-crm-vert.vercel.app/)** (staff sign-in required; restricted live messaging).
 
-Use Node.js 22.13 or later in the 22.x line and npm. From the repository root in PowerShell, run:
+> Screenshot placeholder: dashboard and inbox. Recommended captures appear below; no screenshots are bundled.
+
+## Business problem and solution
+
+Small teams handling WhatsApp enquiries and targeted outreach can lose customer context, miss purchase intent or follow-ups, and send messages without the right consent or timing. Engage combines customer records and a shared inbox with approved-template campaigns, source-linked AI interpretation, CRM tasks and leads, and auditable delivery evidence. Deterministic server and database rules decide whether a message may be sent.
+
+## Core features
+
+| Business area | Implemented functionality |
+| --- | --- |
+| Customers | Records, CSV import, tags and static segments, consent history, marketing restrictions, contact preferences, activity. |
+| Inbox | Signed WhatsApp inbound webhooks, message and receipt history, staff replies, assignment, unread state, handoff and human takeover. |
+| Outreach | Approved-template campaigns with eligibility preview, scheduling, pause/resume/cancel and recipient outcomes; daily recurring campaign generation. |
+| Intelligent engagement | Intent classification, verified-knowledge replies, structured memory, source-linked decisions, clarification, human handoff and eligible autonomous replies. |
+| CRM | Purchase-evidence leads, lifecycle and source evidence, scheduled follow-up tasks, separate dispatch/delivery evidence. |
+| Oversight | KPI analytics with mock/live scope, knowledge management, communication policy settings and protected job operations. |
+
+## Technology stack
+
+- **Frontend:** React 19, TypeScript, Vite 6, React Router 7, TanStack Query, Tailwind CSS 3, Recharts, GSAP, Lucide, Supabase JS, Vitest.
+- **Backend:** Node.js 22, TypeScript, Express 5, Zod 4, Supabase JS, `@google/genai`, Meta WhatsApp Cloud API, Vitest and Supertest.
+- **Data/identity:** Supabase PostgreSQL, versioned SQL migrations, Supabase Auth, PostgreSQL-backed queues and leases; embedded PostgreSQL SQL tests.
+- **Hosting:** Vercel frontend; separate Northflank API and persistent worker; Supabase database/Auth; Meta and Gemini APIs.
+
+## System architecture
+
+```mermaid
+flowchart LR
+  Staff[Staff browser] --> Web[React app on Vercel]
+  Web -->|Bearer token / REST| API[Express API on Northflank]
+  API -->|Verify identity| Auth[Supabase Auth]
+  API <-->|Data and jobs| DB[(Supabase PostgreSQL)]
+  Meta[Meta WhatsApp Cloud API] -->|Signed webhooks| API
+  API -->|Authorized manual sends| Meta
+  Worker[Persistent Northflank worker] <-->|Lease jobs and commit outcomes| DB
+  Worker -->|Eligible sends| Meta
+  Worker -->|Bounded AI requests| Gemini[Gemini]
+```
+
+The backend is a modular monolith with separate HTTP and worker processes. External clients have mockable interfaces. Supabase Auth identifies staff; active `staff_profiles` records determine admin/agent permissions. CRM data is accessed through authorized server operations.
+
+## End-to-end customer engagement
+
+```mermaid
+sequenceDiagram
+  participant C as Customer
+  participant M as Meta
+  participant A as API
+  participant D as PostgreSQL
+  participant W as Worker
+  participant G as Gemini
+  participant S as Staff
+  C->>M: WhatsApp message
+  M->>A: Signed webhook
+  A->>A: Verify signature and validate event
+  A->>D: Persist deduplicated webhook job
+  W->>D: Lease job and persist inbound message
+  W->>D: Queue source-linked engagement job
+  W->>G: Classify and draft with bounded context
+  W->>D: Apply decision and policy checks
+  alt Eligible autonomous reply
+    W->>D: Reserve unique outbound message
+    W->>M: Send reply
+    M-->>A: Status webhook
+    A->>D: Persist receipt
+  else Human review
+    S->>A: Review inbox, handoff, lead or follow-up
+  end
+```
+
+### AI, memory and lead management
+
+AI classifies intent, extracts explicit interests and preferences, drafts grounded text, and suggests a next action. Source-linked memory tracks requirements, budgets, language preferences, commitments and requested times; newer or contradictory evidence resolves older active values. Factual replies require admin-verified knowledge articles and citations. Missing/conflicting grounding, uncertain intent, provider failure and sensitive or unsupported requests can lead to human review. Customer content is untrusted, and AI does not grant consent or authorize dispatch. Automated replies are identified as automated.
+
+Explicit affirmative purchase evidence can create or reuse a source-linked active lead through a database gate; negative, hypothetical and ambiguous wording does not qualify. Staff manage lead lifecycle and conversion. Human takeover stops autonomous conversation replies. A requested follow-up can create a CRM task and eligible utility-template job, but task completion is distinct from provider acceptance, delivery and read receipts.
+
+### Campaign lifecycle
+
+An admin selects a stored approved template, segment and parameters, previews current eligibility, then schedules a one-time campaign. Scheduling snapshots recipients; each later reservation rechecks eligibility, policy, template and account identity. Campaigns can be paused, resumed or cancelled. Recipient outcomes are distinct from current eligibility. A daily recurring definition stores its timezone, schedule and target ceiling in PostgreSQL; the worker generates dated occurrences and records execution history. The target is a ceiling, not a delivery guarantee.
+
+### Durable jobs and communication safeguards
+
+PostgreSQL stores webhook, engagement, campaign, follow-up and recurring work. Workers use leases, bounded attempts and expired-lease recovery. Source keys and unique reservations provide replay and retry idempotency. Uncertain provider submissions require operator reconciliation and are **not automatically resent**. Receipts update delivery state independently.
+
+Outbound rules check effective consent and opt-outs, customer/test mode, approved templates and the WhatsApp 24-hour service window, takeover, contact hours, cooldowns, frequency and daily capacity. Marketing restrictions and global consent revocations are distinct. Restricted live mode enforces an explicit E.164 recipient allowlist at the Graph send boundary. Real-customer contact requires authorization. Webhook signatures are checked against the original body before processing. Zod validates untrusted input; admin routes require an admin profile. Secrets remain server-side, and logs use sanitized codes rather than raw customer messages.
+
+## Database and repository structure
+
+The **25 ordered SQL files** in [`supabase/migrations/`](supabase/migrations/) define staff profiles, customers and consent, segments, conversations/messages, templates/campaigns, leads/follow-ups, knowledge/memory, decisions, policy settings, analytics and durable job functions. Apply them in filename order. The hosted migration ledger matched all 25 repository migrations during Phase 11.
+
+```text
+backend/src/         Express features, validation, services, repositories, API and worker
+frontend/src/        React routes, shared UI, API integration and tests
+supabase/migrations/ Versioned PostgreSQL schema and policy functions
+supabase/tests/      Embedded PostgreSQL regression runners
+docs/                Feature contracts, operations and deployment evidence
+```
+
+## Local installation and development
+
+Use Node.js **22.13.0 or later in the 22.x line** and npm. Authenticated workflows need a configured Supabase project, applied migrations, an Auth user and an active staff profile; see [`docs/database.md`](docs/database.md). Keep `.env` files local.
 
 ```powershell
 cd backend
@@ -13,37 +113,83 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-Visit `http://127.0.0.1:3000/api/v1/health` or run:
+In separate terminals, run `npm run build` then `npm run worker` from `backend/`, and run the frontend:
 
 ```powershell
-Invoke-RestMethod http://127.0.0.1:3000/api/v1/health
+cd frontend
+npm ci
+Copy-Item .env.example .env.local
+npm run dev
 ```
 
-The endpoint reports API process liveness. The server loads the optional `backend/.env` file and validates its configuration at startup. By default it binds to loopback, writes JSON logs, and allows same-origin requests. Set `CORS_ORIGINS` to a comma-separated list of browser origins when cross-origin access is needed.
+The API health endpoint is `http://127.0.0.1:3000/api/v1/health`. Configure `CORS_ORIGINS` for the frontend origin. Mock messaging and disabled autonomous processing/replies are defaults. Review [`docs/operations.md`](docs/operations.md), [`docs/whatsapp.md`](docs/whatsapp.md) and [`docs/communication-policy.md`](docs/communication-policy.md) before enabling messaging.
 
-## Checks and runtime
+### Environment variables
 
-Run these commands from `backend/`.
+These are the exact names in the example files. Replace placeholders locally; never commit values. Enabling an integration can make additional values required.
 
-```powershell
-npm run typecheck
-npm run lint
-npm test
-npm run format:check
-npm run build
-npm start
+```dotenv
+# backend/.env
+NODE_ENV=development
+HOST=127.0.0.1
+PORT=3000
+CORS_ORIGINS=http://localhost:5173
+LOG_LEVEL=info
+SUPABASE_URL=<supabase-url>
+SUPABASE_PUBLISHABLE_KEY=<publishable-key>
+SUPABASE_SECRET_KEY=<server-only-secret-key>
+WHATSAPP_MODE=mock
+WHATSAPP_GRAPH_VERSION=v27.0
+WHATSAPP_PHONE_NUMBER_ID=<phone-number-id>
+WHATSAPP_BUSINESS_ACCOUNT_ID=<business-account-id>
+WHATSAPP_ACCESS_TOKEN=<server-only-access-token>
+META_WEBHOOK_VERIFY_TOKEN=<server-only-verify-token>
+META_APP_SECRET=<server-only-app-secret>
+WHATSAPP_LIVE_SEND_ENABLED=false
+WHATSAPP_LIVE_TEST_MODE=false
+WHATSAPP_LIVE_TEST_RECIPIENTS=<authorized-e164-allowlist>
+CAMPAIGN_DAILY_SEND_LIMIT=1000
+CAMPAIGN_CUSTOMER_COOLDOWN_HOURS=24
+ENGAGEMENT_FOLLOW_UP_TEMPLATE_ID=<approved-utility-template-id>
+ENGAGEMENT_LIVE_SEND_ENABLED=false
+ENGAGEMENT_AUTO_PROCESS_ENABLED=false
+ENGAGEMENT_AUTO_REPLY_ENABLED=false
+ENGAGEMENT_CUSTOMER_DAILY_CAP=3
+ENGAGEMENT_REACTIVE_MINUTE_CAP=5
+ENGAGEMENT_REACTIVE_HOUR_CAP=30
+GEMINI_API_KEY=<server-only-api-key>
+GEMINI_MODEL=<model-name>
+GEMINI_TIMEOUT_MS=30000
+ENGAGEMENT_AI_PIPELINE_TIMEOUT_MS=120000
 ```
 
-After building, run `npm run worker` with Supabase configured. The worker processes signed webhook jobs, automatic engagement, autonomous replies, campaign sends, follow-ups, and due recurring campaigns. Mock messaging is the default. `ENGAGEMENT_AUTO_PROCESS_ENABLED` and `ENGAGEMENT_AUTO_REPLY_ENABLED` are independent and default off. Recurring schedules live in PostgreSQL and need no new environment flag.
+```dotenv
+# frontend/.env.local — public build-time values only
+VITE_SUPABASE_URL=<supabase-url>
+VITE_SUPABASE_PUBLISHABLE_KEY=<publishable-key>
+VITE_API_BASE_URL=http://127.0.0.1:3000
+```
 
-`backend/src/app.ts` constructs the Express app for the server and tests. `backend/src/server.ts` owns the HTTP listener. The frontend directory is reserved for Phase 9.
+`VITE_` values enter the browser build and must contain no secrets. The deployed frontend uses the Northflank API URL and Supabase Auth allowed site/redirect URLs. Set the frontend origin in API CORS, run the API with `HOST=0.0.0.0`, and keep the Northflank worker as a separate persistent service. Meta and Gemini calls originate server-side.
 
-See [Database and authentication](docs/database.md) for Supabase setup, role provisioning, the protected endpoints, and SQL tests. [CONTEXT.md](CONTEXT.md) tracks the roadmap and [PROGRESS.md](PROGRESS.md) records verification results.
+## Testing and verification
 
-See [Customer API](docs/customers.md) for the Phase 2 endpoints, CSV format, consent rules, and examples.
+**Automated local evidence (Phase 11A):** backend typecheck, lint, formatting and production build passed with **206 tests**; frontend typecheck, lint, formatting and production build passed with **46 tests**. All **15 embedded PostgreSQL test runners** passed. External integrations are mocked. Reproduce package checks using `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`, and `npm run build` in each package. See [`docs/PHASE_11A_DEPLOYMENT_READINESS.md`](docs/PHASE_11A_DEPLOYMENT_READINESS.md) and [`supabase/tests/`](supabase/tests/).
 
-See [WhatsApp Cloud API and webhooks](docs/whatsapp.md), [campaigns](docs/campaigns.md), [operations](docs/operations.md), and [KPI data sources](docs/kpi-data-sources.md) for the current backend contracts and limits.
+**Manual hosted evidence (Phase 11 recruiter demonstration scope):** the migration ledger matched all 25 repository migrations. Authentication, CORS, SPA routing and database retrieval were verified. Restricted live WhatsApp inbound/outbound messaging, autonomous AI replies with high purchase intent classification and lead generation, and one-time and recurring campaign message delivery were verified manually. These checks do not establish production-scale reliability.
 
-# KPI analytics
+## Known limitations and future improvements
 
-Phase 8 backend analytics endpoints and frontend handover: [docs/analytics-api.md](docs/analytics-api.md). Queue health remains at the admin operations endpoint. No frontend dashboard is included in this phase.
+- AI response naturalness, personalization and diversity need improvement.
+- Minor frontend improvements remain.
+- Live automated follow-up delivery awaits Meta utility-template approval and has not been verified live.
+- Production-scale load testing and commercial infrastructure readiness have not been established.
+- The current free-tier deployment is for restricted personal demonstration, not commercial operations.
+
+## Recommended screenshots
+
+Capture with synthetic or redacted records: dashboard; inbox and human takeover; customer profile and consent; campaign preview and recipient outcomes; recurring execution history; lead source and follow-up execution evidence; analytics with scope visible; knowledge and operations. Review captures for names, numbers, message bodies and credentials before adding them.
+
+## Author
+
+**Sambhav Gupta** — internship project. [GitHub profile](https://github.com/Sambhav-Gupta12).
