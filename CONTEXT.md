@@ -12,6 +12,8 @@ Phase 10E.2 introduces an explicit scalar campaign recipient message contract, s
 
 # Project context
 
+Phase 10 frontend is finalized and approved. The remaining roadmap is Phase 11A pre-deployment readiness; 11B separate API and persistent worker deployment; 11C frontend deployment; 11D deployed integration verification; and Phase 12 documentation and recruiter submission. Phase 11A is limited to local verification and readiness review. Live automated follow-up verification remains postponed pending Meta utility template approval and is not verified.
+
 Dashboard data audit (2026-12-18): overview counts use the Phase 8 analytics RPC with explicit mock/live scope and Asia/Kolkata calendar boundaries. The message event counts include all outbound origins while targeted customers count campaign recipients; the Dashboard panel now labels this population accurately. Failed background jobs use the existing admin Operations status totals. No SQL or hosted data was changed; hosted row-level verification was unavailable from the configured local credentials.
 
 Phase 10D.2 adds a pending forward SQL correction for proactive customer accounting and bounded campaign eligibility details. Trusted reactive support does not consume proactive customer cooldown or frequency; null legacy purposes count conservatively. Preview exposes up to 100 recipient decisions with customer timezone and keeps full-segment counts. Hosted migration remains unapplied.
