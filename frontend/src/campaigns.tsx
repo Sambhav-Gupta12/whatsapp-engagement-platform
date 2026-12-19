@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { parseRecipientPage } from "./campaign-recipient-contract";
 import { TemplatePreview } from "./template-preview";
@@ -705,16 +706,18 @@ export function CampaignsPage() {
           onPage={setPage}
         />
       </section>
-      {createOpen && (
-        <div
-          className="dialog-backdrop leads-dialog-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setCreateOpen(false);
-          }}
-        >
-          <CampaignForm onClose={() => setCreateOpen(false)} />
-        </div>
-      )}
+      {createOpen &&
+        createPortal(
+          <div
+            className="dialog-backdrop leads-dialog-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setCreateOpen(false);
+            }}
+          >
+            <CampaignForm onClose={() => setCreateOpen(false)} />
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
@@ -1166,16 +1169,18 @@ export function RecurringPage() {
           onPage={setPage}
         />
       </section>
-      {createOpen && (
-        <div
-          className="dialog-backdrop leads-dialog-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setCreateOpen(false);
-          }}
-        >
-          <CampaignForm recurring onClose={() => setCreateOpen(false)} />
-        </div>
-      )}
+      {createOpen &&
+        createPortal(
+          <div
+            className="dialog-backdrop leads-dialog-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setCreateOpen(false);
+            }}
+          >
+            <CampaignForm recurring onClose={() => setCreateOpen(false)} />
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
@@ -1347,20 +1352,23 @@ export function RecurringDetailPage() {
             </p>
           </details>
         </section>
-        {edit && detail.data && (
-          <div
-            className="dialog-backdrop leads-dialog-backdrop"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) setEdit(false);
-            }}
-          >
-            <CampaignForm
-              campaign={detail.data}
-              recurring
-              onClose={() => setEdit(false)}
-            />
-          </div>
-        )}
+        {edit &&
+          detail.data &&
+          createPortal(
+            <div
+              className="dialog-backdrop leads-dialog-backdrop"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) setEdit(false);
+              }}
+            >
+              <CampaignForm
+                campaign={detail.data}
+                recurring
+                onClose={() => setEdit(false)}
+              />
+            </div>,
+            document.body,
+          )}
         <section className="panel recurring-history">
           <h2>Execution history</h2>
           <p className="campaign-caption">Times shown in {string(timezone)}.</p>

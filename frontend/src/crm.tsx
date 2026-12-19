@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import {
   useEffect,
   useRef,
@@ -238,71 +239,73 @@ export function LeadsPage() {
           onPage={setPage}
         />
       </section>
-      {createOpen && (
-        <div
-          className="dialog-backdrop leads-dialog-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setCreateOpen(false);
-          }}
-        >
-          <form
-            ref={dialog}
-            className="panel feature-form leads-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="create-lead-title"
-            onKeyDown={onDialogKey}
-            onSubmit={create}
+      {createOpen &&
+        createPortal(
+          <div
+            className="dialog-backdrop leads-dialog-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setCreateOpen(false);
+            }}
           >
-            <div className="leads-dialog-head">
-              <h2 id="create-lead-title">Create lead</h2>
-              <button
-                ref={closeButton}
-                type="button"
-                className="button"
-                aria-label="Close create lead"
-                onClick={() => setCreateOpen(false)}
-              >
-                ×
-              </button>
-            </div>
-            <EntitySelector
-              kind="customer"
-              label="Customer for new lead"
-              value={newCustomer}
-              onChange={setNewCustomer}
-              popover
-            />
-            <Select
-              label="Purchase intent"
-              value={newIntent}
-              onChange={setNewIntent}
-              options={[
-                ["unknown", "Unknown"],
-                ["low", "Low"],
-                ["medium", "Medium"],
-                ["high", "High"],
-              ]}
-            />
-            <div className="head-actions">
-              <button
-                type="button"
-                className="button"
-                onClick={() => setCreateOpen(false)}
-              >
-                Cancel
-              </button>
-              <button
-                className="button primary"
-                disabled={action.isPending || !uuid.test(newCustomer)}
-              >
-                Create lead
-              </button>
-            </div>
-            <Notice action={action} />
-          </form>
-        </div>
-      )}
+            <form
+              ref={dialog}
+              className="panel feature-form leads-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="create-lead-title"
+              onKeyDown={onDialogKey}
+              onSubmit={create}
+            >
+              <div className="leads-dialog-head">
+                <h2 id="create-lead-title">Create lead</h2>
+                <button
+                  ref={closeButton}
+                  type="button"
+                  className="button"
+                  aria-label="Close create lead"
+                  onClick={() => setCreateOpen(false)}
+                >
+                  ×
+                </button>
+              </div>
+              <EntitySelector
+                kind="customer"
+                label="Customer for new lead"
+                value={newCustomer}
+                onChange={setNewCustomer}
+                popover
+              />
+              <Select
+                label="Purchase intent"
+                value={newIntent}
+                onChange={setNewIntent}
+                options={[
+                  ["unknown", "Unknown"],
+                  ["low", "Low"],
+                  ["medium", "Medium"],
+                  ["high", "High"],
+                ]}
+              />
+              <div className="head-actions">
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => setCreateOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="button primary"
+                  disabled={action.isPending || !uuid.test(newCustomer)}
+                >
+                  Create lead
+                </button>
+              </div>
+              <Notice action={action} />
+            </form>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
@@ -848,95 +851,98 @@ export function FollowUpsPage() {
         />
         <Notice action={action} />
       </section>
-      {createOpen && (
-        <div
-          className="dialog-backdrop leads-dialog-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setCreateOpen(false);
-          }}
-        >
-          <form
-            ref={dialog}
-            className="panel feature-form leads-dialog follow-ups-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="schedule-follow-up-title"
-            onKeyDown={onDialogKey}
-            onSubmit={create}
+      {createOpen &&
+        createPortal(
+          <div
+            className="dialog-backdrop leads-dialog-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setCreateOpen(false);
+            }}
           >
-            <div className="leads-dialog-head">
-              <h2 id="schedule-follow-up-title">Schedule manual follow-up</h2>
-              <button
-                ref={closeButton}
-                type="button"
-                className="button"
-                aria-label="Close schedule follow-up"
-                onClick={() => setCreateOpen(false)}
-              >
-                ×
-              </button>
-            </div>
-            <EntitySelector
-              kind="customer"
-              label="Customer for task"
-              value={formCustomer}
-              onChange={(v) => {
-                setFormCustomer(v);
-                setFormLead("");
-              }}
-              popover
-            />
-            <EntitySelector
-              kind="lead"
-              label="Related lead"
-              value={formLead}
-              onChange={setFormLead}
-              customerId={formCustomer}
-              optional
-              popover
-            />
-            <Field
-              label="Reason"
-              value={reason}
-              onChange={setReason}
-              required
-            />
-            <Field
-              label={`Due at (${Intl.DateTimeFormat().resolvedOptions().timeZone})`}
-              value={dueAt}
-              onChange={setDueAt}
-              type="datetime-local"
-              required
-            />
-            <p>
-              Completing a task does not mean a WhatsApp message was delivered.
-            </p>
-            <div className="head-actions">
-              <button
-                type="button"
-                className="button"
-                onClick={() => setCreateOpen(false)}
-              >
-                Cancel
-              </button>
-              <button
-                className="button primary"
-                disabled={
-                  action.isPending ||
-                  !uuid.test(formCustomer) ||
-                  (!!formLead && !uuid.test(formLead)) ||
-                  !reason.trim() ||
-                  !dueAt ||
-                  !futureLocalDate(dueAt)
-                }
-              >
-                Schedule follow-up
-              </button>
-            </div>
-            <Notice action={action} />
-          </form>
-        </div>
-      )}
+            <form
+              ref={dialog}
+              className="panel feature-form leads-dialog follow-ups-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="schedule-follow-up-title"
+              onKeyDown={onDialogKey}
+              onSubmit={create}
+            >
+              <div className="leads-dialog-head">
+                <h2 id="schedule-follow-up-title">Schedule manual follow-up</h2>
+                <button
+                  ref={closeButton}
+                  type="button"
+                  className="button"
+                  aria-label="Close schedule follow-up"
+                  onClick={() => setCreateOpen(false)}
+                >
+                  ×
+                </button>
+              </div>
+              <EntitySelector
+                kind="customer"
+                label="Customer for task"
+                value={formCustomer}
+                onChange={(v) => {
+                  setFormCustomer(v);
+                  setFormLead("");
+                }}
+                popover
+              />
+              <EntitySelector
+                kind="lead"
+                label="Related lead"
+                value={formLead}
+                onChange={setFormLead}
+                customerId={formCustomer}
+                optional
+                popover
+              />
+              <Field
+                label="Reason"
+                value={reason}
+                onChange={setReason}
+                required
+              />
+              <Field
+                label={`Due at (${Intl.DateTimeFormat().resolvedOptions().timeZone})`}
+                value={dueAt}
+                onChange={setDueAt}
+                type="datetime-local"
+                required
+              />
+              <p>
+                Completing a task does not mean a WhatsApp message was
+                delivered.
+              </p>
+              <div className="head-actions">
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => setCreateOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="button primary"
+                  disabled={
+                    action.isPending ||
+                    !uuid.test(formCustomer) ||
+                    (!!formLead && !uuid.test(formLead)) ||
+                    !reason.trim() ||
+                    !dueAt ||
+                    !futureLocalDate(dueAt)
+                  }
+                >
+                  Schedule follow-up
+                </button>
+              </div>
+              <Notice action={action} />
+            </form>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

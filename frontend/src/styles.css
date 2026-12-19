@@ -2762,3 +2762,35 @@ td a {
     justify-content: flex-start;
   }
 }
+.dialog-backdrop {
+  z-index: 1000;
+  width: 100vw;
+  min-height: 100dvh;
+  overflow-y: auto;
+}
+.follow-ups-dialog {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: calc(100dvh - 40px);
+}
+.follow-ups-dialog .leads-dialog-head {
+  position: sticky;
+  top: -16px;
+  z-index: 3;
+  background: #f8f1e8;
+  padding: 12px 0;
+}
+.follow-ups-dialog > .head-actions {
+  position: sticky;
+  bottom: -16px;
+  z-index: 3;
+  background: #f8f1e8;
+  padding: 12px 0;
+}
+@media (max-width: 700px) {
+  .follow-ups-dialog {
+    max-height: calc(100dvh - 24px);
+  }
+}

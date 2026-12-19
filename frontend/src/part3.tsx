@@ -1,4 +1,5 @@
-﻿import { useEvidenceScope } from "./evidence-scope";
+import { createPortal } from "react-dom";
+import { useEvidenceScope } from "./evidence-scope";
 import {
   useEffect,
   useRef,
@@ -497,60 +498,62 @@ export function KnowledgePage() {
           onPage={setPage}
         />
       </section>
-      {createOpen && (
-        <div
-          className="dialog-backdrop leads-dialog-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setCreateOpen(false);
-          }}
-        >
-          <form
-            ref={dialog}
-            className="panel feature-form leads-dialog knowledge-dialog knowledge-form"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="create-article-title"
-            onKeyDown={onDialogKey}
-            onSubmit={create}
+      {createOpen &&
+        createPortal(
+          <div
+            className="dialog-backdrop leads-dialog-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setCreateOpen(false);
+            }}
           >
-            <div className="leads-dialog-head">
-              <h2 id="create-article-title">Create article</h2>
-              <button
-                ref={closeButton}
-                type="button"
-                className="button"
-                aria-label="Close create article"
-                onClick={() => setCreateOpen(false)}
-              >
-                ×
-              </button>
-            </div>
-            <p className="knowledge-form-note">
-              New articles start as drafts. Verify the saved article before it
-              can support AI responses.
-            </p>
-            <ArticleFields form={form} update={update} />
-            {error && (
-              <p role="alert" className="alert">
-                {error}
+            <form
+              ref={dialog}
+              className="panel feature-form leads-dialog knowledge-dialog knowledge-form"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="create-article-title"
+              onKeyDown={onDialogKey}
+              onSubmit={create}
+            >
+              <div className="leads-dialog-head">
+                <h2 id="create-article-title">Create article</h2>
+                <button
+                  ref={closeButton}
+                  type="button"
+                  className="button"
+                  aria-label="Close create article"
+                  onClick={() => setCreateOpen(false)}
+                >
+                  ×
+                </button>
+              </div>
+              <p className="knowledge-form-note">
+                New articles start as drafts. Verify the saved article before it
+                can support AI responses.
               </p>
-            )}
-            <div className="head-actions knowledge-form-footer">
-              <button
-                type="button"
-                className="button"
-                onClick={() => setCreateOpen(false)}
-              >
-                Cancel
-              </button>
-              <button className="button primary" disabled={action.isPending}>
-                Save article
-              </button>
-            </div>
-            <Notice action={action} />
-          </form>
-        </div>
-      )}
+              <ArticleFields form={form} update={update} />
+              {error && (
+                <p role="alert" className="alert">
+                  {error}
+                </p>
+              )}
+              <div className="head-actions knowledge-form-footer">
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => setCreateOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button className="button primary" disabled={action.isPending}>
+                  Save article
+                </button>
+              </div>
+              <Notice action={action} />
+            </form>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
