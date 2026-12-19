@@ -68,7 +68,27 @@ describe("CRM evidence", () => {
     });
     const html = markup(<FollowUpExecution id={id} taskStatus="scheduled" />);
     expect(html).toContain("POLICY_DEFERRED");
+    expect(html).toContain("Deferred:");
+    expect(html).toContain("Original due time");
+    expect(html).toContain("Next execution");
     expect(html).toContain("Accepted");
-    expect(html).not.toContain("Delivered");
+    expect(html).not.toContain("Delivered:");
+    expect(html).toContain("Delivery unconfirmed");
+  });
+  it("keeps completed job evidence separate from delivery", () => {
+    state.queries[`/follow-ups/${id}/execution`] = success({
+      jobs: [
+        {
+          id,
+          status: "completed",
+          attempts: 1,
+          run_at: "2026-12-18T12:00:00Z",
+        },
+      ],
+      messages: [],
+    });
+    const html = markup(<FollowUpExecution id={id} taskStatus="completed" />);
+    expect(html).toContain("Evidence unavailable");
+    expect(html).toContain("Execution details");
   });
 });

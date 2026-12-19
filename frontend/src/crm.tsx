@@ -576,6 +576,7 @@ export function FollowUpsPage() {
   const [reason, setReason] = useState("");
   const [dueAt, setDueAt] = useState("");
   const [reschedule, setReschedule] = useState<Record<string, string>>({});
+  const [rescheduleOpen, setRescheduleOpen] = useState<string | null>(null);
   useEffect(() => {
     if (!createOpen) return;
     closeButton.current?.focus();
@@ -733,83 +734,107 @@ export function FollowUpsPage() {
         <State query={list}>
           {list.data?.items.length ? (
             list.data.items.map((f) => (
-              <div className="list-row" key={f.id}>
-                <div className="section-heading">
+              <article
+                className={`follow-up-card ${f.status !== "scheduled" ? "is-finished" : ""}`}
+                key={f.id}
+              >
+                <div className="follow-up-card-head">
                   <div>
-                    <strong>{f.reason}</strong>
-                    <p>
-                      {date(f.due_at)} · <Badge>{f.status}</Badge>{" "}
-                      {f.status === "scheduled" &&
-                      new Date(f.due_at).getTime() < Date.now()
-                        ? "· Overdue"
-                        : ""}
-                    </p>
+                    <h2>{followUpReason(f.reason)}</h2>
                     <p>
                       <Link to={`/customers/${f.customer_id}`}>
                         {f.customer_name || "Customer name unavailable"}
-                      </Link>
-                      {" · "}
-                      <Link to={`/inbox?customerId=${f.customer_id}`}>
-                        Conversation
                       </Link>{" "}
+                      <span aria-hidden="true">?</span>{" "}
                       {f.assigned_to
-                        ? ` ? Assigned: ${f.assigned_name || "Staff name unavailable"}`
-                        : " ? Unassigned"}
-                      {f.lead_id && (
-                        <>
-                          · <Link to={`/leads/${f.lead_id}`}>Lead</Link>
-                        </>
-                      )}
+                        ? `Assigned to ${f.assigned_name || "staff member"}`
+                        : "Unassigned"}
                     </p>
                   </div>
-                  {f.status === "scheduled" && (
-                    <div className="head-actions">
-                      <Confirm
-                        label="Complete task"
-                        disabled={action.isPending}
-                        onConfirm={() => mutate(f, "complete", "POST")}
-                      />
-                      <Confirm
-                        label="Cancel task"
-                        disabled={action.isPending}
-                        onConfirm={() => mutate(f, "cancel", "POST")}
-                      />
-                    </div>
+                  <div className="follow-up-badges">
+                    <Badge>
+                      {f.reason === "ENGAGEMENT_FOLLOW_UP"
+                        ? "Automated"
+                        : "Manual"}
+                    </Badge>
+                    <Badge>{f.status}</Badge>
+                  </div>
+                </div>
+                <div className="follow-up-links" aria-label="Related records">
+                  <Link to={`/customers/${f.customer_id}`}>Customer</Link>
+                  <Link to={`/inbox?customerId=${f.customer_id}`}>
+                    Conversation
+                  </Link>
+                  {f.lead_id ? (
+                    <Link to={`/leads/${f.lead_id}`}>Lead</Link>
+                  ) : (
+                    <span>No linked lead</span>
                   )}
                 </div>
                 <FollowUpExecution
                   id={f.id}
                   taskStatus={f.status}
                   finishedAt={f.finished_at}
+                  dueAt={f.due_at}
+                  automated={f.reason === "ENGAGEMENT_FOLLOW_UP"}
                 />
                 {f.status === "scheduled" && (
-                  <div className="form-inline">
-                    <Field
-                      label="Reschedule"
-                      value={reschedule[f.id] || ""}
-                      onChange={(v) =>
-                        setReschedule({ ...reschedule, [f.id]: v })
-                      }
-                      type="datetime-local"
+                  <div className="follow-up-actions">
+                    {rescheduleOpen === f.id ? (
+                      <div className="follow-up-reschedule">
+                        <Field
+                          label="New due time"
+                          value={reschedule[f.id] || ""}
+                          onChange={(v) =>
+                            setReschedule({ ...reschedule, [f.id]: v })
+                          }
+                          type="datetime-local"
+                        />
+                        <button
+                          className="button"
+                          disabled={
+                            action.isPending ||
+                            !reschedule[f.id] ||
+                            new Date(reschedule[f.id]).getTime() <= Date.now()
+                          }
+                          onClick={() =>
+                            mutate(f, "schedule", "PATCH", {
+                              dueAt: new Date(reschedule[f.id]).toISOString(),
+                            })
+                          }
+                        >
+                          Save time
+                        </button>
+                        <button
+                          className="button"
+                          type="button"
+                          onClick={() => setRescheduleOpen(null)}
+                        >
+                          Close
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        className="button"
+                        type="button"
+                        onClick={() => setRescheduleOpen(f.id)}
+                      >
+                        Reschedule
+                      </button>
+                    )}
+                    <Confirm
+                      label="Cancel task"
+                      disabled={action.isPending}
+                      onConfirm={() => mutate(f, "cancel", "POST")}
                     />
-                    <button
-                      className="button"
-                      disabled={
-                        action.isPending ||
-                        !reschedule[f.id] ||
-                        new Date(reschedule[f.id]).getTime() <= Date.now()
-                      }
-                      onClick={() =>
-                        mutate(f, "schedule", "PATCH", {
-                          dueAt: new Date(reschedule[f.id]).toISOString(),
-                        })
-                      }
-                    >
-                      Save time
-                    </button>
+                    <Confirm
+                      label="Complete task"
+                      disabled={action.isPending}
+                      onConfirm={() => mutate(f, "complete", "POST")}
+                    />
                   </div>
                 )}
-              </div>
+              </article>
             ))
           ) : (
             <p>No follow-ups match these filters.</p>
@@ -916,71 +941,169 @@ export function FollowUpsPage() {
   );
 }
 
+function followUpReason(reason: string) {
+  return reason === "ENGAGEMENT_FOLLOW_UP"
+    ? "Customer requested follow-up"
+    : reason.replace(/_/g, " ");
+}
+
+function deliveryLabel(messages: Row[], jobs: Row[]) {
+  if (messages.some((m) => m.read_at)) return "Read";
+  if (messages.some((m) => m.delivered_at)) return "Delivered";
+  if (messages.some((m) => m.failed_at || m.status === "failed"))
+    return "Failed";
+  if (messages.some((m) => m.sent_at)) return "Sent; delivery unconfirmed";
+  if (messages.length) return "Delivery unconfirmed";
+  if (jobs.some((j) => j.status === "queued")) return "Not sent yet";
+  return "Evidence unavailable";
+}
+
 export function FollowUpExecution({
   id,
   taskStatus,
   finishedAt,
+  dueAt,
+  automated = false,
 }: {
   id: string;
   taskStatus: string;
   finishedAt?: string | null;
+  dueAt?: string;
+  automated?: boolean;
 }) {
   const execution = useRecord<{ jobs: Row[]; messages: Row[] }>(
     `/follow-ups/${id}/execution`,
   );
+  const jobs = execution.data?.jobs || [];
+  const messages = execution.data?.messages || [];
+  const nextJob = jobs.find((job) => job.status === "queued");
+  const deferred =
+    nextJob &&
+    typeof nextJob.last_error_code === "string" &&
+    /COOLDOWN|DEFER|WINDOW|SCHEDULE/i.test(nextJob.last_error_code);
   return (
-    <div className="evidence-detail">
-      <p>
-        CRM task: {taskStatus}
-        {finishedAt ? ` ? Finished ${date(finishedAt)}` : ""}. Task completion
-        does not confirm WhatsApp delivery.
-      </p>
-      <State query={execution}>
-        {execution.data?.jobs.length ? (
-          execution.data.jobs.map((job) => (
-            <p key={string(job.id)}>
-              Background job: {string(job.status)} ? Attempts:{" "}
-              {string(job.attempts)} ? Scheduled {date(job.run_at)}
-              {job.last_error_code
-                ? ` ? Reason: ${string(job.last_error_code)}`
-                : ""}
-            </p>
-          ))
-        ) : (
-          <p>Background execution evidence unavailable for this task.</p>
+    <div className="follow-up-execution">
+      <div className="follow-up-times">
+        <div>
+          <span>Original due time</span>
+          <strong>{date(dueAt)}</strong>
+          {taskStatus === "scheduled" &&
+            dueAt &&
+            new Date(dueAt).getTime() < Date.now() && (
+              <small>Past original due time</small>
+            )}
+        </div>
+        {(automated || jobs.length > 0) && (
+          <div>
+            <span>Next execution</span>
+            <strong>{nextJob ? date(nextJob.run_at) : "Unavailable"}</strong>
+          </div>
         )}
-        {execution.data?.messages.length ? (
-          execution.data.messages.map((message) => (
-            <p key={string(message.id)}>
-              WhatsApp: {string(message.status)}
-              {message.submission_outcome
-                ? ` ? Submission: ${string(message.submission_outcome)}`
-                : ""}
-              {message.provider_accepted_at
-                ? ` ? Accepted ${date(message.provider_accepted_at)}`
-                : ""}
-              {message.delivered_at
-                ? ` ? Delivered ${date(message.delivered_at)}`
-                : ""}
-              {message.read_at ? ` ? Read ${date(message.read_at)}` : ""}
-              {message.failed_at ? ` ? Failed ${date(message.failed_at)}` : ""}
-              {message.failure_code
-                ? ` ? Reason: ${string(message.failure_code)}`
-                : ""}
-              {typeof message.conversation_id === "string" && (
-                <Link to={`/inbox/${message.conversation_id}`}>
-                  {" "}
-                  ? Conversation
-                </Link>
-              )}
-            </p>
-          ))
-        ) : (
-          <p>
-            WhatsApp submission and delivery evidence unavailable for this task.
-          </p>
-        )}
-      </State>
+      </div>
+      {deferred && (
+        <p className="follow-up-deferral">
+          <strong>
+            Deferred:{" "}
+            {String(nextJob.last_error_code).includes("COOLDOWN")
+              ? "Communication cooldown"
+              : "Policy or timing"}
+          </strong>
+          <br />
+          The queued job is waiting for its next permitted time. The original
+          due time may already have passed.
+        </p>
+      )}
+      <div className="follow-up-statuses">
+        <div>
+          <span>CRM task</span>
+          <Badge>{taskStatus}</Badge>
+        </div>
+        <div>
+          <span>Background job</span>
+          <Badge>{jobs.length ? string(jobs[0].status) : "Unavailable"}</Badge>
+        </div>
+        <div>
+          <span>Provider submission</span>
+          <Badge>
+            {messages.length
+              ? string(messages[0].submission_outcome || "Unavailable")
+              : "Unavailable"}
+          </Badge>
+        </div>
+        <div>
+          <span>WhatsApp delivery</span>
+          <Badge>{deliveryLabel(messages, jobs)}</Badge>
+        </div>
+      </div>
+      <details className="follow-up-details">
+        <summary>Execution details</summary>
+        <p>
+          CRM task: {taskStatus}
+          {finishedAt ? ` - Finished ${date(finishedAt)}` : ""}. Task completion
+          does not confirm WhatsApp delivery.
+        </p>
+        <div className="follow-up-detail-grid">
+          <div>
+            <h3>Background jobs</h3>
+            {jobs.length ? (
+              jobs.map((job) => (
+                <p key={string(job.id)}>
+                  Status: {string(job.status)} - Attempts:{" "}
+                  {string(job.attempts)} - Next run: {date(job.run_at)}
+                  {job.last_error_code
+                    ? ` - Reason: ${string(job.last_error_code)}`
+                    : ""}
+                  {job.finished_at
+                    ? ` - Finished: ${date(job.finished_at)}`
+                    : ""}
+                </p>
+              ))
+            ) : (
+              <p>Background execution evidence unavailable for this task.</p>
+            )}
+          </div>
+          <div>
+            <h3>WhatsApp evidence</h3>
+            {messages.length ? (
+              messages.map((message) => (
+                <p key={string(message.id)}>
+                  Message status: {string(message.status)} - Provider
+                  submission:{" "}
+                  {string(message.submission_outcome || "Unavailable")}
+                  {message.provider_accepted_at
+                    ? ` - Accepted: ${date(message.provider_accepted_at)}`
+                    : ""}
+                  {message.sent_at ? ` - Sent: ${date(message.sent_at)}` : ""}
+                  {message.delivered_at
+                    ? ` - Delivered: ${date(message.delivered_at)}`
+                    : ""}
+                  {message.read_at ? ` - Read: ${date(message.read_at)}` : ""}
+                  {message.failed_at
+                    ? ` - Failed: ${date(message.failed_at)}`
+                    : ""}
+                  {message.failure_code
+                    ? ` - Reason: ${string(message.failure_code)}`
+                    : ""}
+                  {typeof message.conversation_id === "string" && (
+                    <>
+                      {" "}
+                      ?{" "}
+                      <Link to={`/inbox/${message.conversation_id}`}>
+                        Conversation
+                      </Link>
+                    </>
+                  )}
+                </p>
+              ))
+            ) : (
+              <p>
+                WhatsApp submission and delivery evidence unavailable for this
+                task.
+              </p>
+            )}
+          </div>
+        </div>
+      </details>
     </div>
   );
 }

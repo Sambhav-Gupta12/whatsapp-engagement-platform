@@ -2625,3 +2625,140 @@ td a {
     transition-duration: 0.01ms !important;
   }
 }
+.follow-up-card {
+  background: #faf6ef;
+  border: 1px solid #dfd0c0;
+  border-radius: 20px;
+  padding: 18px;
+  margin: 12px 0;
+  color: #34302c;
+}
+.follow-up-card.is-finished {
+  padding: 14px 18px;
+}
+.follow-up-card-head,
+.follow-up-actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.follow-up-card-head h2 {
+  font-size: 17px;
+  margin: 0 0 5px;
+}
+.follow-up-card-head p {
+  margin: 0;
+  color: #655f59;
+}
+.follow-up-badges,
+.follow-up-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.follow-up-links {
+  margin: 13px 0;
+  font-size: 12px;
+}
+.follow-up-links span {
+  color: #756e66;
+}
+.follow-up-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+.follow-up-times > div {
+  background: #efe7dc;
+  border-radius: 13px;
+  padding: 10px 13px;
+  display: grid;
+  gap: 3px;
+}
+.follow-up-times > div:nth-child(2) {
+  background: #e0ece5;
+}
+.follow-up-times span,
+.follow-up-statuses span {
+  color: #665f58;
+  font-size: 11px;
+}
+.follow-up-times strong {
+  font-size: 14px;
+}
+.follow-up-times small {
+  color: #96610e;
+}
+.follow-up-deferral {
+  background: #f4ead0;
+  color: #755116;
+  border-radius: 12px;
+  padding: 10px 13px;
+  line-height: 1.5;
+}
+.follow-up-statuses {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 13px 0;
+}
+.follow-up-statuses > div {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.follow-up-details {
+  border-top: 1px solid #e3d8cb;
+  padding-top: 10px;
+  font-size: 12px;
+}
+.follow-up-details summary {
+  cursor: pointer;
+  color: #006b57;
+  font-weight: 700;
+  padding: 5px;
+}
+.follow-up-details summary:focus-visible {
+  outline: 2px solid #006b57;
+  border-radius: 5px;
+}
+.follow-up-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.follow-up-detail-grid h3 {
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.follow-up-actions {
+  justify-content: flex-end;
+  align-items: center;
+  margin-top: 10px;
+}
+.follow-up-reschedule {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-right: auto;
+}
+@media (max-width: 700px) {
+  .follow-up-card {
+    padding: 14px;
+  }
+  .follow-up-statuses {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .follow-up-detail-grid {
+    grid-template-columns: 1fr;
+  }
+  .follow-up-actions {
+    justify-content: flex-start;
+  }
+}

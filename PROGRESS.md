@@ -616,3 +616,8 @@ Implemented explicit recipient message shaping and frontend validation, campaign
 
 - Embedded all 12 existing Engage screenshots from `docs/screenshots/` in `README.md` and removed the obsolete screenshot placeholder and capture instructions.
 - Verification: checked all referenced filenames against the directory and ran `git diff --check` (passed). Documentation-only change; backend checks were not rerun. No application, database, or hosted service changed.
+
+## Follow-ups record card refinement (2026-12-19)
+
+- Replaced the vertically stacked Follow-ups records with responsive cards while retaining the existing page header, filters, schedule dialog, mutations, and API contracts. Cards show readable reason labels, customer and assignee identity, related links, original due time, queued job next run, policy deferral, and separate CRM task, job, provider submission, and delivery states. Execution evidence remains accessible through a native disclosure. Rescheduling now opens explicitly per scheduled task; Complete and Cancel keep their existing eligibility and mutation paths. No backend, SQL, hosted record, queued job, environment, or live-message change was made.
+- Verification: frontend typecheck, lint, 47 tests in 14 files, production build, and `git diff --check` passed. Focused evidence tests cover missing execution, queued deferral with provider acceptance, and completed job without delivery. Authenticated desktop and mobile browser review was unavailable, so visual behavior remains unverified. No commit, push, or deployment.
