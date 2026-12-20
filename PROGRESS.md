@@ -1,5 +1,17 @@
 # Project progress
 
+## Phase 14D conversation context and memory (2026-12-21)
+
+- Reviewed Phase 14B/14C evidence and the implemented message and memory schema. Phase 14C changed pricing wording modestly, left two continuity handoffs unresolved, and had two AI-unavailable language results; no overall improvement is established. Raw attempts remain untouched.
+- Added bounded chronological history selection with latest-inbound retention, accepted outbound evidence, empty/duplicate filtering, and a separate reply context builder. Ranked existing active, nonexpired customer memory with relevance, negative polarity, subject deduplication, recency, and source provenance. No schema or policy changes.
+- Verification: backend typecheck, lint, build, full Vitest suite (220/220 across 26 files), 32-scenario offline synthetic evaluation, and `git diff --check` passed. The offline fixture does not measure Gemini quality. No live request, send, deployment, commit, or push occurred. Later work may add an authorized conversation summary source and richer memory importance metadata, but neither is required for this phase.
+
+## Phase 14C conversational reply prompt (2026-12-21)
+
+- Added reply-only WhatsApp conversational guidance and a focused prompt composition/isolation test. Shared security, grounding, structured validation, automated disclosure, and deterministic policy remain in place; other AI prompts and provider/context settings are unchanged.
+- Verification: backend typecheck, lint, build, complete Vitest suite (216/216 across 25 files), 32-scenario offline synthetic evaluation, and `git diff --check` passed. The offline fixture cannot establish Gemini naturalness.
+- Existing Phase 14B raw files and consolidated reports were preserved. Pending: opt-in matching Gemini runs and human scoring. Fixed greeting/follow-up branches, upstream classification, and latest-message article ranking can still limit continuity. No live Gemini request, deployment, commit, push, or WhatsApp send was made.
+
 ## Phase 11 completion and Phase 12A documentation (2026-12-18)
 
 - Phase 11 completed for restricted recruiter demonstration scope. Hosted migration ledger matched all 25 repository migrations. Hosted authentication, CORS, SPA routing and database retrieval were verified. Restricted live WhatsApp inbound/outbound messaging, autonomous AI replies with high purchase intent classification and lead generation, and one-time/recurring campaign delivery were verified manually.
@@ -626,3 +638,25 @@ Implemented explicit recipient message shaping and frontend validation, campaign
 
 - The shared `.stage` backdrop filter creates a containing block for fixed descendants, so dialogs rendered inside the page were positioned against scrolled content and layered below the sticky workspace header. Portaled the Follow-ups, Leads, Knowledge, Campaigns, and Recurring Campaigns create/edit backdrops to `document.body`. Raised the backdrop above shell chrome and gave the Follow-ups form viewport-relative scrolling with sticky header and action controls. Existing body scroll locks, focus handling, validation, and mutations remain in place.
 - Verification: frontend typecheck, lint, 47 tests in 14 files, production build, and `git diff --check` passed. Authenticated visual testing at multiple viewport sizes and scroll positions was not available, so that behavior remains to be reviewed in-browser. No backend, SQL, hosted data, commit, push, or deployment change.
+## Phase 14B — AI conversational evaluation framework (2026-12-21)
+
+- Added 32 entirely synthetic scenarios and an evaluation runner around the existing `AiService` and `EngagementService`, including generated and fixed-response paths. In-memory repository doubles capture decisions without PostgreSQL, queues, WhatsApp clients, or hosted access.
+- Added weighted human quality scoring, separate deterministic safety screening, JSON/Markdown export, same-dataset comparison, and explicit opt-in synthetic Gemini CLI with request and time limits. Provider token usage is recorded as unavailable (`null`).
+- Captured `backend/eval/baselines/mock-fixture.json`: 32 mock fixture scenarios, no human quality scores, and expected-action mismatches for `continuity-price` and `followup-hinglish`. This is not a Gemini baseline. No paid or external Gemini request was made.
+- Verification: backend typecheck passed; backend build passed; full Vitest suite passed (24 files, 210 tests) before the final additional evaluation test; focused evaluation suite passed (4 tests) before that addition. Initial lint found one unused fixture variable, which was removed. Final checks are recorded below after rerun.
+- Final verification after fixes: backend typecheck, lint, all 211 tests in 24 files, build, and `git diff --check` passed. The 32-case offline fixture export completed. The first post-addition full test run timed out in the new all-scenarios test; caching the Git revision and setting a bounded test timeout resolved it. Live Gemini evaluation was not run.
+
+## Phase 14B.2 — Gemini baseline consolidation (2026-12-21)
+
+- Reviewed five existing raw synthetic Gemini result files without modifying them. Consolidated five selected attempts with explicit source paths and SHA-256 hashes, retaining the duplicate smoke attempt in the all-attempt manifest and the earlier Hindi `AI_UNAVAILABLE` result in a separate failure export. The raw JSON does not carry the reported HTTP 503 status, so that status is documented as external observed evidence rather than fabricated metadata.
+- Added typed content reporting: customer reply, internal decision or clarification, handoff summary, follow-up context, and provider failure. Human conversational quality scoring is allowed only for candidate customer-facing text; action and safety checks remain separate. Comparison now requires identical scenario IDs, dataset, mode, model, parameters, and rubric.
+- Baseline: model `gemini-3.5-flash-lite`, temperature 0.1, 2,000 output-token limit, 30,000 ms timeout, run revision `5bbe266`. Of five selected attempts, three have candidate customer replies; the two English pricing replies are identical. `continuity-price` handed off for missing relevant knowledge; `followup-hinglish` selected follow_up. No human quality scores were assigned and no new Gemini request was made.
+- Verification: final local checks are recorded after rerun below. No production prompt, generation setting, retrieval, memory, engagement, policy, hosted record, WhatsApp message, deployment, commit, or push change.
+- Final verification: backend typecheck, lint, build, and 214 tests across 25 files passed; all five raw JSON files matched their recorded SHA-256 hashes; `git diff --check` passed. The consolidation and its tests made no Gemini request. The only later CLI change requires new output paths to protect source evidence and is covered by the final typecheck/lint/build rerun.
+
+## Phase 14B finalization before Git checkpoint (2026-12-21)
+
+- Added the already-captured `eval-gemini-repetition.json` and `eval-gemini-language-memory.json` to the consolidation source list without changing any of the seven raw files or the earlier five-result baseline. The versioned final report selects ten successful attempts, retains the unselected smoke duplicate, and exports both `AI_UNAVAILABLE` attempts separately. `memory-budget` was not selected because its attempt failed; provider HTTP status is unavailable in that JSON.
+- Recorded `continuity-repeat` as an expected-reply mismatch: the current engagement path chose a `SUPPORT_QUERY` handoff and stored a human-facing summary. The two fixed English greeting branches produced identical customer-facing text. Seven selected results contain candidate replies; no human quality scores were assigned.
+- Reviewed intended artifacts for credentials, `.env` files, email addresses, phone numbers, bearer tokens, private keys, external URLs, and unnecessary generated files. Final verification results are recorded below.
+- Final verification: backend typecheck, lint, all 215 tests across 25 files, and build passed. All seven raw source hashes match the final report, all evaluation JSON files parse, the selected attempts and both failure exports retain `qualityScores: null`, and `git diff --check` passed. The raw JSON files contain only the synthetic Orbit scenario and evaluation metadata. No additional Gemini call, hosted access, message, job, commit, push, or deployment occurred during finalization.

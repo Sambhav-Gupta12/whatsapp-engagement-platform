@@ -719,4 +719,49 @@ describe('engagement journey', () => {
       { kind: 'budget', value: '5000', sourceMessageId: messageId },
     ]);
   });
+  it('keeps the newest subject value, negative polarity, and provenance', () => {
+    const state = snapshot('Need chairs');
+    state.memories = [
+      {
+        id: 'old',
+        kind: 'preference',
+        memory_key: 'chair-color',
+        subject: 'chair color',
+        polarity: 'positive',
+        value: 'red',
+        source_message_id: messageId,
+        observed_at: '2026-12-01T00:00:00Z',
+      },
+      {
+        id: 'new',
+        kind: 'preference',
+        memory_key: 'chair-color',
+        subject: 'chair color',
+        polarity: 'negative',
+        value: 'no red chairs',
+        source_message_id: messageId,
+        observed_at: '2026-12-02T00:00:00Z',
+      },
+      {
+        id: 'expired',
+        kind: 'budget',
+        memory_key: 'budget',
+        subject: 'budget',
+        polarity: 'positive',
+        value: '5000',
+        source_message_id: messageId,
+        observed_at: '2026-12-01T00:00:00Z',
+        expires_at: '2026-12-02T00:00:00Z',
+      },
+    ];
+    expect(relevantMemory(state)).toEqual([
+      {
+        kind: 'preference',
+        value: 'no red chairs',
+        subject: 'chair color',
+        polarity: 'negative',
+        sourceMessageId: messageId,
+      },
+    ]);
+  });
 });

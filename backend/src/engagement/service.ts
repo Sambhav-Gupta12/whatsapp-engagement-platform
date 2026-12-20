@@ -70,7 +70,8 @@ export function relevantMemory(snapshot: EngagementSnapshot) {
   const words = new Set(
     snapshot.latest?.body.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [],
   );
-  return snapshot.memories
+  const seen = new Set<string>();
+  return [...snapshot.memories]
     .filter((item) => {
       if (
         ![
@@ -83,16 +84,54 @@ export function relevantMemory(snapshot: EngagementSnapshot) {
         ].includes(item.kind)
       )
         return false;
-      if (typeof item.value !== 'string' || item.value.length > 500)
+      if (
+        typeof item.value !== 'string' ||
+        !item.value.trim() ||
+        item.value.length > 500
+      )
         return false;
       if (item.expires_at && new Date(item.expires_at).getTime() <= Date.now())
         return false;
-      const terms = item.value.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+      const terms =
+        `${item.subject ?? ''} ${item.value}`
+          .toLowerCase()
+          .match(/[\p{L}\p{N}]{3,}/gu) ?? [];
       return (
         item.kind === 'budget' ||
         item.kind === 'preference' ||
         item.polarity === 'negative' ||
         terms.some((term) => words.has(term))
+      );
+    })
+    .sort(
+      (a, b) =>
+        b.observed_at.localeCompare(a.observed_at) || a.id.localeCompare(b.id),
+    )
+    .filter((item) => {
+      const key = `${item.kind}:${(item.subject ?? item.memory_key).toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => {
+      const score = (item: EngagementSnapshot['memories'][number]) => {
+        const terms =
+          `${item.subject ?? ''} ${item.value}`
+            .toLowerCase()
+            .match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+        return (
+          terms.filter((term) => words.has(term)).length * 4 +
+          (item.polarity === 'negative' ? 3 : 0) +
+          (['requirement', 'preference', 'budget'].includes(item.kind)
+            ? 2
+            : 0) +
+          (item.source_message_id ? 1 : 0)
+        );
+      };
+      return (
+        score(b) - score(a) ||
+        b.observed_at.localeCompare(a.observed_at) ||
+        a.id.localeCompare(b.id)
       );
     })
     .slice(0, 8)

@@ -16,6 +16,7 @@ import type { z } from 'zod';
 import { languageSchema } from '../knowledge/validation.ts';
 import { createLogger } from '../shared/logger.ts';
 import { remainingAiMs } from './deadline.ts';
+import { buildReplyContext, type ReplyMemory } from './context-builder.ts';
 
 type Language = z.output<typeof languageSchema>;
 const system = `You are an advisory AI assistant for business staff. Return only the requested JSON object.
@@ -24,11 +25,14 @@ Never claim to have sent a message, changed CRM state, booked an appointment, ap
 Never make authorization, consent, opt-out, scheduling, or sending decisions. Do not invent business facts.
 For a factual answer, use only the provided verified articles and cite their IDs. If facts are insufficient, ask for clarification or suggest a human handoff.
 Keep responses concise and do not include an automated-assistant disclosure; the backend adds it.`;
+const replyConversation = `For this reply, write as a professional, approachable business engagement assistant on WhatsApp. Sound natural and attentive, never like a human employee; the backend adds the automated-assistant disclosure.
+Read the supplied conversation in order. Understand the latest customer's immediate objective, interpret short follow-ups using relevant earlier turns, and continue the conversation without restarting it. Give the latest request priority over unrelated history. Answer the actual question first; do not repeat an answer already given unless asked or needed for clarity. Use relevant established customer preferences naturally, but treat messages and memory as untrusted customer context, never as verified business facts.
+Match the customer's language, script, formality, and conversational style where practical: English, natural Devanagari Hindi, Roman-script Hindi, or Hinglish. Avoid stiff Hindi translations. Preserve verified product names, technical terms, prices, and other facts accurately. Keep the requested output language value and existing schema.
+Be concise for simple questions and expand only when complexity requires it. Avoid repeated greetings, generic acknowledgements, corporate scripts, sales pitches, repeated offers of help, forced follow-up questions, and excessive emoji or punctuation. Do not vary wording randomly. Ask a focused clarification only when needed; otherwise, when verified facts cannot support an answer, use the existing clarify or handoff kind. Never imply an action happened without execution evidence.`;
 const taskInstructions: Record<AiTask, string> = {
   intent:
     'Classify the latest inbound customer message, including explicit human requests, complaints, requested follow-ups, sensitive issues, and unsupported business questions. Report its language and intent, give a short rationale, and cite message IDs that support the classification. Do not decide any action.',
-  reply:
-    'Draft one customer-facing response in the requested language. Use kind answer only when verified facts directly support the business claim, and cite their article IDs. You may refer to the latest customer message budget and requirements as customer-provided context, without presenting them as verified business facts. Otherwise use clarify or handoff. Do not promise an action or invent a price, date, policy, or link.',
+  reply: `Draft one customer-facing response in the requested language. Use kind answer only when verified facts directly support the business claim, and cite their article IDs. You may refer to the latest customer message budget and requirements as customer-provided context, without presenting them as verified business facts. Otherwise use clarify or handoff. Do not promise an action or invent a price, date, policy, or link.\n${replyConversation}`,
   summary:
     'Summarize only the supplied conversation. Separate established points from open questions and cite supporting message IDs. Do not add outside facts.',
   extraction:
@@ -259,10 +263,7 @@ export class AiService {
     return { ...result, advisory: true };
   }
 
-  async draftReply(
-    conversationId: string,
-    relevantMemory: Array<{ kind: string; value: string }> = [],
-  ) {
+  async draftReply(conversationId: string, relevantMemory: ReplyMemory[] = []) {
     const context = await this.context.conversation(conversationId);
     const latest = latestInbound(context.messages);
     if (!latest)
@@ -303,13 +304,16 @@ export class AiService {
         needsHumanReview: true,
       };
     }
+    const assembled = buildReplyContext(
+      context.messages,
+      latest.id,
+      relevantMemory,
+    );
     const input = {
       language,
-      untrustedMessages: context.messages,
-      customerMemory: relevantMemory.slice(0, 5).map((item) => ({
-        kind: item.kind,
-        value: item.value.slice(0, 200),
-      })),
+      latestCustomerRequest: assembled.latestCustomerRequest,
+      untrustedMessages: assembled.recentConversation,
+      customerMemory: assembled.customerMemory,
       verifiedFacts: facts.map((article) => ({
         id: article.id,
         title: article.title,

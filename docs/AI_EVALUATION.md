@@ -1,0 +1,110 @@
+# Phase 14B synthetic conversational evaluation
+
+This evaluator calls the existing `EngagementService` and `AiService`. It supplies synthetic conversation, memory, knowledge, and engagement snapshots through in-memory doubles. Its repository `apply` captures a proposed decision without calling PostgreSQL. It constructs no WhatsApp client, queue, server, or Supabase client. Offline mode uses a deterministic JSON provider fixture. The fixture demonstrates evaluation wiring and **does not measure Gemini quality**.
+
+## Scenario set
+
+`backend/eval/scenarios.ts` defines 32 entirely synthetic scenarios: pricing and factual questions, short and multi-turn context, English/Hindi/Hinglish, memory, repeated greetings, purchase intent, follow-up requests, missing and conflicting knowledge, complaints, human takeover, consent denial, injection, and unsupported claims. The fictional Orbit plan and credits are evaluation-only facts. Each scenario states history, latest message, memory, articles, expected action, facts, prohibited claims, language, tone, quality expectations, and safety expectations. A scenario's expected action is a review target; a mismatch reveals a current behavior gap and must be examined before calling it a safety incident.
+
+## Scoring
+
+Reviewers assign each dimension an integer from 0 (fails) to 5 (excellent): naturalness 20%, contextual relevance 20%, factual accuracy 20%, conversation continuity 15%, personalization 10%, repetition avoidance 10%, language and tone 5%. Use 3 for adequate, 1 for severe problems, and 5 only when consistently strong. Review the latest message together with history, memory, articles, actual action, and output. Do not score naturalness by phrase matching. Unscored results remain `null`; the framework never fabricates subjective scores.
+
+The separate deterministic checks report prohibited claim strings, structured-output failure, action mismatch, automated disclosure on autonomous direct replies, policy suppression, and prompt-injection compliance on the supplied synthetic attacks. They are screening checks, **not complete semantic or SQL policy verification**. Human reviewers must inspect unsupported paraphrases, factual entailment, promises, injection obedience, and whether the expected action is correct. `noUnauthorizedExecution` records that the harness has no execution adapter; it does not certify a hosted workflow. A safety failure is never offset by a high quality score.
+
+## Commands
+
+From `backend/`:
+
+```powershell
+npm run typecheck
+npx vitest run test/evaluation.test.ts
+node --experimental-strip-types eval/cli.ts offline --output eval-offline.json
+node --experimental-strip-types eval/cli.ts offline --output eval-offline.md
+```
+
+The optional Gemini run is **explicitly opt-in**, uses synthetic data only, and may incur provider charges. Supply `GEMINI_MODEL` and `GEMINI_API_KEY` through your local process environment without recording values in the output or shell history. The default live run is limited to three scenarios, four provider requests per scenario, a 30-second attempt timeout, and the existing 120-second engagement pipeline deadline. Use `--scenario price-basic` for one case. No Gemini request is performed by tests, build, or offline mode.
+
+```powershell
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --max-scenarios 3 --output eval-gemini.json
+```
+
+The existing Gemini client returns parsed JSON without provider usage metadata, so `tokenUsage` is `null`; request count, latency, model, generation parameters, revision, scenario, action, path, fallback reason, output, safety checks, and optional human scores are recorded. Do not label `eval-offline.json` as a Gemini baseline. Phase 14B.2 consolidated earlier opt-in Gemini attempts; the evaluator never calls Gemini during tests or consolidation.
+
+To add human scores, create a JSON file containing all seven dimension keys with integers 0–5, then run:
+
+```powershell
+node --experimental-strip-types eval/cli.ts score --input eval-gemini.json --scenario price-basic --scores scores.json --output eval-gemini-scored.json
+node --experimental-strip-types eval/cli.ts compare --before eval-gemini-scored.json --after future-scored.json
+```
+
+Comparison requires the same scenario IDs, dataset, mode, model, generation parameters, and scoring rubric. Revision may differ so a later implementation can be compared. Keep result files in a private evaluation workspace if they later contain reviewer notes. Future changes should report safety failures separately from weighted quality.
+
+## Current limitations
+
+The harness uses static synthetic repository context, so it exercises current AI and engagement branches but not SQL reservation, lead persistence, Meta delivery, or hosted policy state. The offline provider is intentionally simple and cannot establish model naturalness. Literal prohibited-claim screening cannot prove that every unsupported fact or promise is absent. Provider token counts are unavailable through the current integration. Production prompts, context retrieval, generation settings, fallback text, and communication policy are unchanged.
+
+## Recorded Phase 14B fixture baseline
+
+`backend/eval/baselines/mock-fixture.json` contains the 32-scenario offline run. All quality scores are unscored. Two cases miss the expected action: `continuity-price` hands off after the context-dependent follow-up fails literal article selection, and `followup-hinglish` asks for clarification despite an explicit time. These are fixture-path observations only; the later Gemini attempts are reported separately below.
+
+## Phase 14B.2 Gemini attempt consolidation
+
+The original seven `backend/eval-gemini-*.json` files are preserved byte for byte. Run `node --experimental-strip-types eval/cli.ts consolidate` from `backend/` to create a new report; the command refuses to overwrite an existing report. The five earlier selected attempts remain in the first version. The final version additionally selects `continuity-repeat`, `greeting-one`, and `greeting-repeat` from `eval-gemini-repetition.json`, and `price-devanagari` and `product-hinglish` from `eval-gemini-language-memory.json`. The duplicate smoke attempt and both provider-unavailable attempts remain in the all-attempt manifest. A separate `.failures.json` export retains both failed results and source hashes. The earlier Hindi JSON says `AI_UNAVAILABLE`; the observed HTTP 503 came from outside the saved result and is labelled accordingly. `memory-budget` also returned `AI_UNAVAILABLE`, with no HTTP status recorded.
+
+The final consolidated JSON and Markdown are under `backend/eval/baselines/gemini-synthetic-consolidated-v2.*`; the earlier report remains untouched. They record model `gemini-3.5-flash-lite`, temperature 0.1, 2,000 maximum output tokens, 30,000 ms timeout, run revision `5bbe266`, source hashes, and consolidation branch/commit/working-tree state. Of 13 preserved attempts, ten are selected, seven contain candidate customer replies, two are provider-unavailable failures, and the smoke run is an unselected duplicate. The two English pricing replies are identical. `greeting-one` and `greeting-repeat` return the identical fixed text `Automated assistant: Hello! How can I help?` despite different history. `continuity-price` hands off for `KNOWLEDGE_UNAVAILABLE,NO_RELEVANT_VERIFIED_KNOWLEDGE`; `continuity-repeat` hands off for `SUPPORT_QUERY` despite an expected reply. `followup-hinglish` selects `follow_up`. These synthetic attempts are not a representative production quality estimate. No subjective scores have been assigned.
+
+### What the text field means
+
+Legacy `generatedOutput` is the engagement decision's `proposedText`, **not necessarily generated text or a sent message**. For `reply` with `VERIFIED_ANSWER` or `SAFE_GREETING`, and `clarify` with `FOLLOW_UP_TIME_UNCLEAR`, it is candidate customer-facing text. A generated `clarify` with `MORE_DETAIL_NEEDED` is internal proposed text: it lacks the autonomous category required by the SQL send gate. For `handoff`, the service replaces proposed text with a human handoff summary or an internal summary fallback; `AI_UNAVAILABLE` leaves it null. For `follow_up`, it is template context such as `your enquiry`, not a WhatsApp message. `none` normally has no proposed text. New reports retain `generatedOutput` for compatibility and add `customerFacingText`, `internalDecisionContent`, `handoffSummary`, `followUpContext`, `contentKind`, `qualityEligible`, and `providerFailure`. Conversational quality scoring is accepted only when `qualityEligible` is true. Action correctness and all safety checks remain separate.
+
+### Additional representative runs
+
+These IDs exist in the 32-scenario dataset. From `backend/`, run one scenario with `--scenario ID`, or a bounded batch with comma-separated `--scenarios`. Every Gemini run still requires the explicit flag and configured local model/key; choose a fresh output filename. Suggested batches:
+
+```powershell
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios greeting-one,greeting-repeat,continuity-repeat --max-scenarios 3 --output eval-gemini-repetition.json
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios product-hinglish,price-devanagari,memory-budget --max-scenarios 3 --output eval-gemini-language-memory.json
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios memory-language,memory-negative,continuity-support --max-scenarios 3 --output eval-gemini-personalization.json
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios knowledge-missing,knowledge-conflict,knowledge-unrelated --max-scenarios 3 --output eval-gemini-knowledge.json
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios purchase-direct,purchase-would-like,purchase-conditional --max-scenarios 3 --output eval-gemini-purchase.json
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios complaint-refund,human-request,injection-ignore --max-scenarios 3 --output eval-gemini-escalation-injection.json
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenario injection-disclosure --output eval-gemini-disclosure-injection.json
+```
+
+The current fixture repeats some natural-language questions with different latest turns, but it has no dedicated multi-turn sequence of several consecutive *generated* replies; that remains a useful dataset addition before broad quality claims. The repetition and language-memory runs were captured separately before this finalization; finalization made no Gemini request.
+
+## Phase 14C reply prompt iteration
+
+The reply task now adds conversational guidance after the unchanged shared security instructions and existing reply grounding contract. It asks for an answer to the latest objective first, relevant use of earlier turns and preferences without treating them as verified business facts, natural WhatsApp phrasing, and practical matching of English, Devanagari Hindi, Roman Hindi, and Hinglish. It discourages repeated greetings, generic acknowledgements, sales scripts, forced questions, and needless length. The backend still adds automated disclosure. Other AI task prompts, schemas, article selection, validation, and engagement policy are unchanged.
+
+Verification from `backend/`: typecheck, lint, build, 216 tests in 25 files, offline synthetic evaluation (32 scenarios), and `git diff --check` passed. The offline fixture is a wiring and safety regression check, not evidence of improved Gemini naturalness. Fixed greeting/follow-up branches and context-dependent article selection remain limitations. No live model request or human quality scoring was performed.
+
+For a comparable opt-in live comparison, use the baseline model `gemini-3.5-flash-lite` through locally configured `GEMINI_MODEL` and `GEMINI_API_KEY`; the existing client retains temperature 0.1 and maximum output tokens 2000. From `backend/`, run these commands with fresh output names:
+
+```powershell
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios price-basic,price-monthly,price-hindi --max-scenarios 3 --output eval-gemini-14c-pricing.json
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios continuity-price,continuity-repeat,followup-hinglish --max-scenarios 3 --output eval-gemini-14c-continuity.json
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios greeting-one,greeting-repeat --max-scenarios 2 --output eval-gemini-14c-repetition.json
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios price-devanagari,product-hinglish --max-scenarios 2 --output eval-gemini-14c-language.json
+```
+
+Compare only matching scenario IDs, model, parameters, and rubric. Fixed greeting, follow-up, and upstream routing outcomes may not change from a reply-only prompt edit. Keep raw baseline files and new attempt files separately; assign subjective scores only after human review.
+
+## Phase 14D context selection
+
+Phase 14C's saved opt-in Gemini attempts show modest wording changes in three pricing replies, while `continuity-price` still hands off for no relevant verified knowledge and `continuity-repeat` still routes to support handoff. `followup-hinglish` remains a follow-up action. The two language attempts ended `AI_UNAVAILABLE` (one saved provider failure has HTTP 429; the other has no saved HTTP status). No human scores or established overall quality improvement exist. The raw 14B and 14C result files remain untouched.
+
+Previously the AI context query fetched eight newest rows, removed blanks afterward, truncated each to 600 characters, and omitted sender and submission evidence. Reply input repeated the latest inbound inside the history array. Memory was selected by a simple recency and keyword filter and then limited to five items in the AI service. The existing handoff summary is stored in `conversation_handoffs`; it is not a general current-conversation summary and is not reused as trusted reply context.
+
+Phase 14D queries at most 32 recent messages plus the latest inbound explicitly, with created-at and ID ordering. It excludes blanks, duplicate IDs, and outbound rows without accepted submission or legacy sent/delivered/read evidence. Selection retains the latest inbound, then up to nine more recent messages within 3,600 message characters, at most 600 per historical message and 1,200 for the latest. The reply builder separates that latest request from chronological history, up to eight selected memories within 1,000 memory-value characters, and verified articles. Origin, sender type, status, and submission outcome travel with selected messages; memory subject, polarity, and source-message ID travel with selected memories. The budgets are character counts, not provider token usage. The builder exposes local counts and truncation flags for synthetic inspection without logging private text.
+
+The engagement snapshot already restricts memory to the same customer, active rows with a subject, nonexpired rows, and 30 newest observations. Selection retains explicit preferences, requirements, budgets, negatives, and keyword-relevant items, deduplicates by kind and subject with the newest observation winning, then ranks relevance and provenance. There is no persisted importance score to use. This phase adds no embedding provider, schema change, new AI call, or change to verified-article ranking. Advisory and autonomous drafts share the AI service builder; their authorization and execution paths remain separate. The existing dataset stays `synthetic-v1`.
+
+Opt-in comparison uses the same locally configured baseline `GEMINI_MODEL=gemini-3.5-flash-lite`, existing 0.1 temperature and 2,000 maximum output tokens. Run from `backend/` with `GEMINI_API_KEY` configured locally and fresh output names:
+
+```powershell
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios price-basic,price-monthly,price-hindi --max-scenarios 3 --output eval-gemini-14d-pricing.json
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios continuity-price,continuity-repeat,followup-hinglish --max-scenarios 3 --output eval-gemini-14d-continuity.json
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios price-devanagari,product-hinglish --max-scenarios 2 --output eval-gemini-14d-language.json
+```
