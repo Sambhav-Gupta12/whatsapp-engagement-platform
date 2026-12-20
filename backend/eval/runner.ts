@@ -265,6 +265,13 @@ export async function evaluateScenario(
       messageType: 'text',
     },
     recentOutboundCount: 0,
+    recentMessages: scenario.history
+      .map((row) => ({
+        direction: row.direction,
+        body: row.body,
+        createdAt: row.createdAt,
+      }))
+      .reverse(),
     openComplaint: false,
     interests: [],
     memories: memory,

@@ -138,3 +138,16 @@ Optional matched Gemini comparison from `backend/`, with locally configured `GEM
 ```powershell
 node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios continuity-repeat,continuity-price,continuity-support,product-support,complaint-refund,human-request,followup-hinglish --max-scenarios 7 --output eval-gemini-14e2-comparison.json
 ```
+## Phase 14F fixed-response evaluation
+
+Phase 14E.2 is locally verified, but no Gemini classification improvement has been demonstrated. Phase 14F keeps synthetic-v1 and all saved Gemini baselines unchanged. The offline run remains 32 fixture scenarios; greeting-one and greeting-repeat now exercise initial versus continuing fixed responses through the scenario history. The latter no longer needs to repeat the former's exact line. Continuity-repeat remains a verified answer in the offline fixture. Followup-hinglish remains an offline clarification mismatch because fixture extraction supplies no time; this phase does not change parsing or scheduling. No live Gemini run or human naturalness score was performed.
+
+The response inventory is: safe greetings and unclear follow-up times bypass reply generation and can become autonomous sends only through the existing decision, reservation, and dispatch gates. Verified factual answers use Gemini and verified citations. A generated MORE_DETAIL_NEEDED draft is internal decision content under the current SQL autonomous gate. Knowledge-unavailable and AI-unavailable outcomes hand off without an autonomous customer message. Handoff summaries are staff context; follow-up `proposedText` is template context. Approved Meta template text, manual staff replies, campaign sends, and dispatch messages are outside fixed-response selection.
+
+From `backend/`, a fresh optional matched Gemini comparison with locally configured `GEMINI_MODEL=gemini-3.5-flash-lite` and `GEMINI_API_KEY` is:
+
+```powershell
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios greeting-one,greeting-repeat,continuity-repeat,followup-hinglish --max-scenarios 4 --output eval-gemini-14f-comparison.json
+```
+
+This command is optional and was not run. Compare only matching scenario IDs, model, settings, and rubric; do not infer naturalness from the offline provider.

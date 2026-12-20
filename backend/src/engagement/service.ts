@@ -9,6 +9,7 @@ import type {
   EngagementSnapshot,
 } from './repository.ts';
 import { classifyCommunicationRestriction } from '../whatsapp/opt-out.ts';
+import { fixedResponse } from './responses.ts';
 import {
   parseCalendarFollowUpTime,
   parseRelativeFollowUpTime,
@@ -587,12 +588,11 @@ export class EngagementService {
           reasonCodes: ['FOLLOW_UP_TIME_UNCLEAR'],
           purchaseInterest,
           autoCategory: 'clarification',
-          proposedText:
-            classification.language === 'hi'
-              ? 'स्वचालित सहायक: हम आपसे किस समय संपर्क करें?'
-              : classification.language === 'hinglish'
-                ? 'AI assistant: Hum aapse kis time follow up karein?'
-                : 'Automated assistant: What time would you like us to follow up?',
+          proposedText: fixedResponse(
+            'follow_up_time',
+            classification.language,
+            snapshot,
+          ),
         };
       if (
         classification.intent === 'support' &&
@@ -603,12 +603,11 @@ export class EngagementService {
         classification.intent === 'greeting' &&
         /^\s*(hi|hello|hey|namaste|नमस्ते|नमस्कार)[!. ]*\s*$/i.test(latest.body)
       ) {
-        const proposedText =
-          classification.language === 'hi'
-            ? 'स्वचालित सहायक: नमस्ते! मैं आपकी कैसे मदद कर सकता हूँ?'
-            : classification.language === 'hinglish'
-              ? 'AI assistant: Namaste! Main aapki kaise madad kar sakta hoon?'
-              : 'Automated assistant: Hello! How can I help?';
+        const proposedText = fixedResponse(
+          'greeting',
+          classification.language,
+          snapshot,
+        );
         return {
           action: 'reply',
           reasonCodes: ['SAFE_GREETING'],
