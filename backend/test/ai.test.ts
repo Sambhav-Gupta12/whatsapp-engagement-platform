@@ -120,6 +120,15 @@ describe('grounded AI service', () => {
     expect(intentCall.systemInstruction).toContain(
       'Classify the latest inbound customer message',
     );
+    expect(intentCall.systemInstruction).toContain(
+      'included support or support-channel information',
+    );
+    expect(intentCall.systemInstruction).toContain(
+      'active technical or account-specific problem',
+    );
+    expect(intentCall.systemInstruction).toContain(
+      'Words such as support, help, assistance, or service alone do not establish a problem',
+    );
   });
   it('classifies a customer message with validated evidence', async () => {
     client.generate.mockResolvedValue({

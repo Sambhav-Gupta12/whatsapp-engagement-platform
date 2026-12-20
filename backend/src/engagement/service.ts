@@ -66,6 +66,23 @@ const sensitive =
 const question =
   /[?？]|\b(what|where|when|how|why|price|cost|available|batao|kitna|kya|kab)\b|क्या|कब|कितना/i;
 
+// Only an explicit feature/channel question may correct an overbroad AI support label.
+// Policy gates and AI complaint/human/sensitive labels run before this check.
+export function isInformationalSupportQuestion(body: string): boolean {
+  const informational =
+    /\b(includ(?:e|ed|es)|offer(?:ed|s)?|available|which|what|does|do|milta|milti|hai|kya)\b|मिलता|मिलती|शामिल|क्या/u.test(
+      body.toLowerCase(),
+    );
+  const supportTopic = /\b(support|helpdesk|assistance)\b|सपोर्ट|सहायता/u.test(
+    body.toLowerCase(),
+  );
+  const activeIssue =
+    /\b(my|mine|account|login|error|issue|problem|not working|failed|cannot|can't|unable|fix|resolve|help me|mera|meri|nahi|nahin)\b|मेरा|मेरी|समस्या|दिक्कत|नहीं/u.test(
+      body.toLowerCase(),
+    );
+  return informational && supportTopic && !activeIssue;
+}
+
 export function relevantMemory(snapshot: EngagementSnapshot) {
   const words = new Set(
     snapshot.latest?.body.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [],
@@ -577,7 +594,10 @@ export class EngagementService {
                 ? 'AI assistant: Hum aapse kis time follow up karein?'
                 : 'Automated assistant: What time would you like us to follow up?',
         };
-      if (classification.intent === 'support')
+      if (
+        classification.intent === 'support' &&
+        !isInformationalSupportQuestion(latest.body)
+      )
         return { action: 'handoff', reasonCodes: ['SUPPORT_QUERY'] };
       if (
         classification.intent === 'greeting' &&

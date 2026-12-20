@@ -4,6 +4,7 @@ import {
   explicitPurchaseInterest,
   policyGate,
   relevantMemory,
+  isInformationalSupportQuestion,
 } from '../src/engagement/service.ts';
 import {
   dispatchFollowUpJob,
@@ -94,6 +95,47 @@ function harness(
 }
 
 describe('engagement journey', () => {
+  it.each([
+    ['What support is included?', true],
+    ['Kya support milta hai?', true],
+    ['क्या सपोर्ट शामिल है?', true],
+    ['My account support is not working', false],
+    ['I need help with my login error', false],
+    ['Please get a human support agent', false],
+  ])('distinguishes informational support text: %s', (body, expected) => {
+    expect(isInformationalSupportQuestion(body)).toBe(expected);
+  });
+
+  it('routes included support through grounded drafting even with an overbroad support label', async () => {
+    const h = harness(snapshot('What support is included?'));
+    h.ai.classify.mockResolvedValue({
+      intent: 'support',
+      confidence: 0.95,
+      language: 'en',
+    });
+    const result = await h.service.process(conversationId);
+    expect(h.ai.draftReply).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({
+      action: 'reply',
+      reasonCodes: ['VERIFIED_ANSWER'],
+    });
+  });
+
+  it.each([
+    'My account support is not working',
+    'I want a refund for support',
+    'I need a human support agent',
+  ])('retains mandatory support handoff for %s', async (body) => {
+    const h = harness(snapshot(body));
+    h.ai.classify.mockResolvedValue({
+      intent: 'support',
+      confidence: 0.95,
+      language: 'en',
+    });
+    const result = await h.service.process(conversationId);
+    expect(result.action).toBe('handoff');
+    expect(h.ai.draftReply).not.toHaveBeenCalled();
+  });
   it.each([
     [
       'I would like to purchase the premium plan. Please tell me how to proceed.',

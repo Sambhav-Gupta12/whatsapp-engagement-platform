@@ -1,5 +1,4 @@
 import { HttpError } from '../shared/errors.ts';
-import type { VerifiedArticle } from '../knowledge/validation.ts';
 import type { AiContextRepository, ContextMessage } from './context.ts';
 import type { KnowledgeRepository } from '../knowledge/repository.ts';
 import type { AiJsonClient, AiTask } from './client.ts';
@@ -17,6 +16,8 @@ import { languageSchema } from '../knowledge/validation.ts';
 import { createLogger } from '../shared/logger.ts';
 import { remainingAiMs } from './deadline.ts';
 import { buildReplyContext, type ReplyMemory } from './context-builder.ts';
+import { selectRelevantArticles } from './retrieval.ts';
+export { selectRelevantArticles } from './retrieval.ts';
 
 type Language = z.output<typeof languageSchema>;
 const system = `You are an advisory AI assistant for business staff. Return only the requested JSON object.
@@ -31,7 +32,7 @@ Match the customer's language, script, formality, and conversational style where
 Be concise for simple questions and expand only when complexity requires it. Avoid repeated greetings, generic acknowledgements, corporate scripts, sales pitches, repeated offers of help, forced follow-up questions, and excessive emoji or punctuation. Do not vary wording randomly. Ask a focused clarification only when needed; otherwise, when verified facts cannot support an answer, use the existing clarify or handoff kind. Never imply an action happened without execution evidence.`;
 const taskInstructions: Record<AiTask, string> = {
   intent:
-    'Classify the latest inbound customer message, including explicit human requests, complaints, requested follow-ups, sensitive issues, and unsupported business questions. Report its language and intent, give a short rationale, and cite message IDs that support the classification. Do not decide any action.',
+    'Classify the latest inbound customer message using relevant recent turns to resolve short references, while giving an explicit new topic priority. Use product for general product facts, included support or support-channel information; pricing for price or subscription questions. Use support for an active technical or account-specific problem, complaint for a complaint or refund request, human_request for an explicit request for a person, follow_up for a customer request to be contacted later, and the existing sensitive, unsupported, purchase, greeting, availability, and other categories as appropriate. Words such as support, help, assistance, or service alone do not establish a problem. Distinguish hypothetical questions from reported active problems. Do not infer authorization or decide any action. Report language, a short rationale, and latest-message evidence ID.',
   reply: `Draft one customer-facing response in the requested language. Use kind answer only when verified facts directly support the business claim, and cite their article IDs. You may refer to the latest customer message budget and requirements as customer-provided context, without presenting them as verified business facts. Otherwise use clarify or handoff. Do not promise an action or invent a price, date, policy, or link.\n${replyConversation}`,
   summary:
     'Summarize only the supplied conversation. Separate established points from open questions and cite supporting message IDs. Do not add outside facts.',
@@ -78,71 +79,6 @@ function languageFor(preferred: Language | null, text: string): Language {
   if (/\b(kya|hai|chahiye|kitna|mujhe|aap|kab|karna|bhejo)\b/i.test(text))
     return 'hinglish';
   return 'en';
-}
-const stopWords = new Set([
-  'the',
-  'and',
-  'for',
-  'with',
-  'what',
-  'when',
-  'this',
-  'that',
-  'your',
-  'you',
-  'are',
-  'can',
-  'hai',
-  'kya',
-  'aap',
-  'mujhe',
-  'please',
-  'about',
-  'ka',
-  'ki',
-  'ke',
-  'aur',
-  'है',
-  'क्या',
-  'आप',
-]);
-function tokens(text: string) {
-  return [
-    ...new Set(
-      (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter(
-        (word) => word.length >= 3 && !stopWords.has(word),
-      ),
-    ),
-  ];
-}
-export function selectRelevantArticles(
-  articles: VerifiedArticle[],
-  question: string,
-  language: Language,
-) {
-  const terms = tokens(question);
-  if (!terms.length) return [];
-  return articles
-    .filter(
-      (article) => article.language === language || article.language === 'en',
-    )
-    .map((article) => {
-      const searchable =
-        `${article.article_key} ${article.title} ${article.body}`.toLowerCase();
-      const title = `${article.article_key} ${article.title}`.toLowerCase();
-      const score = terms.reduce(
-        (sum, term) =>
-          sum + (title.includes(term) ? 3 : searchable.includes(term) ? 1 : 0),
-        0,
-      );
-      return { article, score };
-    })
-    .filter((item) => item.score > 0)
-    .sort(
-      (a, b) => b.score - a.score || a.article.id.localeCompare(b.article.id),
-    )
-    .slice(0, 4)
-    .map((item) => item.article);
 }
 function disclose(language: Language, text: string) {
   const prefix =
@@ -277,6 +213,8 @@ export class AiService {
       await this.knowledge.verified(),
       latest.body,
       language,
+      context.messages.filter((message) => message.id !== latest.id),
+      relevantMemory,
     );
     if (!facts.length) return fallback(language);
     if (
