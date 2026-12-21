@@ -1,5 +1,7 @@
 # Phase 14B synthetic conversational evaluation
 
+Phase 14H release assessment: see [PHASE_14_EVALUATION_REPORT.md](PHASE_14_EVALUATION_REPORT.md) for preserved historical selection, the observed 14G.2 profile decision, exact bounded opt-in final Gemini commands, comparison limits, and Phase 14I plan. The blinded paired worksheet is [PHASE_14_HUMAN_REVIEW.md](PHASE_14_HUMAN_REVIEW.md). Final conversational quality improvement remains unverified pending the final synthetic Gemini run and human review. The earlier statements below describe their respective historical phases.
+
 This evaluator calls the existing `EngagementService` and `AiService`. It supplies synthetic conversation, memory, knowledge, and engagement snapshots through in-memory doubles. Its repository `apply` captures a proposed decision without calling PostgreSQL. It constructs no WhatsApp client, queue, server, or Supabase client. Offline mode uses a deterministic JSON provider fixture. The fixture demonstrates evaluation wiring and **does not measure Gemini quality**.
 
 ## Scenario set

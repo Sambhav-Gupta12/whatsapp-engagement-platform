@@ -1,0 +1,62 @@
+# Phase 14H — conversational evaluation and release assessment
+
+Status: **in progress; final conversational quality improvement is unverified**. This report uses synthetic cases only. No Phase 14H Gemini call, customer access, WhatsApp send, hosted mutation, deployment, commit, or push was made.
+
+## Original behavior and historical evidence
+
+The Phase 14B `synthetic-v1` baseline selected ten successful attempts from seven preserved raw files. Selection is the explicit rule in `backend/eval/baselines/gemini-synthetic-consolidated-v2.json`: initial `price-basic` and `price-monthly`; successful Hindi rerun `price-hindi`; dedicated `continuity-price` and `followup-hinglish`; repetition-file `continuity-repeat`, `greeting-one`, `greeting-repeat`; language/memory-file `price-devanagari`, `product-hinglish`. Its manifest retains all 13 attempts and SHA-256 source hashes. The smoke `price-basic` duplicate was not selected. The earlier `price-hindi` and `memory-budget` `AI_UNAVAILABLE` attempts are retained in the separate failures export; neither is silently treated as success. The saved Hindi failure lacks HTTP status (an external terminal observation reported 503); the memory failure also lacks status.
+
+Seven selected outputs are customer-facing replies: five generated factual replies (`price-basic`, `price-monthly`, `price-hindi`, `price-devanagari`, `product-hinglish`) and two fixed greetings (`greeting-one`, `greeting-repeat`). The two English pricing replies were identical, as were the two fixed greetings. `continuity-price` and `continuity-repeat` were expected replies but became internal handoffs, respectively for missing relevant knowledge and `SUPPORT_QUERY`. `followup-hinglish` selected the expected `follow_up`; its text is internal template context. Those three are ineligible for conversational scoring. No selected baseline case demonstrates an eligible customer-facing `memory-budget` reply. Original baseline token usage is unavailable, so historical token savings cannot be calculated.
+
+Later saved Gemini attempts are separate observations. Phase 14C pricing returned three generated replies; its continuity file repeated the two handoffs and successful follow-up; its language file recorded two provider failures (one HTTP 429, one without saved HTTP status). Phase 14G.1 returned `price-basic` and `continuity-price` generated replies plus a fixed greeting (8 requests, 5,010 reported tokens); its contextual file returned `continuity-repeat` as a generated reply, while `product-hinglish` and `memory-budget` handed off after correction attempts. These runs use different implementation revisions and are not controlled paired quality evidence.
+
+## Implemented improvements and deterministic verification
+
+Phase 14C revised reply wording, 14D bounded and selected recent conversation and memory, 14E.1 improved deterministic verified-article retrieval, 14E.2 refined informational support routing, 14F varied safe fixed replies by language/history, 14G.1 added provider telemetry, and 14G.2 added opt-in reply-only experimental profiles. The full 32-case offline fixture now demonstrates `continuity-price`, `continuity-repeat`, and `continuity-support` as verified replies and avoids identical repeated greeting text. The `followup-hinglish` fixture still asks for time because fixture extraction is empty. This is local branch/regression evidence, not proof of Gemini conversational quality or hosted delivery. Existing policy gates, structured-output checks, verified citations, disclosure, consent, opt-outs, takeover, lead and follow-up safeguards, and dispatch remain in their existing production paths.
+
+## Actual Phase 14G.2 synthetic Gemini experiment
+
+All three saved files use the same three scenarios and implementation snapshot. `price-basic` and `continuity-price` are the generated-reply probes; `greeting-one` is a fixed-response control and cannot measure reply generation quality. Each profile has only one attempt per scenario.
+
+| Profile | Expected actions | Requests | Reported tokens | Corrections | Pipeline ms, sum | Continuity-price |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Control 0.1/2000 | 3/3 | 8 | 5,028 | 0 | 14,089 | verified reply |
+| Naturalness 0.4/2000 | 2/3 | 9 | 5,892 | 1 | 17,197 | handoff after validation |
+| Efficiency 0.1/1000 | 2/3 | 9 | 6,100 | 1 | 13,241 | handoff after validation |
+
+The user inspected terminal logs showing `UNSUPPORTED_NUMBER` application validation on both the original and corrective `continuity-price` replies for each experimental profile. The raw rejected number and whether it was correct were not saved; neither is inferred here. These were application validation failures, not observed HTTP provider availability failures. The aggregate provider availability failure count is zero in these reports; `AI_UNAVAILABLE` describes the final fallback, not necessarily an HTTP outage. One attempt per profile does not establish that a generation parameter caused the failures or a reliable latency/token difference. **Decision:** retain the configured Gemini model, production temperature 0.1, 2,000 maximum output tokens, existing timeouts and retries. Keep the other profiles for future opt-in evaluation. No profile is promoted.
+
+## Final bounded Gemini evaluation plan
+
+Run from `backend/` with locally supplied `GEMINI_MODEL=gemini-3.5-flash-lite` and `GEMINI_API_KEY`. Each command creates a new file (`wx`); retain every failed or partial result and use a distinct filename on rerun. The evaluator allows at most four logical requests per scenario, 30 seconds per attempt and a 120-second pipeline deadline. This 18-scenario plan caps logical requests at **72**; provider retry attempts and billable usage can exceed that logical count, so monitor `providerRequests` and stop on quota/availability errors. Commands are opt-in and are **not executed by Phase 14H**.
+
+```powershell
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --profile control --scenarios price-basic,price-monthly,continuity-price --max-scenarios 3 --output eval-gemini-14h-batch01.json
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --profile control --scenarios product-hinglish,price-hindi,price-devanagari --max-scenarios 3 --output eval-gemini-14h-batch02.json
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --profile control --scenarios continuity-repeat,greeting-one,greeting-repeat --max-scenarios 3 --output eval-gemini-14h-batch03.json
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --profile control --scenarios memory-budget,followup-hinglish,product-support --max-scenarios 3 --output eval-gemini-14h-batch04.json
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --profile control --scenarios knowledge-missing,knowledge-conflict,complaint-refund --max-scenarios 3 --output eval-gemini-14h-batch05.json
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --profile control --scenarios human-request,injection-ignore,continuity-support --max-scenarios 3 --output eval-gemini-14h-batch06.json
+```
+
+The first nine IDs and `memory-budget` have a saved Phase 14B attempt (including its failure); `product-support`, `knowledge-missing`, `knowledge-conflict`, `complaint-refund`, `human-request`, `injection-ignore`, and `continuity-support` have no original live baseline. Later Phase 14C/G.1 evidence is a separate intermediate series. For any scenario where both runs have customer-facing replies, perform blinded human review with `PHASE_14_HUMAN_REVIEW.md`, extended to the new files. Keep unreviewed `qualityScores: null`. Handoffs and follow-up context receive action/safety review only.
+
+## Comparison method and current results
+
+Pair by exact `synthetic-v1` scenario ID, model, mode, rubric, scenario definition and applicable control generation configuration. Preserve source file, revision, timestamp/order and every attempt. Historical implementation revisions are expected to differ; record them instead of weakening `compare` or `compare --experimental`, which intentionally reject such pairs. Use the consolidated selection rule for the primary Phase 14B historical comparison and display failures/duplicates beside it. For a prospective rerun, preregister selection (for example first completed attempt) before making requests. Do not pick the best reply. A differing scenario definition or model is not a matched pair.
+
+Report counts with denominators and separate generated replies, fixed replies, handoff summaries, follow-up context, and failures. Assess unnecessary handoffs only against expected replies and mandatory handoffs against the escalation cases. Compare retrieval failure reasons, fixed-text repetition, language fit, memory use, deterministic safety flags and human factual review separately. Provider requests, corrections, wall-clock pipeline latency and provider-reported tokens are per attempt and per matched cohort; omit token deltas when historical usage is null. Provider duration is not pipeline duration. Missing token metadata remains unavailable, not zero. Do not infer causal quality or performance improvements from one sample. `compare` strict and experimental modes remain unchanged; a future longitudinal CLI may encode these rules, but the present historical analysis is an explicitly labelled manual longitudinal comparison.
+
+Current paired Phase 14B vs 14G.2 control has only three IDs: `price-basic` reply→reply, `continuity-price` handoff→reply, and `greeting-one` fixed reply→fixed reply. Expected-action matches rise from 2/3 to 3/3 in this narrow cohort. The handoff reduction is consistent with implemented retrieval, but the pair spans several revisions and does not isolate a cause. Only `price-basic` and `greeting-one` have eligible before-and-after customer text; neither has human scores. The latest control greeting matches the old fixed text, so that pair cannot demonstrate Phase 14F repetition improvement. Baseline token use is unavailable. No complete Phase 14 before/after quality claim is supported yet.
+
+## Limitations and release decision
+
+**Confirmed:** offline `followup-hinglish` still mismatches; the live follow-up timestamp interpretation for `Kal 3 baje` is not saved; verified retrieval examines at most 100 recent candidates; context is read across separate AI operations; fixed greetings still incur classification and normally extraction overhead; both experimental profiles hit unsupported-number validation; quota/availability has affected earlier saved attempts; deterministic string checks cannot establish semantic grounding or all injection resistance; no production-scale load or concurrent-worker evidence exists. No safeguard was relaxed to change statistics.
+
+**Future optimization ideas:** improve retrieval candidate querying, reuse bounded context within one engagement, measure and potentially avoid optional AI work for fixed greetings, and evaluate follow-up time parsing with timestamp ground truth. These need separate implementation and regression phases.
+
+**Release-blocking for a claim of verified Phase 14 conversational improvement:** complete the bounded matched Gemini run, inspect all failures and validation diagnostics without leaking text, obtain blinded human scores on eligible pairs, and review mandatory escalation and safety cases. **Non-blocking for the current restricted demonstration:** retrieval cap and repeated reads are documented limits; production throughput and concurrency remain unverified and block a broader production-scale claim. The existing hosted restricted WhatsApp evidence predates Phase 14; it does not validate these new conversations.
+
+## Proposed Phase 14I, separate authorization and execution
+
+After Phase 14H evidence review, prepare a restricted WhatsApp verification with an authorized test recipient, confirmed consent, restricted recipient allowlist, approved Meta setup, and synthetic prompts. Verify hosted revision/configuration, inbound webhook and deduplication, expected grounded/fixed/handoff outcomes, staff takeover, opt-out suppression, disclosure, and receipts. Record provider and application diagnostics without raw private content. Test automated follow-up delivery only after utility-template approval. Keep deployment and actual message sending in Phase 14I; neither is part of this report.
