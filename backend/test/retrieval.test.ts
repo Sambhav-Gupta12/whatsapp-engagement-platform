@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { selectRelevantArticles } from '../src/ai/service.ts';
 import { article } from '../eval/scenarios.ts';
+import { subscriptionArticles, subscriptionHistory } from '../eval/subscription-context.ts';
 
 it('retrieves verified plan facts for a monthly follow-up after the plan was named', () => {
   expect(
@@ -89,4 +90,27 @@ it('matches broad enquiries only to relevant verified overview facts', () => {
     expect(selectRelevantArticles([overview], question, 'en').map((item) => item.id)).toEqual([overview.id]);
   }
   expect(selectRelevantArticles([article], 'What services do you offer?', 'en')).toEqual([]);
+});
+
+it.each([
+  [false, 'Can you explain it briefly?', 'subscription_pricing'],
+  [true, 'Can you explain it briefly?', 'subscription_plans'],
+  [true, 'Tell me more.', 'subscription_plans'],
+] as const)('resolves overlapping subscription articles (%s, %s)', (feature, question, expected) => {
+  const selected = selectRelevantArticles(subscriptionArticles, question, 'en', subscriptionHistory(feature));
+  expect(selected[0]?.article_key).toBe(expected);
+  expect(selected.length).toBeGreaterThan(1);
+});
+
+
+it('keeps a named topic change and rejects ambiguity across distinct topics', () => {
+  const unrelated = { ...article, article_key: 'orbit_plan', title: 'Orbit plan', body: 'Orbit costs 100 credits.' };
+  expect(selectRelevantArticles([...subscriptionArticles, unrelated], 'Tell me more.', 'en', [{ id: 'prior', direction: 'inbound', body: 'Compare Premium and Orbit', createdAt: '2026-12-20T09:00:00Z' }])).toEqual([]);
+  expect(selectRelevantArticles([...subscriptionArticles, unrelated], 'Tell me more about Orbit.', 'en', subscriptionHistory(false))[0]?.id).toBe(unrelated.id);
+  expect(selectRelevantArticles(subscriptionArticles, 'What is the refund policy?', 'en', subscriptionHistory(false))).toEqual([]);
+  expect(selectRelevantArticles(subscriptionArticles, 'Tell me more about refunds.', 'en', subscriptionHistory(false))).toEqual([]);
+});
+
+it.each(['Basic or Premium?', 'Basic and Premium?'])('rejects a choice between plans covered by the same articles (%s)', (body) => {
+  expect(selectRelevantArticles(subscriptionArticles, 'Tell me more.', 'en', [{ id: 'prior', direction: 'inbound', body, createdAt: '2026-12-20T09:00:00Z' }])).toEqual([]);
 });

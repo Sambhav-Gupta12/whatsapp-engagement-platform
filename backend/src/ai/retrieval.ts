@@ -106,14 +106,41 @@ export function selectRelevantArticles(
             words(`${item.subject ?? ''} ${item.value}`).slice(0, 8),
           ),
       ];
-  if (CONTEXT_REQUEST.test(question) && !explicit) {
-    for (const message of [...history].reverse().slice(0, 6)) {
-      if (message.direction === 'outbound' && !(message.submissionOutcome === 'accepted' || (message.submissionOutcome == null && ['sent', 'delivered', 'read'].includes(message.status ?? '')))) continue;
+  const contextual = CONTEXT_REQUEST.test(question);
+  const additionalTerms = words(question.replace(CONTEXT_REQUEST, '')).filter((term) =>
+    !['briefly', 'more', 'detail', 'details', 'little', 'bit', 'further', 'simple', 'words'].includes(term),
+  );
+  const newTopic = contextual && additionalTerms.length > 0;
+  if (contextual && !newTopic) {
+    const recent = history.filter((message) => message.direction === 'inbound' ||
+      (message.status !== 'failed' && (message.submissionOutcome === 'accepted' ||
+        (message.submissionOutcome == null && ['sent', 'delivered', 'read'].includes(message.status ?? ''))))).slice(-6);
+    for (const [index, message] of [...recent.entries()].reverse()) {
       const terms = words(message.body);
-      const matches = eligible.filter((article) => words(`${article.article_key} ${article.title}`).some((term) => terms.includes(term) && !CONCEPTS[term]));
-      if (matches.length === 1) return matches;
-      if (matches.length > 1) return [];
-      if (message.direction === 'inbound' && terms.length >= 2) return [];
+      // Resolve specific topic terms from verified metadata or bodies. Generic
+      // plan and pricing vocabulary alone cannot identify a referred subject.
+      const topicMatches = terms.filter((term) =>
+        !Object.hasOwn(BROAD_ALIASES, term) && !CONCEPTS[term] && !/\p{N}/u.test(term),
+      ).map((term) => {
+        const named = eligible.filter((article) => words(`${article.article_key.replaceAll('_', ' ')} ${article.title}`).includes(term));
+        return named.length ? named : eligible.filter((article) => words(article.body).includes(term));
+      }).filter((matches) => matches.length > 0);
+      if (topicMatches.length) {
+        // Reject disjoint references and explicit comparisons, even when a
+        // shared overview article could superficially connect the topics.
+        if (/\b(compare|versus|vs|between|or)\b/i.test(message.body) ||
+          (message.direction === 'inbound' && topicMatches.length === 2 && /\band\b/i.test(message.body)) ||
+          !eligible.some((article) => topicMatches.every((matches) => matches.includes(article)))) return [];
+        const candidates = eligible.filter((article) => topicMatches.some((matches) => matches.includes(article)));
+        const prior = message.direction === 'outbound'
+          ? recent.slice(0, index).reverse().find((turn) => turn.direction === 'inbound')
+          : undefined;
+        const rankingTerms = [...new Set([...terms, ...words(prior?.body ?? '')])];
+        return candidates.map((article) => ({ article, score: score(article, rankingTerms) }))
+          .sort((a, b) => b.score - a.score || a.article.id.localeCompare(b.article.id))
+          .slice(0, 4).map(({ article }) => article);
+      }
+      if (message.direction === 'inbound' && terms.length >= 2 && !CONTEXT_REQUEST.test(message.body)) return [];
     }
     return [];
   }
@@ -124,8 +151,8 @@ export function selectRelevantArticles(
         (article.language === language || article.language === 'en'),
     )
     .map((article) => {
-      const direct = score(article, latest);
-      const context = score(article, [...new Set(hints)]) * 0.25;
+      const direct = score(article, newTopic ? additionalTerms : latest);
+      const context = newTopic ? 0 : score(article, [...new Set(hints)]) * 0.25;
       const overview = broad && /\b(overview|business|general)\b/i.test(`${article.article_key.replaceAll('_', ' ')} ${article.title}`) && direct >= 2 ? 2 : 0;
       return { article, direct, total: direct + Math.min(context, 3) + overview };
     })

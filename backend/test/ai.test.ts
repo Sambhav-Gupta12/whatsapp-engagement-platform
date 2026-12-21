@@ -11,6 +11,7 @@ import type {
   LeadAiContext,
 } from '../src/ai/context.ts';
 import { AiService } from '../src/ai/service.ts';
+import { subscriptionArticles, subscriptionHistory } from '../eval/subscription-context.ts';
 import type { AiJsonClient } from '../src/ai/client.ts';
 import type { KnowledgeRepository } from '../src/knowledge/repository.ts';
 import type { VerifiedArticle } from '../src/knowledge/validation.ts';
@@ -83,6 +84,46 @@ beforeEach(() => {
 });
 
 describe('grounded AI service', () => {
+  function subscriptionConversation(feature = false, question = 'Can you explain it briefly?') {
+    context.conversation.mockResolvedValue({ ...baseConversation, messages: [
+      ...subscriptionHistory(feature),
+      { id: messageId, direction: 'inbound', body: question, createdAt: '2026-12-20T09:02:00Z' },
+    ] });
+    knowledge.verified.mockResolvedValue(subscriptionArticles);
+  }
+
+  it('drafts a grounded pricing explanation with complementary verified citations', async () => {
+    subscriptionConversation();
+    const ids = [subscriptionArticles[0]!.id, subscriptionArticles[1]!.id];
+    client.generate.mockResolvedValue({ kind: 'answer', language: 'en', text: 'The Premium plan is billed monthly at INR 999 and includes advanced analytics and priority support.', citationIds: ids });
+    const result = await service.draftReply(conversationId);
+    expect(result).toMatchObject({ kind: 'answer', citationIds: ids });
+    expect(client.generate.mock.calls[0]![0].input.verifiedFacts.map((fact: VerifiedArticle) => fact.id)).toEqual(expect.arrayContaining(ids));
+  });
+
+  it.each(['Can you explain it briefly?', 'Tell me more.'])('allows clarification when feature details are absent (%s)', async (question) => {
+    subscriptionConversation(true, question);
+    client.generate.mockResolvedValue({ kind: 'clarify', language: 'en', text: 'Which aspect of advanced analytics would you like to know about?', citationIds: [] });
+    expect(await service.draftReply(conversationId)).toMatchObject({ kind: 'clarify' });
+    expect(client.generate.mock.calls[0]![0].input.verifiedFacts[0].id).toBe(subscriptionArticles[1]!.id);
+  });
+
+  it('hands off conflicting contextual pricing articles', async () => {
+    subscriptionConversation();
+    knowledge.verified.mockResolvedValue([...subscriptionArticles, { ...subscriptionArticles[0]!, id: articleId, article_key: 'subscription_pricing_alt', body: 'The Premium Plan costs INR 1999 per month.' }]);
+    expect(await service.draftReply(conversationId)).toMatchObject({ kind: 'handoff', knowledgeStatus: 'conflicting_verified_knowledge' });
+    expect(client.generate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Premium includes 500 reports.', [subscriptionArticles[1]!.id]],
+    ['Premium includes advanced analytics.', [articleId]],
+  ])('rejects unsupported contextual replies (%s)', async (text, citationIds) => {
+    subscriptionConversation(true);
+    client.generate.mockResolvedValue({ kind: 'answer', language: 'en', text, citationIds });
+    await expect(service.draftReply(conversationId)).rejects.toMatchObject({ code: 'AI_MALFORMED_RESPONSE' });
+  });
+
   it('does not ask the model to invent operation details from an existence-only article', async () => {
     context.conversation.mockResolvedValue({ ...baseConversation, messages: [
       { id: 'prior', direction: 'inbound', body: 'Tell me about Orbit', createdAt: '2026-12-13T07:59:00Z' },
