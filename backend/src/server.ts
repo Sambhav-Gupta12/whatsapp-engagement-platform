@@ -75,7 +75,7 @@ const aiService =
     : undefined;
 const engagementRepository =
   env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
-    ? createEngagementRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
+    ? createEngagementRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, log)
     : undefined;
 const engagementService =
   engagementRepository && aiService

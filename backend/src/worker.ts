@@ -51,7 +51,7 @@ const autonomousReplies = createAutonomousReplyQueue(
 const engagementService =
   env.GEMINI_API_KEY && env.GEMINI_MODEL
     ? new EngagementService(
-        createEngagementRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY),
+        createEngagementRepository(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, log),
         new AiService(
           new GeminiJsonClient(
             env.GEMINI_MODEL,

@@ -61,19 +61,23 @@ describe('engagement APIs', () => {
     ).toBe(400);
   });
   it('exposes decisions and source-backed memory to staff', async () => {
+    const decision = {
+      id, source_message_id: id, action: 'handoff',
+      reason_codes: ['NO_RELEVANT_VERIFIED_KNOWLEDGE'],
+    };
+    repository.decisions.mockResolvedValueOnce([decision]);
     const response = await request(app())
       .post(`/api/v1/engagement/conversations/${id}/process`)
       .set('Authorization', `Bearer ${token}`)
       .send({});
     expect(response.status).toBe(200);
     expect(service.process).toHaveBeenCalledWith(id);
-    expect(
-      (
-        await request(app())
-          .get(`/api/v1/engagement/conversations/${id}/decisions`)
-          .set('Authorization', `Bearer ${token}`)
-      ).status,
-    ).toBe(200);
+    const decisions = await request(app())
+      .get(`/api/v1/engagement/conversations/${id}/decisions`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(decisions.status).toBe(200);
+    expect(decisions.body).toEqual([decision]);
+    expect(repository.decisions).toHaveBeenCalledWith(id);
     expect(
       (
         await request(app())

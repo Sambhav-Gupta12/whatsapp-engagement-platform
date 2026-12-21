@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { HttpError } from '../shared/errors.ts';
+import type { Logger } from '../shared/logger.ts';
 
 const conversation = z.object({
   id: z.uuid(),
@@ -94,8 +95,10 @@ function parse<T>(schema: z.ZodType<T>, data: unknown): T {
 
 export class EngagementRepository {
   private readonly db: SupabaseClient;
-  constructor(db: SupabaseClient) {
+  private readonly log?: Logger;
+  constructor(db: SupabaseClient, log?: Logger) {
     this.db = db;
+    this.log = log;
   }
 
   async snapshot(id: string): Promise<EngagementSnapshot> {
@@ -463,16 +466,22 @@ export class EngagementRepository {
   }
 
   async decisions(conversationId: string) {
-    return unwrap(
-      await this.db
+    const result = await this.db
         .from('engagement_decisions')
         .select(
           'id,source_message_id,action,reason_codes,status,requested_at,follow_up_id,handoff_id,created_at',
         )
         .eq('conversation_id', conversationId)
         .order('created_at', { ascending: false })
-        .limit(50),
-    );
+        .limit(50);
+    if (result.error) {
+      const code = result.error.code;
+      this.log?.('error', 'engagement.database_error', {
+        operation: 'decisions',
+        databaseCode: code && /^[A-Z0-9_]{1,20}$/i.test(code) ? code : 'unknown',
+      });
+    }
+    return unwrap(result);
   }
   async memories(customerId: string) {
     return unwrap(
@@ -488,7 +497,7 @@ export class EngagementRepository {
   }
 }
 
-export function createEngagementRepository(url: string, secretKey: string) {
+export function createEngagementRepository(url: string, secretKey: string, log?: Logger) {
   return new EngagementRepository(
     createClient(url, secretKey, {
       auth: {
@@ -498,5 +507,6 @@ export function createEngagementRepository(url: string, secretKey: string) {
       },
       db: { retry: false },
     }),
+    log,
   );
 }

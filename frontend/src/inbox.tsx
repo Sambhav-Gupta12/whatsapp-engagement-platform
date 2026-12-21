@@ -25,6 +25,12 @@ import { messageContent } from "./message-content";
 import { AiResult } from "./ai-result";
 import { EntitySelector } from "./entity-selector";
 import { engagementDisplay } from "./engagement-display";
+import {
+  EngagementDecisionControls,
+  MemoryRefreshControl,
+  processEngagementDecision,
+  refreshEngagementMemory,
+} from "./inbox-engagement-actions";
 
 type Conversation = Row & {
   id: string;
@@ -315,6 +321,7 @@ function ConversationWorkspace({
   const [draft, setDraft] = useState("");
   const [ai, setAi] = useState<Row | null>(null);
   const [aiSourceId, setAiSourceId] = useState<string | null>(null);
+  const [processedSourceId, setProcessedSourceId] = useState<string | null>(null);
   const [aiError, setAiError] = useState("");
   const token = useApi();
   const cache = useQueryClient();
@@ -342,27 +349,41 @@ function ConversationWorkspace({
   });
   const aiAction = useMutation({
     mutationFn: (kind: string) =>
-      apiRequest<Row>(
-        "POST",
-        kind === "memory"
-            ? `/engagement/conversations/${id}/memory/refresh`
-            : `/ai/conversations/${id}/${kind}`,
-        token,
-        {},
-      ),
+      apiRequest<Row>("POST", `/ai/conversations/${id}/${kind}`, token, {}),
     onSuccess: (result, _kind, sourceId) => {
       setAi(result);
       setAiSourceId(sourceId ?? null);
       setAiError("");
+    },
+    onError: (error) => setAiError(error.message),
+    onMutate: () => latestMessages.data?.items.find((m) => m.direction === "inbound")?.id,
+    retry: false,
+  });
+  const memoryRefresh = useMutation({
+    mutationFn: () => refreshEngagementMemory(id, token),
+    onSuccess: () => {
+      void cache.invalidateQueries({
+        queryKey: [`/engagement/customers/${customerId}/memories`],
+      });
+    },
+    retry: false,
+  });
+  const decisionProcess = useMutation({
+    mutationFn: () => processEngagementDecision(id, token),
+    onMutate: () => latestMessages.data?.items.find((m) => m.direction === "inbound")?.id,
+    onSuccess: (_result, _variables, sourceId) => {
+      setProcessedSourceId(sourceId ?? null);
       void cache.invalidateQueries({
         queryKey: [`/engagement/conversations/${id}/decisions`],
+      });
+      void cache.invalidateQueries({ queryKey: [`/conversations/${id}`] });
+      void cache.invalidateQueries({
+        queryKey: [`/conversations/${id}/messages`],
       });
       void cache.invalidateQueries({
         queryKey: [`/engagement/customers/${customerId}/memories`],
       });
     },
-    onError: (error) => setAiError(error.message),
-    onMutate: () => latestMessages.data?.items.find((m) => m.direction === "inbound")?.id,
     retry: false,
   });
   const latestInbound = messages.data?.items
@@ -674,7 +695,6 @@ function ConversationWorkspace({
             ["classify", "Classify"],
             ["summary", "Summarize"],
             ["extract", "Extract"],
-            ["memory", "Refresh memory"],
           ].map(([kind, label]) => (
             <button
               key={kind}
@@ -726,6 +746,12 @@ function ConversationWorkspace({
           </div>
         )}
         <h3>Current and historical memory</h3>
+        <MemoryRefreshControl
+          pending={memoryRefresh.isPending}
+          error={memoryRefresh.error?.message}
+          stored={memoryRefresh.data?.stored}
+          onRefresh={() => memoryRefresh.mutate()}
+        />
         <State query={memories}>
           {memories.data?.length ? (
             memories.data.map((m) => (
@@ -755,6 +781,18 @@ function ConversationWorkspace({
           )}
         </State>
         <h3>Engagement decisions</h3>
+        <EngagementDecisionControls
+          processing={decisionProcess.isPending}
+          refreshing={decisions.isFetching}
+          processingError={decisionProcess.error?.message}
+          onProcess={() => decisionProcess.mutate()}
+          onRefresh={() => void decisions.refetch()}
+        />
+        {decisionProcess.data && processedSourceId === latestInboundMessage?.id && (
+          <div className="panel" aria-live="polite">
+            <AiResult result={decisionProcess.data} executed />
+          </div>
+        )}
         <State query={decisions}>
           {latestInboundMessage && <p>Latest inbound: {string(latestInboundMessage.body)} · {date(latestInboundMessage.created_at)}</p>}
           {display.pending && <p>Decision pending or unavailable for the latest inbound message.</p>}
