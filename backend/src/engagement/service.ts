@@ -1,3 +1,5 @@
+import { asksRecommendationReason } from '../ai/retrieval.ts';
+import { memoryRecall, recommendationMemory } from './memory-recall.ts';
 import { HttpError } from '../shared/errors.ts';
 import { AiProviderError } from '../ai/client.ts';
 import { createLogger } from '../shared/logger.ts';
@@ -27,7 +29,7 @@ export interface EngagementPlan {
   proposedText?: string;
   requestedAt?: string;
   templateId?: string;
-  autoCategory?: 'verified_answer' | 'greeting' | 'clarification';
+  autoCategory?: 'verified_answer' | 'greeting' | 'clarification' | 'customer_memory';
   citations?: Array<{ id: string; version: number }>;
   purchaseInterest?: boolean;
 }
@@ -329,6 +331,9 @@ export class EngagementService {
       throw new HttpError(409, 'STATE_CONFLICT', 'Engagement state changed');
     if (execution?.signal?.aborted)
       throw new HttpError(409, 'LEASE_LOST', 'Engagement lease lost');
+    if (plan.reasonCodes.some(code => code.startsWith('CUSTOMER_MEMORY_')) &&
+        memoryRecall(current, this.now())?.proposedText !== plan.proposedText)
+      throw new HttpError(409, 'STATE_CONFLICT', 'Customer memory changed');
     const decision = await this.repository.apply({
       conversationId,
       sourceMessageId: snapshot.latest.id,
@@ -341,7 +346,7 @@ export class EngagementService {
       mode: this.options.mode,
       businessAccountId: this.options.businessAccountId,
       execution,
-      autoEnabled: this.options.autoReplyEnabled === true && !!execution,
+      autoEnabled: this.options.autoReplyEnabled === true && !!execution && !!plan.autoCategory,
       autoCategory: plan.autoCategory,
       citations: plan.citations,
       purchaseInterest: plan.purchaseInterest,
@@ -449,6 +454,8 @@ export class EngagementService {
   private async advise(snapshot: EngagementSnapshot): Promise<EngagementPlan> {
     const conversationId = snapshot.conversationId;
     const latest = snapshot.latest!;
+    const recall = memoryRecall(snapshot, this.now());
+    if (recall) return { ...recall, ...(recall.action === 'reply' ? { autoCategory: 'customer_memory' as const } : {}) };
     const acknowledgementLanguage = standaloneAcknowledgement(latest.body);
     if (acknowledgementLanguage) {
       const prior = (snapshot.recentMessages ?? []).filter((row) => row.createdAt < latest.createdAt).slice(-4);
@@ -624,10 +631,14 @@ export class EngagementService {
         };
       }
       operation = 'draft';
+      const { memory, amount } = asksRecommendationReason(latest.body)
+        ? recommendationMemory(snapshot, this.now())
+        : { memory: relevantMemory(snapshot), amount: undefined };
       const draft = await this.ai.draftReply(
         conversationId,
-        relevantMemory(snapshot),
+        memory,
         classification,
+        amount,
       );
       if (
         draft.kind === 'handoff' ||

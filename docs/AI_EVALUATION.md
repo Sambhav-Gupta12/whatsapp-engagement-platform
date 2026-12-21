@@ -207,3 +207,32 @@ The three final citation-fix reports contain five targeted synthetic Gemini repl
 `backend/eval/conversational-extension.ts` is a separate deterministic fixture set and does not alter synthetic-v1. Run `npx vitest run test/conversational-extension.test.ts` from `backend/`. The original cohort remains `node --experimental-strip-types eval/cli.ts offline --output eval-offline-14i4.json`. Fixture results do not establish Gemini semantic entailment or live WhatsApp behavior.
 
 Local results: conversational extension 9/9, original synthetic-v1 31/32 expected actions, backend 303 tests, frontend 49 tests. The sole offline mismatch is the known followup-hinglish fixture path. No live Gemini or hosted verification was performed.
+
+## Phase 14I.5 customer memory and recommendation explanations
+
+The three regression journeys in `backend/test/ai.test.ts` connect the engagement service to the real retrieval, prompt assembly, reply validation and decision code. They use synthetic scoped memory rows, the four subscription articles, chronological customer turns, an accepted recommendation and deterministic provider responses. The updated journey assumes a persisted INR 1200 record. A separate embedded PostgreSQL test exercises the actual resolver with the INR 600 → INR 1200 source messages. The supplied hosted evidence confirms the earlier INR 600 record and requirements. The hosted update and the hosted validation telemetry remain unverified.
+
+| Turn | Before the production change | Current offline result |
+| --- | --- | --- |
+| What was my monthly budget again? | The English pricing classification and empty extraction led to business drafting. Monthly pricing articles entered the prompt along with the budget memory. The mock cited pricing and answered 600. Neither the latest request nor the cited prices established 600. Both attempts failed numeric validation. | Staff-review reply gives INR 600 from the scoped monthly record and matching inbound statement. |
+| What is my current monthly budget? | The same path rejected 1200 in both drafts. In both replays the exact sequence was `UNSUPPORTED_NUMBER` → `AI_MALFORMED_RESPONSE` → `AI_UNAVAILABLE`. | The active INR 1200 record produces the recall directly. A newer visible budget statement without a resolved matching record triggers clarification. |
+| Why do you think it is suitable for me? | The reference did not meet the contextual detail matcher. Direct scoring had no matching verified terms, and memory or history hints alone could not pass the threshold. The no-knowledge fallback led to handoff before generation. Requirement ranking also depended on lexical overlap with the question. | The prior Basic recommendation selects verified pricing and feature evidence. The draft uses the current budget, basic reporting and email support, with internal article citations. |
+
+The mock classification is a fixture input. These results identify the exact failures of the synthetic proposals. Historical hosted reason codes do not record the rejected proposal or distinguish a provider fault from application validation.
+
+Run the focused regressions from `backend/`.
+
+```sh
+npx vitest run test/ai.test.ts test/engagement.test.ts test/retrieval.test.ts -t 'source-linked customer recall|source-backed subscription journey|preceding recommendation|requires verified details|customer budget used'
+```
+
+From the repository root, `npm run test:phase7-5d` runs the embedded SQL lifecycle assertions. The conversational extension and the synthetic-v1 commands above continue to use their original fixtures.
+
+Recall accepts bounded whole-rupee monthly budget statements and a small vocabulary of explicit English feature or channel preferences. It asks for confirmation when provenance, currency, wording or current state is uncertain. The history window and active-row cap bound detection of unprocessed updates. For personalized drafts, only the exact opening “Your stated monthly budget is INR *amount*.” can introduce a stored number absent from article evidence. Every later occurrence is checked independently. The validator also checks explicit English plan-price associations against citations. Neither lexical validation nor citation membership proves general semantic entailment. Plan aliases, free-form preferences, Hindi plan descriptions and comparisons without a single clear recommendation can require clarification or human review.
+
+The dispatch schema currently authorizes verified business answers, greetings and designated clarifications. Memory-only recall produces a staff-review decision without an autonomous send category. No migration or change to dispatch policy was made.
+
+
+### Autonomous recall extension
+
+The earlier staff-review restriction is refined by the new customer_memory dispatch category. The deterministic renderer must agree with the database renderer at enqueue and reservation. The SQL and worker tests exercise eligibility and suppression without live provider calls. The focused recall worker suite passed 29 cases, and all three original synthetic profiles preserved 31/32 expected actions with the prior followup-hinglish mismatch. Unknown intervening statements can still require staff review.

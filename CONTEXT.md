@@ -214,3 +214,14 @@ The Inbox again offers explicit staff-triggered engagement processing and a sepa
 ## Phase 14I.4 contextual retrieval hotfix (2026-12-22)
 
 The reproduced subscription follow-ups failed because the contextual metadata-only matcher omitted Premium and advanced analytics, which occur in verified bodies. It returned no article before scoring; the separate multiple-match rejection also confused overlapping documents with topic ambiguity. Contextual requests now use verified body and metadata topic matches, conservative ambiguity rejection, and ranked complementary evidence with the immediately preceding wording. Explicit topic changes use direct ranking. Local verification passed with 318 backend tests, 9 conversational extension cases and 31/32 original offline expected actions (existing followup-hinglish mismatch). Model-generated conversational quality remains unverified; no live or hosted action was performed. See PROGRESS.md for the before/after trace and synthetic article IDs.
+
+## Phase 14I.5 customer memory grounding
+
+Engagement can draft a disclosed English, Hindi or Hinglish monthly-budget recall after the deterministic policy gates. A bounded English requirement or preference recall quotes source-backed feature and contact descriptions. The engagement snapshot joins active, unexpired memory to an inbound source in the same customer and conversation. Uncertain recall requests produce a clarification. The deterministic memory-only decisions can enter autonomous dispatch under the narrowly scoped customer_memory category described below.
+
+Implicit recommendation explanations use the immediately preceding eligible recommendation, verified plan details and current scoped customer evidence. A stored monthly INR amount can support a fixed customer-budget disclosure. Business claims still require verified article citations. The source-ordered SQL resolver already supersedes changes to the monthly budget. Local evidence and remaining limits are in docs/AI_EVALUATION.md.
+
+
+### Phase 14I.5 autonomous memory recall
+
+Eligible deterministic recall uses the existing autonomous engagement job and reservation pipeline. Migration 20261222000100 adds the customer_memory category and a private database renderer that checks the exact disclosed text, source scope, active positive memory, expiry, ambiguity and intervening inbound evidence. The renderer runs under the customer lock at enqueue and again at reservation. Missing, changed or higher-risk evidence stays with staff or suppresses a queued reply. The existing reactive communication policy, source/version and staff-handling checks, recipient restrictions and dispatch recovery rules continue to govern sending. This migration is locally verified and has not been deployed.

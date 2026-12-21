@@ -139,6 +139,38 @@ function score(article: VerifiedArticle, terms: string[]) {
     0,
   );
 }
+export function asksRecommendationReason(question: string) {
+  const terms = tokens(question);
+  const contextWords = new Set(
+    'why do did you think recommend recommended suggestion should i choose it that this is for me suitable good a fit right plan your choice ye yeh mere liye sahi achha kyun kyon hai'.split(
+      ' ',
+    ),
+  );
+  return (
+    terms.every((term) => contextWords.has(term)) &&
+    terms.some((term) => ['why', 'kyun', 'kyon'].includes(term)) &&
+    terms.some((term) =>
+      ['it', 'that', 'this', 'suggestion', 'choice', 'ye', 'yeh'].includes(
+        term,
+      ),
+    ) &&
+    terms.some((term) =>
+      [
+        'recommend',
+        'recommended',
+        'choose',
+        'suitable',
+        'fit',
+        'right',
+        'choice',
+        'suggestion',
+        'sahi',
+        'achha',
+      ].includes(term),
+    )
+  );
+}
+
 export function selectRelevantArticles(
   articles: VerifiedArticle[],
   question: string,
@@ -155,6 +187,68 @@ export function selectRelevantArticles(
       article.status === 'verified' &&
       (language !== 'en' || article.language === 'en'),
   );
+  if (asksRecommendationReason(question)) {
+    const last = history.at(-1);
+    if (
+      !last ||
+      last.direction !== 'outbound' ||
+      last.status === 'failed' ||
+      !(
+        last.submissionOutcome === 'accepted' ||
+        (last.submissionOutcome == null &&
+          ['sent', 'delivered', 'read'].includes(last.status ?? ''))
+      )
+    )
+      return [];
+    const prior = history.at(-2);
+    if (
+      !/\brecommend(?:ed)?\b/i.test(last.body) &&
+      !(prior?.direction === 'inbound' && /\brecommend\b/i.test(prior.body))
+    )
+      return [];
+    // Derive named plans from verified text. Stop on multiple named choices.
+    const names = new Set(
+      eligible.flatMap((article) =>
+        [
+          ...(article.title + ' ' + article.body)
+            .toLowerCase()
+            .matchAll(/\b([a-z][a-z0-9-]*) plan\b/g),
+        ]
+          .map((match) => match[1]!)
+          .filter((name) => !STOP.has(name) && !REQUEST_WORDS.has(name)),
+      ),
+    );
+    const mentioned = [...names].filter((name) =>
+      tokens(last.body).includes(name),
+    );
+    if (
+      mentioned.length !== 1 ||
+      /\b(?:or|versus|instead|avoid|cannot|can't|not)\b/i.test(last.body)
+    )
+      return [];
+    const name = mentioned[0]!;
+    const evidence = eligible.filter((article) =>
+      words(article.title + ' ' + article.body).includes(name),
+    );
+    const hasDetail = evidence.some((article) =>
+      article.body
+        .split(/[.!?]/)
+        .some(
+          (sentence) =>
+            tokens(sentence).includes(name) &&
+            /\b(?:costs?|includes?|provides?|offers?)\b/i.test(sentence) &&
+            !/\b(?:described|see above|see below)\b/i.test(sentence),
+        ),
+    );
+    if (!hasDetail) return [];
+    return evidence
+      .sort(
+        (a, b) =>
+          score(b, [name, 'price', 'feature']) -
+            score(a, [name, 'price', 'feature']) || a.id.localeCompare(b.id),
+      )
+      .slice(0, 4);
+  }
   const explicit = latest.some((term) =>
     articles.some(
       (article) =>

@@ -31,6 +31,10 @@ const memory = z.object({
   value: z.unknown(),
   source_message_id: z.uuid().nullable(),
   observed_at: z.string(),
+  source: z.object({
+    conversation_id: z.uuid(), customer_id: z.uuid(),
+    direction: z.literal('inbound'), body: z.string().nullable(),
+  }).optional(),
   subject: z.string().nullable().optional(),
   polarity: z.enum(['positive', 'negative', 'neutral']).nullable().optional(),
   expires_at: z.string().nullable().optional(),
@@ -170,9 +174,12 @@ export class EngagementRepository {
       this.db
         .from('customer_memories')
         .select(
-          'id,kind,memory_key,value,source_message_id,observed_at,subject,polarity,expires_at',
+          'id,kind,memory_key,value,source_message_id,observed_at,subject,polarity,expires_at,source:messages!inner(conversation_id,customer_id,direction,body)',
         )
         .eq('customer_id', c.customer_id)
+        .eq('source.conversation_id', id)
+        .eq('source.customer_id', c.customer_id)
+        .eq('source.direction', 'inbound')
         .eq('status', 'active')
         .not('subject', 'is', null)
         .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
