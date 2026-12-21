@@ -2,12 +2,17 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { HttpError } from '../shared/errors.ts';
 import { languageSchema } from '../knowledge/validation.ts';
+import { HISTORY_FETCH_LIMIT, selectHistory } from './context-builder.ts';
 
 const messageRow = z.object({
   id: z.uuid(),
   direction: z.enum(['inbound', 'outbound']),
   body: z.string().nullable(),
   created_at: z.string(),
+  sender_type: z.enum(['customer', 'agent', 'ai', 'system']),
+  sender_origin: z.string().nullable(),
+  status: z.string(),
+  submission_outcome: z.string().nullable(),
 });
 const conversationRow = z.object({
   id: z.uuid(),
@@ -27,6 +32,10 @@ export interface ContextMessage {
   direction: 'inbound' | 'outbound';
   body: string;
   createdAt: string;
+  senderType?: string;
+  senderOrigin?: string | null;
+  status?: string;
+  submissionOutcome?: string | null;
 }
 export interface ConversationAiContext {
   id: string;
@@ -61,26 +70,48 @@ export class AiContextRepository {
   }
 
   private async messages(field: 'conversation_id' | 'customer_id', id: string) {
+    const columns =
+      'id,direction,body,created_at,sender_type,sender_origin,status,submission_outcome';
     const rows = dataOrThrow(
       await this.db
         .from('messages')
-        .select('id,direction,body,created_at')
+        .select(columns)
         .eq(field, id)
         .order('created_at', { ascending: false })
-        .limit(8),
+        .order('id', { ascending: false })
+        .limit(HISTORY_FETCH_LIMIT),
     );
     const parsed = messageRow.array().safeParse(rows);
     if (!parsed.success)
       throw new HttpError(503, 'CONTEXT_INVALID', 'AI context is invalid');
-    return parsed.data
-      .filter((row) => row.body && row.body.trim())
-      .reverse()
-      .map((row) => ({
+    const latestRaw = dataOrThrow(
+      await this.db
+        .from('messages')
+        .select(columns)
+        .eq(field, id)
+        .eq('direction', 'inbound')
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    );
+    const latest = latestRaw ? messageRow.safeParse(latestRaw) : null;
+    if (latest && !latest.success)
+      throw new HttpError(503, 'CONTEXT_INVALID', 'AI context is invalid');
+    const all = latest?.success ? [...parsed.data, latest.data] : parsed.data;
+    return selectHistory(
+      all.map((row) => ({
         id: row.id,
         direction: row.direction,
-        body: row.body!.slice(0, 600),
+        body: row.body ?? '',
         createdAt: row.created_at,
-      }));
+        senderType: row.sender_type,
+        senderOrigin: row.sender_origin,
+        status: row.status,
+        submissionOutcome: row.submission_outcome,
+      })),
+      latest?.success ? latest.data.id : undefined,
+    );
   }
 
   async conversation(id: string): Promise<ConversationAiContext> {

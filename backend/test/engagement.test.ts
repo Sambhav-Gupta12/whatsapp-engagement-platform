@@ -4,6 +4,7 @@ import {
   explicitPurchaseInterest,
   policyGate,
   relevantMemory,
+  isInformationalSupportQuestion,
 } from '../src/engagement/service.ts';
 import {
   dispatchFollowUpJob,
@@ -94,6 +95,47 @@ function harness(
 }
 
 describe('engagement journey', () => {
+  it.each([
+    ['What support is included?', true],
+    ['Kya support milta hai?', true],
+    ['क्या सपोर्ट शामिल है?', true],
+    ['My account support is not working', false],
+    ['I need help with my login error', false],
+    ['Please get a human support agent', false],
+  ])('distinguishes informational support text: %s', (body, expected) => {
+    expect(isInformationalSupportQuestion(body)).toBe(expected);
+  });
+
+  it('routes included support through grounded drafting even with an overbroad support label', async () => {
+    const h = harness(snapshot('What support is included?'));
+    h.ai.classify.mockResolvedValue({
+      intent: 'support',
+      confidence: 0.95,
+      language: 'en',
+    });
+    const result = await h.service.process(conversationId);
+    expect(h.ai.draftReply).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({
+      action: 'reply',
+      reasonCodes: ['VERIFIED_ANSWER'],
+    });
+  });
+
+  it.each([
+    'My account support is not working',
+    'I want a refund for support',
+    'I need a human support agent',
+  ])('retains mandatory support handoff for %s', async (body) => {
+    const h = harness(snapshot(body));
+    h.ai.classify.mockResolvedValue({
+      intent: 'support',
+      confidence: 0.95,
+      language: 'en',
+    });
+    const result = await h.service.process(conversationId);
+    expect(result.action).toBe('handoff');
+    expect(h.ai.draftReply).not.toHaveBeenCalled();
+  });
   it.each([
     [
       'I would like to purchase the premium plan. Please tell me how to proceed.',
@@ -717,6 +759,51 @@ describe('engagement journey', () => {
     expect(relevantMemory(state)).toEqual([
       { kind: 'interest', value: 'chairs', sourceMessageId: messageId },
       { kind: 'budget', value: '5000', sourceMessageId: messageId },
+    ]);
+  });
+  it('keeps the newest subject value, negative polarity, and provenance', () => {
+    const state = snapshot('Need chairs');
+    state.memories = [
+      {
+        id: 'old',
+        kind: 'preference',
+        memory_key: 'chair-color',
+        subject: 'chair color',
+        polarity: 'positive',
+        value: 'red',
+        source_message_id: messageId,
+        observed_at: '2026-12-01T00:00:00Z',
+      },
+      {
+        id: 'new',
+        kind: 'preference',
+        memory_key: 'chair-color',
+        subject: 'chair color',
+        polarity: 'negative',
+        value: 'no red chairs',
+        source_message_id: messageId,
+        observed_at: '2026-12-02T00:00:00Z',
+      },
+      {
+        id: 'expired',
+        kind: 'budget',
+        memory_key: 'budget',
+        subject: 'budget',
+        polarity: 'positive',
+        value: '5000',
+        source_message_id: messageId,
+        observed_at: '2026-12-01T00:00:00Z',
+        expires_at: '2026-12-02T00:00:00Z',
+      },
+    ];
+    expect(relevantMemory(state)).toEqual([
+      {
+        kind: 'preference',
+        value: 'no red chairs',
+        subject: 'chair color',
+        polarity: 'negative',
+        sourceMessageId: messageId,
+      },
     ]);
   });
 });

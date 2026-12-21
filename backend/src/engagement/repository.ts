@@ -52,6 +52,11 @@ export interface EngagementSnapshot {
     messageType: string;
   } | null;
   recentOutboundCount: number;
+  recentMessages?: Array<{
+    direction: 'inbound' | 'outbound';
+    body: string;
+    createdAt: string;
+  }>;
   openComplaint: boolean;
   interests: string[];
   memories: EngagementMemory[];
@@ -115,6 +120,7 @@ export class EngagementRepository {
       preferenceResult,
       memoryResult,
       marketingResult,
+      historyResult,
     ] = await Promise.all([
       this.db
         .from('customers')
@@ -175,6 +181,12 @@ export class EngagementRepository {
         .eq('customer_id', c.customer_id)
         .eq('status', 'active')
         .limit(1),
+      this.db
+        .from('messages')
+        .select('direction,body,created_at,status,submission_outcome')
+        .eq('conversation_id', id)
+        .order('created_at', { ascending: false })
+        .limit(16),
     ]);
     const person = parse(customer, unwrap(customerResult));
     const latestRaw = unwrap(latestResult);
@@ -192,6 +204,18 @@ export class EngagementRepository {
     );
     const memories = parse(memory.array(), unwrap(memoryResult));
     const marketingRestrictions = unwrap(marketingResult);
+    const history = parse(
+      z
+        .object({
+          direction: z.enum(['inbound', 'outbound']),
+          body: z.string().nullable(),
+          created_at: z.string(),
+          status: z.string(),
+          submission_outcome: z.string().nullable(),
+        })
+        .array(),
+      unwrap(historyResult),
+    );
     return {
       conversationId: c.id,
       customerId: c.customer_id,
@@ -218,6 +242,21 @@ export class EngagementRepository {
           }
         : null,
       recentOutboundCount: outboundResult.count ?? 0,
+      recentMessages: history
+        .filter(
+          (row) =>
+            row.body?.trim() &&
+            (row.direction === 'inbound' ||
+              (row.status !== 'failed' &&
+                (row.submission_outcome === 'accepted' ||
+                  (row.submission_outcome == null &&
+                    ['sent', 'delivered', 'read'].includes(row.status))))),
+        )
+        .map((row) => ({
+          direction: row.direction,
+          body: row.body!,
+          createdAt: row.created_at,
+        })),
       openComplaint: complaint?.reason === 'COMPLAINT',
       interests: parse(z.string().array(), preference?.interests ?? []),
       memories,

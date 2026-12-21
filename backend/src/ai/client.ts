@@ -5,6 +5,7 @@ import {
 } from '@google/genai';
 import { createLogger } from '../shared/logger.ts';
 import { currentAiBudget } from './deadline.ts';
+import { mapTokenUsage, recordAiAttempt } from './telemetry.ts';
 
 export function retryAfterMs(
   error: unknown,
@@ -43,6 +44,16 @@ export interface JsonGenerationRequest {
 export interface AiJsonClient {
   generate(request: JsonGenerationRequest): Promise<unknown>;
 }
+
+export interface GenerationParameters {
+  temperature: number;
+  maxOutputTokens: number;
+}
+
+export const defaultGenerationParameters: Readonly<GenerationParameters> = {
+  temperature: 0.1,
+  maxOutputTokens: 2000,
+};
 
 export class AiProviderError extends Error {
   readonly status?: number;
@@ -105,29 +116,44 @@ function safeInvalidRequestDetails(error: ApiError): Record<string, string> {
 export class GeminiJsonClient implements AiJsonClient {
   private readonly generateContent: (
     request: GenerateContentParameters,
-  ) => Promise<{ text?: string }>;
+  ) => Promise<{ text?: string; usageMetadata?: unknown }>;
   private readonly model: string;
   private readonly timeoutMs: number;
   private readonly attempts: number;
+  private readonly replyParameters: Readonly<GenerationParameters>;
   constructor(
     model: string,
     apiKey: string,
     timeoutMs: number,
     generateContent?: (
       request: GenerateContentParameters,
-    ) => Promise<{ text?: string }>,
+    ) => Promise<{ text?: string; usageMetadata?: unknown }>,
     attempts = 3,
+    replyParameters: Readonly<GenerationParameters> = defaultGenerationParameters,
   ) {
+    if (
+      !Number.isFinite(replyParameters.temperature) ||
+      replyParameters.temperature < 0 ||
+      replyParameters.temperature > 2 ||
+      !Number.isSafeInteger(replyParameters.maxOutputTokens) ||
+      replyParameters.maxOutputTokens < 1
+    )
+      throw new Error('Invalid reply generation parameters');
     this.model = model;
     this.timeoutMs = timeoutMs;
     this.attempts = attempts;
+    this.replyParameters = { ...replyParameters };
     const sdk = new GoogleGenAI({ apiKey });
     this.generateContent =
       generateContent ?? ((request) => sdk.models.generateContent(request));
   }
 
   async generate(request: JsonGenerationRequest): Promise<unknown> {
-    let response: { text?: string } | undefined;
+    const parameters =
+      request.task === 'reply'
+        ? this.replyParameters
+        : defaultGenerationParameters;
+    let response: { text?: string; usageMetadata?: unknown } | undefined;
     const deadline = Math.min(
       Date.now() + 90_000,
       currentAiBudget()?.deadlineAt ?? Infinity,
@@ -154,8 +180,8 @@ export class GeminiJsonClient implements AiJsonClient {
             systemInstruction: request.systemInstruction,
             responseMimeType: 'application/json',
             responseJsonSchema: request.responseJsonSchema,
-            temperature: 0.1,
-            maxOutputTokens: 2000,
+            temperature: parameters.temperature,
+            maxOutputTokens: parameters.maxOutputTokens,
             httpOptions: {
               timeout,
               retryOptions: { attempts: 1 },
@@ -172,6 +198,23 @@ export class GeminiJsonClient implements AiJsonClient {
           category: 'success',
           providerStatus: 200,
           durationMs: Date.now() - started,
+          temperature: parameters.temperature,
+          maxOutputTokens: parameters.maxOutputTokens,
+          correction: !!request.correction,
+          tokenUsage: JSON.stringify(mapTokenUsage(response.usageMetadata)),
+        });
+        recordAiAttempt({
+          operation: request.task,
+          model: this.model,
+          temperature: parameters.temperature,
+          maxOutputTokens: parameters.maxOutputTokens,
+          attempt,
+          requestCount: 1,
+          latencyMs: Date.now() - started,
+          providerStatus: 200,
+          failureCategory: null,
+          correction: !!request.correction,
+          tokenUsage: mapTokenUsage(response.usageMetadata),
         });
         break;
       } catch (error) {
@@ -198,6 +241,23 @@ export class GeminiJsonClient implements AiJsonClient {
             ? safeInvalidRequestDetails(error)
             : {}),
           durationMs: Date.now() - started,
+          temperature: parameters.temperature,
+          maxOutputTokens: parameters.maxOutputTokens,
+          correction: !!request.correction,
+          tokenUsage: 'unavailable',
+        });
+        recordAiAttempt({
+          operation: request.task,
+          model: this.model,
+          temperature: parameters.temperature,
+          maxOutputTokens: parameters.maxOutputTokens,
+          attempt,
+          requestCount: 1,
+          latencyMs: Date.now() - started,
+          providerStatus: status || null,
+          failureCategory: category,
+          correction: !!request.correction,
+          tokenUsage: null,
         });
         const transient =
           error instanceof ApiError

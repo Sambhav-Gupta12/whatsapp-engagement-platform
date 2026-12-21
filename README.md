@@ -231,6 +231,8 @@ VITE_API_BASE_URL=http://127.0.0.1:3000
 - Production-scale load testing and commercial infrastructure readiness have not been established.
 - The current free-tier deployment is for restricted personal demonstration, not commercial operations.
 
+Phase 14 conversational improvements have passed local regression checks and a five-scenario targeted synthetic Gemini rerun. Human quality scoring and hosted verification of this candidate remain pending. See [Phase 14 evaluation](docs/PHASE_14_EVALUATION_REPORT.md), [human review worksheet](docs/PHASE_14_HUMAN_REVIEW.md), and [restricted release preparation](docs/PHASE_14I_1_RELEASE_READINESS.md). The prior restricted hosted demonstration does not establish Phase 14 production readiness.
+
 ## Author
 
 **Sambhav Gupta** — internship project. [GitHub profile](https://github.com/Sambhav-Gupta12).

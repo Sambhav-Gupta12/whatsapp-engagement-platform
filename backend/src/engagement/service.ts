@@ -9,6 +9,7 @@ import type {
   EngagementSnapshot,
 } from './repository.ts';
 import { classifyCommunicationRestriction } from '../whatsapp/opt-out.ts';
+import { fixedResponse } from './responses.ts';
 import {
   parseCalendarFollowUpTime,
   parseRelativeFollowUpTime,
@@ -66,11 +67,29 @@ const sensitive =
 const question =
   /[?？]|\b(what|where|when|how|why|price|cost|available|batao|kitna|kya|kab)\b|क्या|कब|कितना/i;
 
+// Only an explicit feature/channel question may correct an overbroad AI support label.
+// Policy gates and AI complaint/human/sensitive labels run before this check.
+export function isInformationalSupportQuestion(body: string): boolean {
+  const informational =
+    /\b(includ(?:e|ed|es)|offer(?:ed|s)?|available|which|what|does|do|milta|milti|hai|kya)\b|मिलता|मिलती|शामिल|क्या/u.test(
+      body.toLowerCase(),
+    );
+  const supportTopic = /\b(support|helpdesk|assistance)\b|सपोर्ट|सहायता/u.test(
+    body.toLowerCase(),
+  );
+  const activeIssue =
+    /\b(my|mine|account|login|error|issue|problem|not working|failed|cannot|can't|unable|fix|resolve|help me|mera|meri|nahi|nahin)\b|मेरा|मेरी|समस्या|दिक्कत|नहीं/u.test(
+      body.toLowerCase(),
+    );
+  return informational && supportTopic && !activeIssue;
+}
+
 export function relevantMemory(snapshot: EngagementSnapshot) {
   const words = new Set(
     snapshot.latest?.body.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [],
   );
-  return snapshot.memories
+  const seen = new Set<string>();
+  return [...snapshot.memories]
     .filter((item) => {
       if (
         ![
@@ -83,16 +102,54 @@ export function relevantMemory(snapshot: EngagementSnapshot) {
         ].includes(item.kind)
       )
         return false;
-      if (typeof item.value !== 'string' || item.value.length > 500)
+      if (
+        typeof item.value !== 'string' ||
+        !item.value.trim() ||
+        item.value.length > 500
+      )
         return false;
       if (item.expires_at && new Date(item.expires_at).getTime() <= Date.now())
         return false;
-      const terms = item.value.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+      const terms =
+        `${item.subject ?? ''} ${item.value}`
+          .toLowerCase()
+          .match(/[\p{L}\p{N}]{3,}/gu) ?? [];
       return (
         item.kind === 'budget' ||
         item.kind === 'preference' ||
         item.polarity === 'negative' ||
         terms.some((term) => words.has(term))
+      );
+    })
+    .sort(
+      (a, b) =>
+        b.observed_at.localeCompare(a.observed_at) || a.id.localeCompare(b.id),
+    )
+    .filter((item) => {
+      const key = `${item.kind}:${(item.subject ?? item.memory_key).toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => {
+      const score = (item: EngagementSnapshot['memories'][number]) => {
+        const terms =
+          `${item.subject ?? ''} ${item.value}`
+            .toLowerCase()
+            .match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+        return (
+          terms.filter((term) => words.has(term)).length * 4 +
+          (item.polarity === 'negative' ? 3 : 0) +
+          (['requirement', 'preference', 'budget'].includes(item.kind)
+            ? 2
+            : 0) +
+          (item.source_message_id ? 1 : 0)
+        );
+      };
+      return (
+        score(b) - score(a) ||
+        b.observed_at.localeCompare(a.observed_at) ||
+        a.id.localeCompare(b.id)
       );
     })
     .slice(0, 8)
@@ -531,25 +588,26 @@ export class EngagementService {
           reasonCodes: ['FOLLOW_UP_TIME_UNCLEAR'],
           purchaseInterest,
           autoCategory: 'clarification',
-          proposedText:
-            classification.language === 'hi'
-              ? 'स्वचालित सहायक: हम आपसे किस समय संपर्क करें?'
-              : classification.language === 'hinglish'
-                ? 'AI assistant: Hum aapse kis time follow up karein?'
-                : 'Automated assistant: What time would you like us to follow up?',
+          proposedText: fixedResponse(
+            'follow_up_time',
+            classification.language,
+            snapshot,
+          ),
         };
-      if (classification.intent === 'support')
+      if (
+        classification.intent === 'support' &&
+        !isInformationalSupportQuestion(latest.body)
+      )
         return { action: 'handoff', reasonCodes: ['SUPPORT_QUERY'] };
       if (
         classification.intent === 'greeting' &&
         /^\s*(hi|hello|hey|namaste|नमस्ते|नमस्कार)[!. ]*\s*$/i.test(latest.body)
       ) {
-        const proposedText =
-          classification.language === 'hi'
-            ? 'स्वचालित सहायक: नमस्ते! मैं आपकी कैसे मदद कर सकता हूँ?'
-            : classification.language === 'hinglish'
-              ? 'AI assistant: Namaste! Main aapki kaise madad kar sakta hoon?'
-              : 'Automated assistant: Hello! How can I help?';
+        const proposedText = fixedResponse(
+          'greeting',
+          classification.language,
+          snapshot,
+        );
         return {
           action: 'reply',
           reasonCodes: ['SAFE_GREETING'],

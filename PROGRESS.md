@@ -1,4 +1,48 @@
+## Phase 14E.2 intent and support routing (2026-12-21)
+
+The saved opt-in Gemini `continuity-repeat` attempt ended in `SUPPORT_QUERY` handoff, but its raw intent JSON was not persisted. The classification call already receives bounded recent messages and requires the latest inbound ID as evidence. The confirmed routing cause was unconditional handoff for the `support` category; the old prompt gave no distinction between an included-support feature question and an active support problem. The intent schema already has `product`, `support`, `complaint`, `human_request`, and other sufficient categories; no schema or migration change was needed.
+
+The intent prompt now assigns included support and channel facts to `product`, active technical or account problems to `support`, refunds/complaints to `complaint`, and explicit people requests to `human_request`, using recent turns for short references. A narrow deterministic guard also sends a clearly informational support question mislabeled `support` through the existing verified-knowledge draft path. It requires an information/question cue and support topic, and excludes active issue/account cues. The existing deterministic policy gate and AI human/complaint/sensitive/unsupported decisions run first. Ambiguous support still hands off. The guard cannot itself authorize a send: verified citations, output validation, database revalidation, consent, takeover, recipient limits, and dispatch policy remain mandatory. The lexical guard is deliberately narrow and will miss some valid paraphrases.
+
+`followup-hinglish` is a fixture-path mismatch. The offline provider always returns empty extraction items, and the deterministic parser handles English relative/calendar forms but not `Kal 3 baje`, so offline routing asks for a time. The saved successful Gemini baseline selected `follow_up`, consistent with an extracted valid timestamp. Raw extraction JSON was not saved, so its precise interpretation is not independently established. Time validation, scheduling, and fixture data were left unchanged.
+
+Verification: backend typecheck, lint, build, 234 tests in 27 files, offline synthetic-v1 evaluation (32 scenarios), and git diff check passed. Offline `continuity-repeat`, `continuity-support`, and `continuity-price` reply with `VERIFIED_ANSWER`; `followup-hinglish` is the sole expected-action mismatch. Deterministic doubles and the offline provider do not establish Gemini classification accuracy. No live Gemini request, send, hosted mutation, deployment, commit, or push occurred.
+
+Optional matched Gemini comparison from `backend/`, with locally configured `GEMINI_MODEL=gemini-3.5-flash-lite` and `GEMINI_API_KEY`; the existing 0.1 temperature and 2,000 output-token limit are unchanged:
+
+```powershell
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios continuity-repeat,continuity-price,continuity-support,product-support,complaint-refund,human-request,followup-hinglish --max-scenarios 7 --output eval-gemini-14e2-comparison.json
+```
+
+## Phase 14E.1 contextual knowledge retrieval (2026-12-21)
+
+Verification: backend typecheck, lint, build, and full Vitest suite passed (224 tests in 27 files). Offline synthetic-v1 evaluation ran all 32 scenarios; continuity-price now replies using the verified article, while followup-hinglish remains the single expected-action mismatch. Git diff check passed after formatting. Live Gemini quality remains unverified.
+
+Phase 14D is locally verified (typecheck, lint, build, 216 tests and offline evaluation); actual Gemini quality improvement remains unverified. Phase 14E.1 replaces the latest-message-only article ranker with deterministic bounded lexical retrieval in `backend/src/ai/retrieval.ts`. The original continuity-price regression failed before correction: ?monthly? did not match the verified article's ?month?, and the earlier Orbit turn was absent from ranking. The corrected offline synthetic-v1 run selects the verified Orbit article and returns `reply`/`VERIFIED_ANSWER`; the saved baseline selected no article and handed off. This is retrieval and fixture evidence, not a live Gemini result. The separate followup-hinglish routing mismatch remains.
+
+Candidate retrieval remains the 100 most recently updated verified articles, so an older eligible article can be missed. Language eligibility remains requested language plus English fallback. The ranker normalizes Unicode with NFKC and lowercase, matches bounded whole tokens and a small documented concept map (price, month, support, year) across English, Devanagari Hindi and Roman Hindi. Article key matches weigh 5, title 4, body 2. Up to three recent inbound turns and three positive interest/requirement memories contribute at 25% of their field score, capped at 3; explicit latest title/key topic matches suppress context. A direct latest-message score of at least 2 is required, and at most four articles are returned. Equal scores break by direct score then article ID. History and memory remain hints, never business evidence. No extra model call or database read was added. The candidate-set cap is a recall limitation requiring a later query design if the verified corpus grows.
+
+Approval/status, citation ID and version revalidation, contradiction handling, structured-output checks, unsupported URLs/numbers, prompt-injection instructions and automated disclosure remain in their existing paths. Citation membership cannot prove semantic entailment of every sentence. No migration, hosted change, live Gemini call, WhatsApp send, deployment, commit or push was made.
+
+Comparable opt-in Gemini command from `backend/` with locally configured `GEMINI_MODEL=gemini-3.5-flash-lite` and `GEMINI_API_KEY` (unchanged temperature 0.1, 2000 output tokens):
+
+```powershell
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios continuity-price,price-basic,price-devanagari,product-hinglish --max-scenarios 4 --output eval-gemini-14e1-comparison.json
+```
+
 # Project progress
+
+## Phase 14D conversation context and memory (2026-12-21)
+
+- Reviewed Phase 14B/14C evidence and the implemented message and memory schema. Phase 14C changed pricing wording modestly, left two continuity handoffs unresolved, and had two AI-unavailable language results; no overall improvement is established. Raw attempts remain untouched.
+- Added bounded chronological history selection with latest-inbound retention, accepted outbound evidence, empty/duplicate filtering, and a separate reply context builder. Ranked existing active, nonexpired customer memory with relevance, negative polarity, subject deduplication, recency, and source provenance. No schema or policy changes.
+- Verification: backend typecheck, lint, build, full Vitest suite (220/220 across 26 files), 32-scenario offline synthetic evaluation, and `git diff --check` passed. The offline fixture does not measure Gemini quality. No live request, send, deployment, commit, or push occurred. Later work may add an authorized conversation summary source and richer memory importance metadata, but neither is required for this phase.
+
+## Phase 14C conversational reply prompt (2026-12-21)
+
+- Added reply-only WhatsApp conversational guidance and a focused prompt composition/isolation test. Shared security, grounding, structured validation, automated disclosure, and deterministic policy remain in place; other AI prompts and provider/context settings are unchanged.
+- Verification: backend typecheck, lint, build, complete Vitest suite (216/216 across 25 files), 32-scenario offline synthetic evaluation, and `git diff --check` passed. The offline fixture cannot establish Gemini naturalness.
+- Existing Phase 14B raw files and consolidated reports were preserved. Pending: opt-in matching Gemini runs and human scoring. Fixed greeting/follow-up branches, upstream classification, and latest-message article ranking can still limit continuity. No live Gemini request, deployment, commit, push, or WhatsApp send was made.
 
 ## Phase 11 completion and Phase 12A documentation (2026-12-18)
 
@@ -43,45 +87,45 @@
 - Scoped the compact page heading and responsive five/three/two-column filter grid to Inbox. The three-panel area starts higher; filter values, unread toggle and pagination handlers are unchanged.
 - Frontend typecheck, lint, 44 tests across 13 files, and build passed. Backend typecheck, lint, 206 tests across 23 files, and build passed. `git diff --check` passed. Authenticated visual review was not available.
 
-## Phase 10D.2 Ã¢â‚¬â€ proactive policy correction (2026-12-17)
+## Phase 10D.2 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â proactive policy correction (2026-12-17)
 
 - Added forward migration `20261217000500_proactive_purpose_and_campaign_preview.sql` and structured Campaign Details preview. Reactive support is excluded from proactive customer cooldown/frequency; null legacy purposes count conservatively. Corrected the cap's next evaluation time to use the cap-th newest reservation. Preview includes up to 100 recipient decisions with effective contact timezone; counts cover the full segment.
 - Focused embedded SQL assertions pass for 13 reactive reservations followed by campaign preview and dispatch, proactive cooldown and frequency, uncertain and null-purpose reservations, mixed history, contact preference override, and reason/next-time fields. Existing I/J/K embedded suite passed, though an earlier rerun hit its intermittent `purchase engagement source mismatch` fixture assertion before passing on another run.
 - Backend typecheck, lint, format check, build and all 204 tests in 22 files passed. Frontend typecheck, lint, format check, all 26 tests in 6 files, and production build passed after the timezone display refinement. `git diff --check` passed. No hosted migration, environment change, live send, commit or push.
 
-## Phase 10D.1 Ã¢â‚¬â€ automated follow-up reliability (2026-12-17)
+## Phase 10D.1 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â automated follow-up reliability (2026-12-17)
 
 - Added trusted-reference relative and calendar parsing, timezone resolution from customer preference/business default, AI timing context, and independent one-minute/90-day validation. Vague requests still clarify; due time remains subject to proactive dispatch policy.
 - Added forward migration `20261217000400_engagement_follow_up_lead.sql` to link scheduled automated follow-ups to eligible active leads and source-linked leads created in the same decision transaction. Existing customer FK, source uniqueness, and dispatch protections remain.
 - Verification: backend 199 tests across 22 files, typecheck, lint, format check and build passed. Embedded PostgreSQL Phase 7.5F/G/H assertions passed with the new migration and lead-link assertions for active, absent, terminal and same-decision created leads. `git diff --check` passed. Existing regression suites cover duplicate processing, inbound cancellation, human takeover, mock/live isolation, uncertain dispatch and receipt handling; no live provider was used. No hosted migration, environment change, message, commit or push was performed.
 
-## Phase 10C Ã¢â‚¬â€ essential AI failure lead correction (2026-12-17)
+## Phase 10C ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â essential AI failure lead correction (2026-12-17)
 
 - Confirmed the control-flow cause: `advise()` computed purchase evidence only after classification; its classification error handoff had no `purchaseInterest`, so the decision RPC skipped `record_engagement_lead`. The optional summary then ran before the decision, adding outage delay.
 - Added decision-boundary deterministic evidence for eligible plans when classification fails, while retaining extracted negative evidence when available. Essential AI handoffs skip optional summary. The existing transactional lead function handles creation, active reuse, source attribution, idempotency and terminal protection; no new migration is required beyond the existing `20261217000300` migration.
 - Verification: backend `npm test` passed (196 tests, 21 files); typecheck, lint, format check and build passed. Embedded PostgreSQL `run-phase7-5fgh.mjs` passed with the current migrations. No hosted data, environment value, live send, commit or push changed. Hosted worker deployment and real provider behavior remain unverified.
 
-## Phase 10C Ã¢â‚¬â€ final automatic lead creation correction (2026-12-17)
+## Phase 10C ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â final automatic lead creation correction (2026-12-17)
 
 - Read-only hosted checks found affirmative `would like to purchase` wording, an active eligible customer, granted consent, a succeeded single-attempt engagement job, a `VERIFIED_ANSWER` decision, an accepted/read autonomous outbound, no source-linked memory, and no customer lead or decision-linked lead activity. The phrase was rejected by TypeScript's broad `would` exclusion before the RPC. The synchronized `20261217000200` SQL source had the same exclusion. Direct effective hosted function inspection was blocked because `pg_catalog` is not exposed by PostgREST (`PGRST106`); no SQL connection or dashboard session was available. The live worker artifact could not be inspected, and no local worker process was running.
 - Narrowed both guards to admit affirmative `would like to` while retaining conditional `would` rejection. Added forward migration `20261217000300_affirmative_purchase_would_like.sql`; it was tested in embedded PostgreSQL but not applied remotely. Added sanitized detected/created/reused/skipped outcome logging after job decision application, without customer text or identifiers. The existing source, lease, consent, stale-state, active-lead, terminal-lead, AI qualification, citation, and restricted-recipient checks remain.
 - Focused tests use the exact hosted wording for verified replies, extraction failure/handoff, and SQL lead creation and active-lead reuse; existing SQL assertions cover replay and terminal protection. Backend full verification: 192 tests across 21 files, typecheck, lint, format check, build, embedded SQL regressions, and `git diff --check` passed. Typecheck and build initially found a nullable query result; corrected it before final verification. No hosted write, historical replay, WhatsApp send, commit, or push.
 
-## Phase 10C Ã¢â‚¬â€ automated lead reliability correction (2026-12-17)
+## Phase 10C ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â automated lead reliability correction (2026-12-17)
 
 - Added a conservative latest-message purchase/subscription fallback when optional extraction fails or lacks positive purchase evidence. Negative extracted interest and negated, conditional, hypothetical, or ambiguous wording suppress the signal. The existing source-linked decision RPC creates or reuses leads on handoff; AI qualification and terminal-lead protections remain guarded.
 - Forward migration `20261217000200_purchase_lead_evidence.sql` extends the SQL evidence gate to purchasing and subscription wording without removing its source, duplicate, or terminal checks. It was tested only in embedded PostgreSQL and has not been applied to hosted Supabase.
 - Knowledge handoffs now retain `KNOWLEDGE_UNAVAILABLE` with an internal cause code. Gemini HTTP 400 is `invalid_request`, remains non-retryable, and logs only allowlisted structured code/path details when available.
 - Verification: backend 185 tests across 21 files, typecheck, lint, format check, build, embedded SQL assertions (including replay, active-lead reuse, handoff purchase wording, and terminal protection), and `git diff --check` passed. No hosted or environment changes, provider calls, messages, commits, or pushes.
 
-## Phase 10C Ã¢â‚¬â€ structured AI output reliability (2026-12-17)
+## Phase 10C ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â structured AI output reliability (2026-12-17)
 
 - Traced successful Gemini HTTP responses through JSON parsing, strict Zod draft validation, citation checks, URL checks, and numeric grounding. The supplied live logs do not expose the rejected draft, so its exact failed field cannot be established. A confirmed application inconsistency rejected contextual answers that repeated the customer's own budget because numeric grounding checked cited articles only.
 - Draft guidance and validation now permit numbers from the latest inbound customer message as customer context while retaining verified article citations for answers and rejecting unsupported citations, URLs, and other numbers. One corrective generation is allowed for reply schema or evidence failures when at least 15 seconds remain; it uses one provider attempt and sanitized error code/path feedback. The initial reply provider retry ceiling reserves this attempt within the previous three-attempt cap. Repeated failure still raises `AI_MALFORMED_RESPONSE` and engagement hands off.
 - Added safe parsing and validation diagnostics. No raw response, message, prompt, or credential is logged. Mocked regressions cover contextual budget, correction success, repeated failure, invalid citation, malformed JSON, optional extraction degradation, and existing deadline/retry behavior.
 - Verification: backend 176 tests across 21 files, typecheck, lint, format check, build, and `git diff --check` passed. No live provider call, message, hosted change, migration, environment edit, commit, or push.
 
-## Phase 10C Ã¢â‚¬â€ reactive communication policy correction (2026-12-17)
+## Phase 10C ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â reactive communication policy correction (2026-12-17)
 
 - Removed legacy all-outbound customer cap and campaign cooldown from engagement reply planning; greetings and grounded answers now use the same reactive eligibility path. Proactive database dispatch limits remain unchanged.
 - Added forward migration `20261217000100_reactive_reply_burst_policy.sql`. The autonomous reservation function retains customer serialization, source/version/lease checks, consent and unified dispatch evaluation, and replaces the one-per-conversation-per-hour gate with one reservation per source inbound plus configurable rolling customer minute/hour limits. Every reservation counts, including uncertain submissions. Defaults are five per minute and thirty per hour via validated worker environment settings; no settings UI or administrative policy API change was needed.
@@ -99,25 +143,25 @@
 - The frontend disabled manual replies for admins unless they were assigned and had taken over the conversation. The backend reply reservation permits active admins on open conversations regardless of assignment or automation mode. Aligned the frontend gate with that contract; agent assignment, consent, and the current inbound service window remain required where applicable. Added a focused admin regression test.
 - Verification: frontend typecheck, lint, focused tests (9), scoped Prettier check, and build passed. Backend typecheck, lint, conversation route tests (6), and build passed. `git diff --check` passed. The existing frontend bundle size warning remains. No live send, hosted write, credential read, environment change, or commit.
 
-## Phase 10C Ã¢â‚¬â€ live WhatsApp dispatch safety (2026-12-17)
+## Phase 10C ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â live WhatsApp dispatch safety (2026-12-17)
 
 - Worker campaign (including recurring), follow-up, and autonomous reply dispatch now checks persisted reservation mode against configured provider mode before sending. Mismatches finish as `DISPATCH_MODE_MISMATCH` without provider acceptance or retry. Direct and manual sends retain current-mode reservations; the live Graph client applies a shared recipient allowlist to every send.
 - Added `WHATSAPP_LIVE_TEST_MODE` and `WHATSAPP_LIVE_TEST_RECIPIENTS` validation. Restricted mode requires a nonempty E.164 list. Unrestricted live mode requires production deployment and explicit `WHATSAPP_LIVE_SEND_ENABLED=true`. No frontend setting or migration was added.
 - Verification: backend 153 tests across 20 files, typecheck, lint, format check, build, and `git diff --check` passed. External transport was mocked. No hosted change, live request, message, deployment, commit, or push.
 
-## Phase 10 Ã¢â‚¬â€ inbox retrieval fix (2026-12-17)
+## Phase 10 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â inbox retrieval fix (2026-12-17)
 
 - Hosted read-only diagnostics reproduced the 503: the message-history select embedded `staff_profiles(display_name)`, and PostgREST returned `42501 permission denied for table staff_profiles` for the configured backend key. The inbox never uses that embedded name. Removed the embedding from both conversation and customer message history without changing database grants. The query still returns inbound messages and historical outbound messages without snapshots.
 - The same hosted read-only check confirmed conversation detail, customer context, one inbound history row, and customer message history all load. The inbound provider timestamp was 1.11 hours old, so the frontend service-window calculation is open when history loads. Customer consent was `unknown`, so manual sending remains disallowed by policy. No hosted data or migration was changed.
 - Added a focused repository regression test and sanitized database diagnostics recording only the operation and PostgREST code. Backend typecheck, lint, 147 tests across 18 files, format check, and build passed. Frontend typecheck, lint, 22 tests across five files, format check, and build passed. `git diff --check` passed. The existing frontend 500 kB chunk warning remains. No live send, hosted write, migration, commit, or push occurred.
 
-## Phase 9C Ã¢â‚¬â€ focused Operations and Settings refinement (2026-12-16)
+## Phase 9C ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â focused Operations and Settings refinement (2026-12-16)
 
 - Operations now shows database job-status summary cards, returned-record filters and pagination, a structured job table with attempts, times and sanitized error codes, refresh, and optional diagnostic JSON. Uncertain dispatches remain separate with evidence-backed reconciliation and no retry. The API returns a maximum of 100 selected queued/running/failed/cancelled jobs; succeeded counts are global but succeeded records are not in that table. Job status is not worker connectivity.
 - Added admin-only `GET` and `PUT /api/v1/admin/communication-policy` using the existing policy row. Migration `20261216001100_policy_settings_admin.sql` adds a version, audit table, and atomic admin-only update function because neither concurrency nor audit support existed. The update retains existing database checks and dispatch restrictions. Settings now reads persisted values, validates edits, shows unsaved changes, supports save/discard and conflict feedback, and keeps deployment variables out of the browser. The migration was tested locally but not pushed to hosted Supabase.
 - Verification: embedded PostgreSQL policy-settings assertions passed for persistence, audit, stale version, agent denial, and invalid window. Backend typecheck, lint, format check, 146 tests across 17 files, and build passed. Frontend typecheck, lint, format check, 22 tests across 5 files, and build passed; `git diff --check` passed. The 629 kB startup chunk warning remains; no browser visual verification was available. No hosted records, live sends, deployment, commit, push, or Phase 10 work.
 
-## Phase 9 Part 3 Ã¢â‚¬â€ administration and analytics frontend (2026-12-16)
+## Phase 9 Part 3 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â administration and analytics frontend (2026-12-16)
 
 - Replaced Part 3 placeholders with Analytics, Knowledge Base list and article editor, Operations, and Settings. Analytics calls `/analytics/overview` and `/analytics/trends` with 7/30/90-day, timezone, and mock/live scope controls. It labels separate targeted, reservation, acceptance, delivery, read, failed, uncertain, engagement, lead, automation, and follow-up metrics; null values are unavailable. No export was added because no authorized dataset export contract exists.
 - Knowledge uses admin-only `/knowledge` list/create/detail/update/verify/archive routes, validates article fields, sends `expectedVersion` for updates and state changes, and warns that editing verified content returns it to draft. Operations calls `/admin/operations` and `/whatsapp/outcomes/uncertain`; evidence-backed reconciliation uses `/whatsapp/outcomes/:id/reconcile` with confirmation. No retry or unsupported worker-connectivity claim was added. Settings shows authenticated account information and documented policy defaults, but current database settings and automation deployment flags remain unavailable because the backend has no safe admin read/write contract for them.
@@ -126,7 +170,7 @@
 - Route-based lazy loading splits inbox, customers, campaigns, CRM, Part 3, and the dashboard chart. The prior 1,084 kB startup JavaScript chunk fell to 629 kB; the chart loads as a separate 397 kB chunk. The 500 kB warning remains. Responsive CSS, table overflow, visible form labels, confirmation focus handling, and reduced-motion styling were reviewed in code. Browser automation remained unavailable; no visual or responsive browser verification is claimed.
 - Final frontend verification passed: typecheck, lint, format check, 20 tests across four files, production build, and `git diff --check`. Tests used mocks; no Meta or Gemini call, hosted record change, live send, deployment, commit, or push occurred. No Part 3 navigation placeholders remain; the generic unknown-route page is an unavailable state. Phase 10 was not started.
 
-## Phase 9 Part 2 Ã¢â‚¬â€ core customer engagement frontend (2026-12-16)
+## Phase 9 Part 2 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â core customer engagement frontend (2026-12-16)
 
 - Replaced the Part 2 placeholders with integrated inbox (`/inbox/:id`), customer (`/customers/:id`), segment, campaign (`/campaigns/new`, `/campaigns/:id`), recurring campaign (`/recurring-campaigns/new`, `/recurring-campaigns/:id`), lead (`/leads/:id`), and follow-up routes. The dashboard human-review card now reads an actual filtered conversation count and opens that inbox filter. Existing shell, overview, auth, and Part 3 placeholders remain.
 - Added shared bearer-token mutation transport, error-code preservation, query cancellation, targeted invalidation, 409 refetch, no automatic mutation retry, server pagination, filters, status badges, forms, confirmation dialogs with focus handling, loading/error states, and mutation feedback. Manual replies retain one idempotency key while retrying an unchanged draft; uncertain outcomes are explicitly labelled and never shown as delivered.
@@ -135,7 +179,7 @@
 - Final frontend verification: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test` (**18 passed across 3 files**), and `npm run build` passed. The production build transformed 2,113 modules and warned about a 1,084 kB JavaScript bundle. Affected backend verification: typecheck, lint, format check, tests (**143 passed across 16 files**), and build passed. `git diff --check` passed after implementation. Tests used mocked API responses; no Meta or Gemini call, hosted data change, send, deployment, commit, or push occurred.
 - Limits: the backend does not expose segment audience counts, a staff directory for assignment pickers, or a point-in-time recurring eligible audience and operational capacity API. The UI uses supported ID fields where a picker is unavailable and labels recurrence targets as ceilings. Campaign list metrics cover the most recent 90-day creation cohort; older campaign outcomes are available through the detail endpoint. Browser smoke and exact responsive visual comparison could not run because the Windows browser helper failed to initialize; the Stitch layouts informed the compact glass pages but were not reproduced pixel-for-pixel. The existing large bundle warning remains. Analytics, knowledge, operations, and settings are still Part 3 placeholders; Part 3 was not started.
 
-## Phase 8 Ã¢â‚¬â€ KPI analytics backend (2026-12-16)
+## Phase 8 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â KPI analytics backend (2026-12-16)
 
 - Added admin-only overview, daily outreach, campaign list/detail, lead, automation, follow-up, and trend endpoints with validated 90-day maximum ranges, reporting timezone, mode, campaign/recurrence/segment filters, pagination, and stable error responses.
 - Added `20261216001000_kpi_analytics.sql`: service-role-only bounded aggregate function with recipient cohorts, provider acceptance and status evidence, explicit/inferred attribution, lead activities and confirmed conversion, decision-linked autonomous replies, follow-up outcomes, and zero-filled local-time trends. Current snapshots and unavailable metrics are labelled in the API guide. The existing operations endpoint remains the queue-health source.
@@ -148,20 +192,20 @@ Read CONTEXT.md for project requirements and the roadmap.
 ## Hosted migration 007 compatibility fix (2026-12-16)
 
 - The reported hosted sync stopped at migration 007 with SQLSTATE 23514; migrations 008 and 009 were not reached. The Phase 5 `lead_activities` constraint and `create_follow_up` / `change_follow_up` functions permit and write `follow_up`, but migration 007 omitted it while adding `system_evidence`. Corrected only the pending 007 constraint to retain all five pre-007 values and add `system_evidence`; no historical rows or earlier migrations were changed.
-- Added an embedded upgrade fixture that inserts all five historical activity types under the pre-007 schema, applies 007, checks their retained types and details, exercises post-upgrade manual note and follow-up writers, and rejects an unsupported type. The existing F/G/H suite also verifies automated `system_evidence` creation. Reviewed pending 007Ã¢â‚¬â€œ009 constraints: 007's other added checks accept existing null/default values; 008's campaign recurrence pair check accepts existing rows with both new columns null; 009 adds no check constraints. No other confirmed compatibility defect was found.
+- Added an embedded upgrade fixture that inserts all five historical activity types under the pre-007 schema, applies 007, checks their retained types and details, exercises post-upgrade manual note and follow-up writers, and rejects an unsupported type. The existing F/G/H suite also verifies automated `system_evidence` creation. Reviewed pending 007ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“009 constraints: 007's other added checks accept existing null/default values; 008's campaign recurrence pair check accepts existing rows with both new columns null; 009 adds no check constraints. No other confirmed compatibility defect was found.
 - Focused `run-phase7-5fgh.mjs` passed. `run-phase7-5ijk.mjs` initially failed in its existing webhook-to-lead fixture with `job_lease_lost`, then passed on one rerun; the fixture uses current second-resolution timestamps and remains timing sensitive. `git diff --check` passed. No hosted database access, db push, reset, commit, or push occurred. Hosted migration behavior remains unverified locally.
 
-## Phase 7.5I Ã¢â‚¬â€ Implemented (2026-12-16)
+## Phase 7.5I ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-16)
 
 - Added admin-controlled daily recurring configurations and customer-local-date occurrence uniqueness. The worker creates one bounded occurrence using eligible current segment members, least-recently-contacted ordering, existing campaign recipient jobs, and dispatch-time policy revalidation. Missed runs older than two hours skip to the next future local time with an audit event. Resolved positive interest and requirement subjects can fill approved template parameters; missing values suppress a recipient. Per-recipient snapshots remain immutable.
 - Migration: `20261216000800_recurring_campaigns.sql`. Focused full-chain embedded SQL suite passed occurrence creation, local time, target ceiling, fewer eligible recipients, consent, late negative-interest suppression, fair ordering, pause/resume/disable, missed-run skip, missing-parameter suppression, personalization, and snapshots.
 
-## Phase 7.5J Ã¢â‚¬â€ Implemented (2026-12-16)
+## Phase 7.5J ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-16)
 
 - Kept rotating six-category worker polling and isolated category failures so another queue continues. Added admin-only bounded job and recurrence status, sanitized error codes, and actor-based process-local limits for AI, engagement, direct/manual outbound, and campaign mutations. Existing jobs, decisions, message outcomes, handoffs, and recipient rows retain durable evidence.
 - Migration: `20261216000900_operational_visibility.sql`. Focused backend tests passed protected operations, rate-limit isolation, and saturated/failing queue fairness. Embedded SQL passed restrictive operations grant and sanitized output.
 
-## Phase 7.5K Ã¢â‚¬â€ Implemented (2026-12-16)
+## Phase 7.5K ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-16)
 
 - Added final full-chain embedded SQL journeys from deduplicated webhook event through engagement decision to one mock autonomous reply and immutable snapshot, and from another inbound event to one evidence-linked lead. The recurring integration suite covers occurrence and dispatch behavior; earlier SQL suites cover follow-ups, opt-outs, handoffs, policy, attribution, lease recovery, and synthetic 500-recipient scheduling. No real provider request is used.
 - New suites: `supabase/tests/phase7-5i.sql`, `phase7-5ijk.sql`, `phase7-5k.sql`, and `run-phase7-5ijk.mjs`. Focused SQL suite and four new backend API/fairness tests passed during implementation.
@@ -178,9 +222,9 @@ Read CONTEXT.md for project requirements and the roadmap.
 
 ## Revised Phase 7.5 roadmap
 
-- Batches 7.5AÃ¢â‚¬â€œE and consolidated Part 1 (F/G/H) and Part 2 (I/J/K) are implemented. Original identifiers are retained for traceability. Phase 8 analytics remains next.
+- Batches 7.5AÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“E and consolidated Part 1 (F/G/H) and Part 2 (I/J/K) are implemented. Original identifiers are retained for traceability. Phase 8 analytics remains next.
 
-## Phase 7.5F Ã¢â‚¬â€ Implemented (2026-12-16)
+## Phase 7.5F ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-16)
 
 - Unified conservative provider outcome classification across direct, manual, campaign, follow-up, and autonomous sends. Ambiguous outcomes remain uncertain and are never automatically resent. Added stale reservation sweep, explicit submission evidence, and an admin-only reconciliation worklist and audited resolution RPC. Late acceptance with a provider ID remains reconcilable.
 - Migration: `20261216000600_dispatch_outcomes.sql`.
@@ -189,7 +233,7 @@ Read CONTEXT.md for project requirements and the roadmap.
 
 - Focused backend dispatch tests and embedded F/G/H migration-chain suite passed during implementation. Consolidated results appear below.
 
-## Phase 7.5G Ã¢â‚¬â€ Implemented (2026-12-16)
+## Phase 7.5G ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-16)
 
 - Added independent default-off `ENGAGEMENT_AUTO_REPLY_ENABLED`. Automatic engagement decisions create one durable autonomous reply job for eligible cited answers or narrow greetings. The worker reserves a source-linked AI message with an immutable text snapshot, checks current conversation, staff reply, takeover, knowledge versions, service window, and unified policy, then records provider outcome. Disabled pending work remains queued. Existing manual drafts and replies remain available.
 - Migration: `20261216000700_autonomous_engagement_leads.sql`.
@@ -198,7 +242,7 @@ Read CONTEXT.md for project requirements and the roadmap.
 
 - Embedded SQL tested source-linked greeting and clarification reservations, snapshots, crash recovery without resend, and late acceptance. Focused backend dispatch tests passed. Consolidated results appear below.
 
-## Phase 7.5H Ã¢â‚¬â€ Implemented (2026-12-16)
+## Phase 7.5H ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-16)
 
 - Automatic inbound engagement now associates or creates an active lead for explicit purchase evidence under a per-customer lock, with idempotent system activity and source/campaign attribution. Staff-owned and terminal lead outcomes are preserved. Qualification uses the existing advisory AI path and applies only to a new, unassigned, unchanged lead with current source evidence. No automatic conversion or loss occurs.
 - Migration: `20261216000700_autonomous_engagement_leads.sql`.
@@ -217,7 +261,7 @@ Read CONTEXT.md for project requirements and the roadmap.
 
 - Provider requests already in flight cannot be recalled after a policy change. Ambiguous submissions without a provider ID require human reconciliation. Embedded PostgreSQL tests do not establish hosted Supabase or genuine multi-connection behavior. Part 2 completion is recorded above.
 
-## Phase 7.5E Ã¢â‚¬â€ Implemented (2026-12-16)
+## Phase 7.5E ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-16)
 
 - Added reservation-transaction snapshots for direct text and templates, manual replies, campaign recipients, and automated follow-ups. Snapshots retain the reserved text or template identity, original definitions, recipient-specific provider components, rendered content, completeness, and creation time. Updates and deletes are rejected; historical template rows remain explicitly unavailable. Supported rendering includes numbered and named text placeholders, repeated Unicode values, textual headers and footers, and static button labels. Unsupported components are partial rather than fabricated.
 - Added sender origin, customer-scoped follow-up/decision/reply/campaign relationships, lead evidence fields, and a guarded lead-attribution function. Inbound provider reply context is retained and resolved against the same customer and conversation, including delayed outbound linkage. Without explicit context, the first processed eligible inbound can attach to the latest unique confirmed campaign message in a configurable 72-hour window. The evidence and method are stored; inferred attribution does not establish causality.
@@ -233,7 +277,7 @@ Read CONTEXT.md for project requirements and the roadmap.
 
 - Rendering is conservative for unsupported media and dynamic button formats. Historical template content is not reconstructable. Inference uses the provider acceptance time and unique latest candidate; it is temporal evidence only. Out-of-order unreferenced inbound messages are not retrospectively reattributed. Existing ambiguous direct-send handling and provider outcome reconciliation remain Phase 7.5F work. Hosted Supabase and real multi-connection behavior remain unverified.
 
-## Phase 7.5D Ã¢â‚¬â€ Implemented (2026-12-16)
+## Phase 7.5D ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-16)
 
 - Added source-ordered structured customer memory with normalized subjects, polarity, current status, and supersession links. Existing unstructured memory is retained as resolved historical evidence. The transactional resolver checks inbound customer/source identity, serializes per-customer refresh writes, preserves duplicates idempotently, and prevents older source messages from restoring a superseded preference. Ambiguous same-message values are resolved rather than treated as current.
 - Gemini extraction now requests explicit subject and polarity and rejects missing structured fields or invalid inbound source IDs. Engagement context excludes inactive and expired memory, includes negative preferences and source IDs, and keeps staff-configured communication settings authoritative.
@@ -250,7 +294,7 @@ Read CONTEXT.md for project requirements and the roadmap.
 
 - Model interpretation of an explicit statement is advisory; the deterministic resolver validates source identity and chronology, not every natural-language nuance. Exact normalized topic matching can miss a synonym; generic templates without a relevance topic cannot establish a product subject. Per-customer advisory locking is covered by embedded single-connection invariants, not a real multi-connection race test. Staff confirmation is still required before an AI-extracted contact preference changes authoritative communication settings.
 
-## Phase 0 Ã¢â‚¬â€ Complete (2026-12-13)
+## Phase 0 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Complete (2026-12-13)
 
 - Initialized local Git on `main`. Added repository instructions, project context, setup documentation, and reserved directories for the frontend, Supabase, and docs.
 - Added the Express and TypeScript backend, npm lockfile, ESLint, Prettier, and npm scripts. The API app, HTTP server, and worker have separate entry points.
@@ -270,7 +314,7 @@ Read CONTEXT.md for project requirements and the roadmap.
 
 No remaining Phase 0 blockers.
 
-## Phase 1 Ã¢â‚¬â€ Implemented (2026-12-13)
+## Phase 1 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-13)
 
 - Added the version-controlled PostgreSQL migration covering staff, customers and consent, targeting, templates, campaigns, conversations, handoffs, messages, leads, follow-ups, jobs, memory, business knowledge, and webhook events.
 - Enabled RLS on all Phase 1 tables and replaced default table grants. Staff can read only their own active profile. Trusted database administrators provision staff roles. Operational service-role grants are explicit and consent and lead activity records are append-only for that role.
@@ -287,7 +331,7 @@ No remaining Phase 0 blockers.
 - End-to-end verification against a running Supabase stack remains pending. The Docker engine was unavailable and no hosted Supabase instance was used. The database guide documents local setup and how to rerun the SQL assertions.
 - Phase 2 followed with customer management, CSV import, segmentation, and consent workflows.
 
-## Phase 2 Ã¢â‚¬â€ Implemented (2026-12-13)
+## Phase 2 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-13)
 
 - Added protected customer create, list, detail, replace, and archive APIs, with pagination, search, status, tag, segment, interest, and effective consent filters plus sortable results.
 - Added E.164 phone normalization, duplicate detection, CSV import with file-wide validation, customer tags, static segment membership, preferences, interests, and paginated customer activity.
@@ -306,7 +350,7 @@ No remaining Phase 0 blockers.
 - A running Supabase stack remains unavailable locally, so the new routes have mocked repository tests and the migrations have embedded PostgreSQL verification. Live Supabase Auth and PostgREST integration remains unverified.
 - Phase 3 followed with official WhatsApp integration and webhooks.
 
-## Phase 3 Ã¢â‚¬â€ Implemented (2026-12-13)
+## Phase 3 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-13)
 
 - Added an isolated Meta Graph API client for template retrieval, approved template sends, and text sends, plus a mock client. The Graph API version is configurable. Mock mode is the default and live mode requires an explicit enable flag and Meta credentials.
 - Added public Meta webhook verification and signed POST intake. Signature verification uses the original request bytes before parsing. Valid events are normalized and persisted with PostgreSQL jobs before HTTP 200 acknowledgment.
@@ -317,7 +361,7 @@ No remaining Phase 0 blockers.
 ### Verification
 
 - `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`, and `npm run build` passed. Vitest passed 37 tests across four files, including mocked Graph API, signed webhook, authorization, idempotency, template, and error handling cases.
-- Applied Phases 1Ã¢â‚¬â€œ3 migrations in disposable embedded PostgreSQL and ran `supabase/tests/phase3.sql`. It passed consent, service-window, approved-template, idempotency, webhook deduplication, inbound message and unknown customer persistence, STOP opt-out, delayed provider-ID linkage, and out-of-order status assertions.
+- Applied Phases 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“3 migrations in disposable embedded PostgreSQL and ran `supabase/tests/phase3.sql`. It passed consent, service-window, approved-template, idempotency, webhook deduplication, inbound message and unknown customer persistence, STOP opt-out, delayed provider-ID linkage, and out-of-order status assertions.
 - No real WhatsApp API request or customer message was sent.
 
 ### Pending
@@ -325,17 +369,17 @@ No remaining Phase 0 blockers.
 - Live Supabase Auth/PostgREST and Meta integration remain unverified because no local Supabase stack or live Meta test configuration was used. Run the documented local integration workflow before activating live mode.
 - At Phase 3 completion, Phase 4 was next.
 
-## Phase 4 Ã¢â‚¬â€ Implemented (2026-12-13)
+## Phase 4 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-13)
 
 - Added admin-only campaign create, list, detail, update, draft deletion, preview, dry-run, scheduling, pause, resume, cancellation, and paginated recipient tracking APIs. Campaigns select an active static segment and approved marketing template with validated numbered parameter mappings.
 - Added a versioned PostgreSQL migration that snapshots scheduled segment members, creates one durable job per recipient, atomically claims due work with `FOR UPDATE SKIP LOCKED`, uses lease tokens and recovery, and persists bounded exponential retry state and permanent failures. Unique job and send keys prevent duplicate dispatch.
 - Added a separate worker dispatch path using the official WhatsApp client. The reservation transaction rechecks campaign status, customer mode and status, latest effective consent, template approval, a configurable per-customer cooldown, and a configurable global UTC-day outbound cap. Excess jobs defer to the next day. Ambiguous Meta outcomes are tracked as uncertain without automatic resend.
-- Documented the endpoints, policies, worker behavior, and verification in `docs/campaigns.md`. The configured default cap is 1000 reservations per UTC day; the planned 450Ã¢â‚¬â€œ500 eligible recipients are not hardcoded.
+- Documented the endpoints, policies, worker behavior, and verification in `docs/campaigns.md`. The configured default cap is 1000 reservations per UTC day; the planned 450ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“500 eligible recipients are not hardcoded.
 
 ### Verification
 
 - `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`, and `npm run build` passed in `backend`. Vitest passed 43 tests across five files, including admin access, campaign input, a simulated 500-recipient API flow, mocked template sends, ambiguous failures, and policy skips.
-- `npm run test:phase4` passed from the repository root. It applied Phases 1Ã¢â‚¬â€œ4 migrations to disposable embedded PostgreSQL and ran transactional assertions over 500 synthetic recipients, including scheduling, late opt-out, uncertain outcome, daily cap, retry backoff, pause, cancellation, and draft-only deletion.
+- `npm run test:phase4` passed from the repository root. It applied Phases 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“4 migrations to disposable embedded PostgreSQL and ran transactional assertions over 500 synthetic recipients, including scheduling, late opt-out, uncertain outcome, daily cap, retry backoff, pause, cancellation, and draft-only deletion.
 - No real WhatsApp API request or customer message was sent.
 
 ### Pending
@@ -343,17 +387,17 @@ No remaining Phase 0 blockers.
 - Live Supabase Auth/PostgREST and Meta integration remain unverified without a running Supabase stack and authorized Meta test configuration. Verify the live configuration, business sending limits, and timezone policy before any real outreach.
 - At Phase 4 completion, Phase 5 was next.
 
-## Phase 5 Ã¢â‚¬â€ Implemented (2026-12-13)
+## Phase 5 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-13)
 
 - Added protected conversation inbox filters, conversation and customer message history, unread counts and read acknowledgement, agent assignment, manual replies, open/closed status, human takeover, and return to automation. The migration backfills existing unread conversations. New inbound messages atomically increment unread state, reopen closed conversations, and advance an optimistic version.
 - Added PostgreSQL state functions with row locks, expected-version checks, active-staff and assignment checks, handoff records, and deterministic transitions. An automated outbound trigger rejects sends during human takeover; campaign dispatch skips human-owned conversations. Manual replies reuse WhatsApp consent, mode, service-window, and idempotency policy checks and preserve uncertain outcomes without automatic resend.
-- Added lead creation, filtered worklists, assignment, purchase-intent changes, notes, an activity timeline, and deterministic new Ã¢â€ â€™ contacted Ã¢â€ â€™ qualified Ã¢â€ â€™ converted or lost lifecycle transitions. Conversion and lost reasons and timestamps are recorded. Added due-date follow-up creation, rescheduling, cancellation, completion, and worklist filtering; Phase 5 follow-ups do not send automatically.
+- Added lead creation, filtered worklists, assignment, purchase-intent changes, notes, an activity timeline, and deterministic new ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ contacted ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ qualified ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ converted or lost lifecycle transitions. Conversion and lost reasons and timestamps are recorded. Added due-date follow-up creation, rescheduling, cancellation, completion, and worklist filtering; Phase 5 follow-ups do not send automatically.
 - Documented routes, roles, state rules, and verification in `docs/conversations-crm.md`. No Gemini integration was added.
 
 ### Verification
 
 - `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`, and `npm run build` passed in `backend`. Vitest passed 49 tests across six files, including conversation authorization and validation, manual reply idempotency and uncertain Meta outcomes, lead loss validation, and follow-up APIs.
-- `npm run test:phase5` passed from the repository root. It applied Phases 1Ã¢â‚¬â€œ5 migrations to disposable embedded PostgreSQL and verified pre-existing unread backfill, new unread tracking, stale-version conflicts, takeover blocking for direct automated messages and campaigns, manual replies, closed-conversation rejection and inbound reopening, lead conversion and loss, activity records, and follow-up rescheduling and cancellation.
+- `npm run test:phase5` passed from the repository root. It applied Phases 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“5 migrations to disposable embedded PostgreSQL and verified pre-existing unread backfill, new unread tracking, stale-version conflicts, takeover blocking for direct automated messages and campaigns, manual replies, closed-conversation rejection and inbound reopening, lead conversion and loss, activity records, and follow-up rescheduling and cancellation.
 - No real WhatsApp API request or customer message was sent.
 
 ### Pending
@@ -361,7 +405,7 @@ No remaining Phase 0 blockers.
 - Live Supabase Auth/PostgREST and Meta integration remain unverified without a running Supabase stack and authorized Meta test configuration. Confirm assignment scope, lead lifecycle, and follow-up business timing with the business before live use.
 - At Phase 5 completion, Phase 6 was next.
 
-## Phase 6 Ã¢â‚¬â€ Implemented (2026-12-13)
+## Phase 6 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-13)
 
 - Added the official `@google/genai` SDK behind an isolated, mockable JSON client. Model and timeout are configured through `GEMINI_MODEL` and `GEMINI_TIMEOUT_MS`; a server-only `GEMINI_API_KEY` enables protected AI routes. The client requests JSON schema output, bounds response size and request time, disables SDK retries, and maps rate limits, timeouts, malformed responses, and provider failures to stable errors.
 - Added staff-triggered intent classification, grounded reply drafts, conversation summaries, structured customer-information extraction, and lead qualification suggestions. English, Hindi, and Hinglish are supported. The service uses recent persisted conversation context, treats customer text as untrusted data, validates every output with Zod, checks message and article evidence IDs, and requires verified article citations for factual drafts. Unsupported URLs and numeric claims are rejected. Drafts are labelled as automated and require human review.
@@ -371,7 +415,7 @@ No remaining Phase 0 blockers.
 ### Verification
 
 - `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`, and `npm run build` passed in `backend`. Vitest passed 64 tests across eight files. Mock cases covered English, Hindi, Hinglish, prompt-injection content handling, missing knowledge, unsupported citations and claims, structured outputs, provider timeouts and rate limits, authorization, and knowledge management routes.
-- `npm run test:phase6` passed from the repository root. It applied Phases 1Ã¢â‚¬â€œ6 migrations in disposable embedded PostgreSQL and verified admin-only article management, verification, edit invalidation, stale-version rejection, and archive behavior.
+- `npm run test:phase6` passed from the repository root. It applied Phases 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“6 migrations in disposable embedded PostgreSQL and verified admin-only article management, verification, edit invalidation, stale-version rejection, and archive behavior.
 - No live Gemini API request or WhatsApp customer message was sent.
 
 ### Pending
@@ -379,7 +423,7 @@ No remaining Phase 0 blockers.
 - Live Gemini, Supabase Auth/PostgREST, and Meta integration remain unverified. Confirm business knowledge ownership, AI data-processing authorization, and the selected model before production use. Citation checks and human review remain necessary because they do not prove every generated sentence is correct.
 - Phase 7 is the next phase; work stopped after Phase 6.
 
-## Phase 7 Ã¢â‚¬â€ Implemented (2026-12-13)
+## Phase 7 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-13)
 
 - Added a customer memory module for explicit interests, preferences, requirements, budgets, commitments, requested follow-up times, relevant interactions, and conversation summaries. Memories retain source message references, and response generation receives only recent messages and relevant memory items. Extended Gemini extraction and classification for these engagement cases, while keeping confidence advisory and customer content untrusted.
 - Added protected engagement APIs to process the latest inbound message, refresh memory, and inspect decision reasons and source-backed memories. The next-best-action engine produces reply, clarification, follow-up, human handoff, or no action. Deterministic policy checks handle consent, opt-outs, customer mode, human takeover, complaints, sensitive requests, unsupported queries, frequency caps, cooldowns, and missing or conflicting knowledge. Reply and clarification text remains a staff-reviewed draft; the model does not send messages or write to the database.
@@ -390,7 +434,7 @@ No remaining Phase 0 blockers.
 ### Verification
 
 - `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`, and `npm run build` passed in `backend`. Vitest passed 82 tests across 10 files, including a complete mocked Gemini-to-WhatsApp follow-up journey, authorization, multilingual clarification, handoff, opt-out, cooldown, source-backed memory, and uncertain sends.
-- `npm run test:phase7` passed from the repository root after applying Phases 1Ã¢â‚¬â€œ7 to disposable embedded PostgreSQL. It verified handoff idempotency, no-consent human handoff, follow-up scheduling and send reservation, template sending outside the service window, cancellation after a customer reply or human takeover, late opt-out suppression, lease recovery, per-customer cap, retry backoff, permanent failure tracking, and irrelevant campaign preview and dispatch suppression.
+- `npm run test:phase7` passed from the repository root after applying Phases 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“7 to disposable embedded PostgreSQL. It verified handoff idempotency, no-consent human handoff, follow-up scheduling and send reservation, template sending outside the service window, cancellation after a customer reply or human takeover, late opt-out suppression, lease recovery, per-customer cap, retry backoff, permanent failure tracking, and irrelevant campaign preview and dispatch suppression.
 - No real Gemini request or WhatsApp customer message was sent.
 
 ### Pending
@@ -398,7 +442,7 @@ No remaining Phase 0 blockers.
 - Live Supabase Auth/PostgREST, Gemini, and Meta integration remain unverified without a running service stack and authorized test configuration. Before live use, verify the selected utility template and its parameters, customer contact timezone and hours, consent evidence, business knowledge, provider limits, and handoff ownership.
 - Phase 8 is next; work stopped after Phase 7.
 
-## Phase 7.5A Ã¢â‚¬â€ Implemented (2026-12-16)
+## Phase 7.5A ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-16)
 
 - Added conservative deterministic English, Hindi and Hinglish classification for explicit global opt-outs, marketing-only opt-outs, and ambiguous communication requests. Signed webhook intake persists the classification in the deduplicated event; a forward-only migration applies a global consent revocation or marketing restriction in the same transaction as the inbound message. The revocation has a customer-scoped source-message reference. Exact keyword handling and prior consent events remain intact.
 - Added durable marketing opt-out/hold records with source evidence, active/resolved state, and admin-only audited resolution. Staff can list restrictions; only admins can resolve one with a reason. Active restrictions block marketing-template message reservations in PostgreSQL and are reflected in campaign preview and dispatch. Existing global consent checks still govern direct sends, manual replies, campaigns and follow-ups; a global revocation cancels pending engagement follow-ups.
@@ -407,7 +451,7 @@ No remaining Phase 0 blockers.
 ### Verification
 
 - `npm test` passed **115 tests in 11 files**. `npm run typecheck`, `npm run lint`, and `npm run build` passed in `backend`.
-- `npm run test:phase4`, `test:phase5`, `test:phase6`, `test:phase7`, and the new `test:phase7-5a` passed against disposable embedded PostgreSQL. The new suite applied migrations 1Ã¢â‚¬â€œ7 plus `20261216000100_durable_communication_restrictions.sql` and asserted source-linked revocation, idempotency, support/marketing separation, staff resolution, database privileges, campaign suppression after scheduling, and pending follow-up cancellation.
+- `npm run test:phase4`, `test:phase5`, `test:phase6`, `test:phase7`, and the new `test:phase7-5a` passed against disposable embedded PostgreSQL. The new suite applied migrations 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“7 plus `20261216000100_durable_communication_restrictions.sql` and asserted source-linked revocation, idempotency, support/marketing separation, staff resolution, database privileges, campaign suppression after scheduling, and pending follow-up cancellation.
 - A scoped Prettier check of all changed backend files passed. The required repository-wide `npm run format:check` **failed** because the already tracked, unchanged `backend/ai_fixtures_05a7e613.json` is not Prettier-formatted. That fixture was outside this batch and was left untouched.
 - `git diff --check` completed without whitespace errors. No hosted database record or migration was changed; no live WhatsApp request, commit, or push was made.
 
@@ -416,7 +460,7 @@ No remaining Phase 0 blockers.
 - Phrase matching is intentionally narrow. Unrecognized or complex opt-out language requires staff review and manual consent action. The full cooldown, timezone, contact-hour and frequency policy belongs to Phase 7.5C.
 - Live Supabase/Meta behavior and true multi-connection concurrency were not verified in this batch. An outbound request already past reservation can remain in flight when a new restriction is processed; operators must reconcile its outcome rather than resend automatically.
 
-## Phase 7.5B Ã¢â‚¬â€ Implemented (2026-12-16)
+## Phase 7.5B ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-16)
 
 - Added forward-only migration `20261216000200_automatic_inbound_engagement.sql`. A new inbound message creates one source-linked `engagement_process` job in the same transaction as webhook completion and Phase 7.5A consent handling when `ENGAGEMENT_AUTO_PROCESS_ENABLED=true`. Replays, status events, and outbound messages create no job. The flag defaults to false, affects job creation only, and does not backfill historical messages or discard queued work.
 - Extended the worker to poll webhook, engagement, campaign, and follow-up work in rotation. Engagement jobs have five attempts, a 180-second renewable lease, bounded retries, expiry recovery, and stale lease-token rejection. Queued older conversation jobs are cancelled on new inbound; a running older job cannot apply after the latest-inbound or conversation-version check. A decision already applied by a manual request or a previous worker attempt is recognized without duplicate effects.
@@ -425,30 +469,30 @@ No remaining Phase 0 blockers.
 ### Verification
 
 - Backend `npm test` passed **121 tests across 12 files**. `npm run typecheck`, `npm run lint`, and `npm run build` passed. A scoped Prettier check of changed backend files passed.
-- Root `npm run test:phase4`, `test:phase5`, `test:phase6`, `test:phase7`, `test:phase7-5a`, and `test:phase7-5b` passed against disposable embedded PostgreSQL. The new suite applied migrations 1Ã¢â‚¬â€œ7, 7.5A, and 7.5B and asserted inbound job creation and replay handling, flag behaviour, source attribution, opt-out ordering, lease recovery, stale tokens, supersession, automatic decision application, crash recovery, and retry exhaustion.
+- Root `npm run test:phase4`, `test:phase5`, `test:phase6`, `test:phase7`, `test:phase7-5a`, and `test:phase7-5b` passed against disposable embedded PostgreSQL. The new suite applied migrations 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“7, 7.5A, and 7.5B and asserted inbound job creation and replay handling, flag behaviour, source attribution, opt-out ordering, lease recovery, stale tokens, supersession, automatic decision application, crash recovery, and retry exhaustion.
 - Repository-wide `npm run format:check` failed solely on the unchanged tracked `backend/ai_fixtures_05a7e613.json` fixture. `git diff --check` passed. No hosted database migration or record, live WhatsApp send, commit, or push was performed.
 
 ### Remaining limitations
 
 - Embedded PostgreSQL and mocked provider tests do not establish hosted Supabase behaviour or true multi-connection concurrency. The worker needs Gemini configuration to drain queued engagement jobs. Automatic text replies and unified contact policy remain outside Phase 7.5B.
 
-## Phase 7.5C Ã¢â‚¬â€ Implemented (2026-12-16)
+## Phase 7.5C ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implemented (2026-12-16)
 
 - Added forward-only `20261216000300_unified_communication_policy.sql`. A shared PostgreSQL evaluator returns allowed, deferred, or blocked with stable reason codes. A final outbound-message trigger derives trusted purpose and enforces eligibility atomically for direct sends, manual replies, campaigns, and automated follow-ups. Direct sends use an account-aware reservation function; service-role access to bypassable legacy reservation/preview functions was removed. The existing API error codes remain, with known policy reasons in `error.details`.
-- Extended `customer_preferences` with validated timezone, permitted weekdays, contact window, and staff/time evidence. Admin-only preference updates record before/after customer activity; staff can read effective defaults. The database policy settings default to Asia/Kolkata, 09:00Ã¢â‚¬â€œ20:00, all days, 24-hour proactive cooldown, three customer reservations per rolling day, and separate 1,000-per-UTC-day proactive and operational caps. Mock/live daily counts are separate; uncertain reservations remain counted. Prior worker environment counters remain accepted for compatibility and engagement planning, while the database settings now govern dispatch.
+- Extended `customer_preferences` with validated timezone, permitted weekdays, contact window, and staff/time evidence. Admin-only preference updates record before/after customer activity; staff can read effective defaults. The database policy settings default to Asia/Kolkata, 09:00ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“20:00, all days, 24-hour proactive cooldown, three customer reservations per rolling day, and separate 1,000-per-UTC-day proactive and operational caps. Mock/live daily counts are separate; uncertain reservations remain counted. Prior worker environment counters remain accepted for compatibility and engagement planning, while the database settings now govern dispatch.
 - Campaign and follow-up workers use policy preflight wrappers. Temporary contact-hour, cooldown, frequency, or capacity restrictions requeue without consuming an attempt and retain original scheduling timestamps. Deferrals are bounded to 30 days; terminal outcomes retain reason codes. Campaign preview/dry-run remain read-only and add deferred/blocked counts. Automatic inbound engagement and staff-reviewed drafts remain unchanged; no autonomous reply sending was added. The applicability matrix, defaults, semantics, and limitations are in `docs/communication-policy.md`.
 
 ### Verification
 
 - Backend `npm test` passed **123 tests across 12 files**. `npm run typecheck`, `npm run lint`, `npm run format:check`, and `npm run build` passed.
-- `npm run test:phase4`, `test:phase5`, `test:phase6`, `test:phase7`, `test:phase7-5a`, `test:phase7-5b`, and `test:phase7-5c` passed using disposable embedded PostgreSQL. The new suite applied migrations 1Ã¢â‚¬â€œ7 plus 7.5A/B/C and asserted timezone/default validation, local-day and DST boundaries, consent/marketing/takeover rules, reactive support, cross-path cooldown, frequency/capacity, read-only preview, job deferral and revalidation, retry-free scheduling, bounded deferral, SQL privileges, and reservation idempotency.
+- `npm run test:phase4`, `test:phase5`, `test:phase6`, `test:phase7`, `test:phase7-5a`, `test:phase7-5b`, and `test:phase7-5c` passed using disposable embedded PostgreSQL. The new suite applied migrations 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“7 plus 7.5A/B/C and asserted timezone/default validation, local-day and DST boundaries, consent/marketing/takeover rules, reactive support, cross-path cooldown, frequency/capacity, read-only preview, job deferral and revalidation, retry-free scheduling, bounded deferral, SQL privileges, and reservation idempotency.
 - `git diff --check` passed. No hosted migration or data record was changed; no live provider call, commit, or push was performed.
 
 ### Remaining limitations
 
 - Embedded PostgreSQL does not prove hosted Supabase behaviour or true multi-connection contention. Human-authored free text cannot be semantically proven non-promotional by the policy; assignment and staff responsibility remain necessary. An already submitted provider request cannot be recalled after a later consent change. Business policy defaults and caps require an administrator/database change rather than an environment-only edit.
 
-## Phase 9 Part 1 Ã¢â‚¬â€ implementation incomplete (2026-12-16)
+## Phase 9 Part 1 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â implementation incomplete (2026-12-16)
 
 - Created the separate React/Vite/TypeScript frontend scaffold, warm glass CSS theme, local background, Manrope styling, responsive shell, role-aware routes and clearly labelled Part 2/3 placeholders.
 - Added Supabase email/password login, session restoration, `/auth/me` profile lookup, protected routes, logout and private query-cache clearing on account changes. Added a typed bearer-token API client and admin overview calling analytics overview, trends and campaign list in mock scope with Asia/Kolkata date boundaries.
@@ -456,42 +500,42 @@ No remaining Phase 0 blockers.
 - Verification: `git diff --check` passed. `npm install --offline` failed with ENOTCACHED for Manrope; the online install stalled and was cancelled. Typecheck, lint, format check, tests and build were attempted but could not start because package binaries are unavailable. No browser smoke check could run. No backend changes, live integrations, deployment, commit or push. Part 2 was not started.
 - Remaining Part 1 work: install dependencies when registry access works; fix any compile or lint findings, add focused automated tests, verify the layout at target widths, and finish fidelity/interaction review. Do not mark Part 1 complete until these pass.
 
-## Phase 9 Part 1 Ã¢â‚¬â€ automated verification completed (2026-12-16)
+## Phase 9 Part 1 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â automated verification completed (2026-12-16)
 
 - Repaired incomplete local dependencies; fixed Vite environment typing, dashboard query-data narrowing, formatting, and generated-output lint scope. Added focused tests for signed-out, loading, agent-forbidden and profile-error states; authenticated API headers, query parameters and 403 errors; and dashboard loading, error, empty and backend-value rendering.
 - Final frontend checks passed: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test` (9 tests in 1 file), `npm run build` (2,107 modules transformed), and `git diff --check`. The build warned about an approximately 1,010 kB JavaScript bundle.
 - Browser automation failed to initialize; no local Playwright or Puppeteer package was available. Responsive screenshot comparison and authenticated dashboard visual review remain unverified. No authentication was bypassed and no backend data was fabricated.
 - Visual deviations: a local CSS gradient replaces the unverified reference photograph; the login illustration and dashboard panels are simplified; attention cards identify later-phase work instead of presenting unsupported data. Part 2 was not started. No backend changes, deployment, commit or push.
 
-## Phase 9 Part 1 Ã¢â‚¬â€ dashboard and shared design refinement (2026-12-16)
+## Phase 9 Part 1 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â dashboard and shared design refinement (2026-12-16)
 
 - Applied the finalized Stitch overview and original 21st.dev glass tokens to the existing shell and dashboard: layered CSS background, translucent frame and cards, compact spacing, teal outreach feature card, expanded desktop navigation, distinct module icons, collapsed tooltips, sticky top navigation, refined profile menu, and responsive mobile navigation. Removed the duplicate workspace label and non-operational search/notification controls. Retained the visible mock/demo indicator.
-- Replaced the misleading Ã¢â‚¬Å“Daily outreachÃ¢â‚¬Â title with period outreach and clarified the selected date range. Added compact KPI accents, styled Recharts bars and tooltip, independent campaign/automation comparisons, lead status bars, semantic campaign statuses, supported response-rate column, and clearer attention counts and placeholders. No capacity target, fabricated trend, funnel conversion, or sample backend value was introduced.
+- Replaced the misleading ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œDaily outreachÃƒÂ¢Ã¢â€šÂ¬Ã‚Â title with period outreach and clarified the selected date range. Added compact KPI accents, styled Recharts bars and tooltip, independent campaign/automation comparisons, lead status bars, semantic campaign statuses, supported response-rate column, and clearer attention counts and placeholders. No capacity target, fabricated trend, funnel conversion, or sample backend value was introduced.
 - Analytics review: frontend overview mappings match the Phase 8 payload. Targeted recipients count distinct campaign customers by recipient creation time; reservations count all outbound message rows by reservation time, so 512 reserved alongside 509 targeted is possible. Accepted and delivered use separate evidence timestamps. The 15 responders count all unique inbound customers in the period; campaign response rate counts attributed replies against a targeted recipient cohort, so 0.0% can coexist with 15. The historical 500 Recipient Scalability Test's zero accepted messages could reflect absent provider acceptance evidence or historical records; hosted rows were not inspected, so its root cause remains unverified. No confirmed backend defect, hosted data change, or analytics definition change.
 - Verification: final frontend typecheck, lint, format check, all 9 tests, and production build passed. `git diff --check` passed. Browser automation could not initialize because the local Windows sandbox helper failed, so authenticated visual and responsive review remains unverified. The build still reports an approximately 1,019 kB JavaScript chunk. Part 2/3 were not started; no deployment, commit, push, or live send.
 
-## Phase 9 Part 1 Ã¢â‚¬â€ collapsed sidebar tooltip fix (2026-12-16)
+## Phase 9 Part 1 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â collapsed sidebar tooltip fix (2026-12-16)
 
 - Found that the collapsed tooltip was an absolutely positioned child of the vertically scrollable sidebar. Its rightward offset extended the scroll width; the rail clipped the tooltip and exposed horizontal scrolling that could displace icons.
 - Rendered the tooltip in a React portal attached to `document.body`, positioned from the navigation link's viewport bounds and updated on captured scroll and resize. Hover and keyboard focus both reveal it. Expanded and mobile navigation keep their visible labels without a tooltip. The rail retains vertical scrolling and now has no horizontal overflow. No dependency or backend change.
 - Verification: frontend `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test` (9 tests), and `npm run build` passed. `git diff --check` passed. The existing large bundle warning remains. Browser visual interaction could not be checked because the Windows sandbox browser helper remains unavailable. No commit or push.
-## Phase 10C Ã¢â‚¬â€ autonomous engagement failure investigation (2026-12-17)
+## Phase 10C ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â autonomous engagement failure investigation (2026-12-17)
 
 - The engagement decision catches failures from extraction, memory persistence, classification, and drafting and records each as `AI_UNAVAILABLE`. Provider JSON parsing and Zod/evidence validation can also enter this catch. Thus the reason does not prove a Gemini outage. Handoff summary runs afterward; its success does not establish which prior operation failed. Multiple sequential Gemini calls can independently hit rate limits or timeouts. The API and worker use the same environment parser, model, key and timeout inputs; process deployment values were not inspected.
 - Historical operation/status/duration were not persisted, and no relevant production logs were available locally. Added sanitized decision-boundary diagnostics for operation, category, provider status and elapsed duration, plus provider HTTP status preservation. Human handoff and policy gates are unchanged. No hosted reads or writes, external requests, messages, environment edits or commit occurred.
 - Verification: backend typecheck, lint, focused engagement tests (20 passed), and build passed. `git diff --check` passed.
-## Phase 10C Ã¢â‚¬â€ Gemini reliability hardening (2026-12-17)
+## Phase 10C ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Gemini reliability hardening (2026-12-17)
 
 - Added shared Gemini transient retries (three total attempts) for 408, 503, 504, 529, temporary 429 and network/timeout failures. SDK retries remain disabled. Added a 90-second per-operation deadline, changed the default per-attempt timeout to 30 seconds, and logged sanitized operation, model, attempt, category, status and duration. Optional extraction failure now retains existing memory and continues to essential classification/drafting; essential failures retain human handoff.
 - Engagement jobs retain a 180-second renewable lease with 30-second renewal, and decision application still checks the lease token, conversation version and latest inbound source. No migration, hosted change, live provider request, message, environment value change, commit or push.
 - Verification: backend typecheck, lint, 161 tests across 21 files, format check and build passed. Retry-After support and an aggregate engagement deadline remained outstanding at this point.
 
-## Phase 10C Ã¢â‚¬â€ Gemini reliability completion (2026-12-17)
+## Phase 10C ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Gemini reliability completion (2026-12-17)
 
-- Added valid Retry-After delay-seconds and HTTP-date handling, bounded by the shared client's remaining 90-second operation budget. Added `ENGAGEMENT_AI_PIPELINE_TIMEOUT_MS` (default 120 seconds, range 30Ã¢â‚¬â€œ150 seconds), propagated through sequential engagement AI operations and retries. Classification runs first; optional extraction receives a short budget or is skipped when time is limited. Essential expiry safely hands off.
+- Added valid Retry-After delay-seconds and HTTP-date handling, bounded by the shared client's remaining 90-second operation budget. Added `ENGAGEMENT_AI_PIPELINE_TIMEOUT_MS` (default 120 seconds, range 30ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“150 seconds), propagated through sequential engagement AI operations and retries. Classification runs first; optional extraction receives a short budget or is skipped when time is limited. Essential expiry safely hands off.
 - Lease renewal failure aborts in-flight AI and blocks decision application. A fresh snapshot before application checks source, version, consent, takeover and customer/conversation state; SQL still enforces lease, source, version and dispatch policy in transactions. Added mocked, clock-controlled regression tests for retry delays, deadline, extraction fallback, state changes, lease renewal/loss and duplicate suppression.
 - Verification: backend typecheck, lint, 172 tests across 21 files, format check and build passed using mocked providers. `git diff --check` passed. No actual environment values, hosted records, migration, external request, message, commit or push changed. Remaining limitation: a provider SDK error can expose Retry-After only when it retains response headers; the client cannot honor a header the SDK discards. The deadline bounds AI and enrichment work; database safety writes may complete afterward.
-## Phase 10D.2 Ã¢â‚¬â€ Campaign account compatibility fix (2026-12-17)
+## Phase 10D.2 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Campaign account compatibility fix (2026-12-17)
 
 - Added a fail-closed worker identity lookup for outbound reservations. Campaign dispatch verifies the prepared phone, conversation phone, persisted campaign phone/account, and template account against the current worker configuration. Automated follow-ups verify the prepared and conversation phone plus template account. Autonomous text replies verify the prepared and conversation phone. Existing mock/live checks remain first; a mismatch finalizes with `DISPATCH_ACCOUNT_MISMATCH` before any provider request and without false acceptance or automatic retry. Existing recurring generation already checks approved marketing template ownership against the current account and creates occurrences using the current worker phone/account; no migration was needed.
 - Added mocked regressions for old-phone campaign, follow-up, and autonomous reservations, an old-account campaign with a matching phone, and a compatible campaign send. No hosted records, environment values, campaign states, live messages, commit, or push changed.
@@ -511,7 +555,7 @@ No remaining Phase 0 blockers.
 - Root cause: `/conversations/:id/messages` returns `message_snapshots.rendered_content` as JSONB. Text snapshots contain `{text: ...}` and template snapshots contain arrays of resolved `{type, text}` components. The repository passes this value through as `rendered_content`; Inbox incorrectly typed it as `string | null` and rendered it directly in a `<p>`, so loading a populated template snapshot crashed React and blanked the route.
 - Added a shared defensive history-content formatter that displays body text, text snapshots, resolved template text and button labels, with safe fallbacks for missing or malformed values. Inbox uses it for every message. Added an Inbox route error boundary with Retry while retaining the shell and navigation. No backend, schema, dispatch, policy, hosted data, environment, or provider changes.
 - Verification: frontend typecheck, lint, format check, 29 tests across 7 files, production build, and `git diff --check` passed. Build retains an existing large-chunk warning. No authenticated browser smoke test was performed; live API shape was established from the repository contract and snapshot migration. Phase 10D.3 remains pending.
-## Phase 10E.1 Ã¢â‚¬â€ Final frontend functional and UX audit (2026-12-18)
+## Phase 10E.1 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Final frontend functional and UX audit (2026-12-18)
 
 - Completed a source-level review of every implemented frontend route, the corresponding backend routes/repositories and API documentation, and the original `docs/design/` references. Findings and consolidated implementation batches are in `docs/FRONTEND_READINESS_AUDIT.md`.
 - Confirmed source-level demonstration blockers: campaign detail analytics limits evidence to the first 24 hours after creation; Dashboard uses mock scope and campaign/analytics pages default to mock even in restricted-live mode; Inbox lacks automatic refresh. Confirmed usability gaps include a composer inside the scrolling pane, raw UUID fields and JSON output, implicit timezone handling, and uneven route error recovery.
@@ -522,7 +566,7 @@ No remaining Phase 0 blockers.
 
 Implemented explicit recipient message shaping and frontend validation, campaign cohort reporting periods, runtime-mode scope defaults and session selection, and visible-tab Inbox polling with draft and scroll preservation. Backend typecheck, lint, format check, 204 tests and build passed. Frontend typecheck, lint, format check, 32 tests and build passed; the production build retains an existing chunk-size warning. `git diff --check` passed. No SQL changed, so embedded PostgreSQL regressions were not required. Hosted read-only recipient verification was unavailable without an authorized staff access token; the hosted error cause is unconfirmed. Browser polling and scroll behavior remain unverified in an authenticated live session. No hosted records were changed.
 
-## Phase 10E.3 business workflow Ã¢â‚¬â€ in progress
+## Phase 10E.3 business workflow ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â in progress
 
 - Phase 10E.3B continuation: added an authenticated paged active-staff directory returning only user ID, display name, and role. Reusable customer, staff, lead, and segment selectors serve Inbox and CRM filters and forms; lead options are scoped to the selected customer. Customer import and preference results are structured, and consent and marketing restrictions are explained separately. CRM mutations invalidate dependent views. No SQL migration was added. Frontend and backend typecheck, lint, format checks, full tests (35 frontend, 204 backend), and builds passed. The added staff lookup tests passed (2 tests); `git diff --check` passed after documentation cleanup. Embedded DB tests were not run because database behavior did not change. Lead customer names, source evidence, and worker delivery evidence remain unavailable from current list contracts. Authenticated UI review was not performed. No hosted data, live message, commit, or push.
 
@@ -537,7 +581,7 @@ Implemented explicit recipient message shaping and frontend validation, campaign
 - Focused selector pagination, selected-value and customer-scoping regressions and task-versus-delivery presentation regressions added. Existing selector, assignment and invalidation behavior was preserved. Authenticated visual, keyboard and responsive review is deferred to Phase 10E.4; live automated follow-up verification remains postponed.
 - Verification: frontend typecheck, lint, format check, 39 tests in 11 files, and build passed; backend typecheck, lint, format check, 206 tests in 23 files, and build passed. `git diff --check` passed. No embedded SQL tests were run because database behavior did not change. No hosted data, environment values, live messages, migration application, commit, or push.
 
-## Phase 10E.3C â€” final business workflow refinements (2026-12-18)
+## Phase 10E.3C Ã¢â‚¬â€ final business workflow refinements (2026-12-18)
 
 - Campaigns now separate current eligibility from historical recipient outcomes, show business labels with optional codes, and link segment/customer records where names are available. Recurring history links to generated campaigns and displays configured-timezone scheduled, started and finished times. Customer segment filtering uses names; membership updates continue to submit the full selected set. Operations replaces raw queue JSON with bounded diagnostics and retains evidence-backed uncertain reconciliation without resend. Settings explains policy fields and preserves the loaded version through conflicts, offering refresh and review. Knowledge shows source and grounding status beside lifecycle controls.
 - Existing API contracts were reused. No backend changes, SQL migrations, hosted data or environment updates, live messages, commit, or push were made in this phase. Live automated follow-up verification and authenticated visual review remain pending.
@@ -606,7 +650,7 @@ Implemented explicit recipient message shaping and frontend validation, campaign
 - No confirmed code regression or deployment blocker requiring a source change was found. Platform manifests, hosted domain and Auth/CORS settings, production frontend build values, and hosted migration ledger comparison remain Phase 11B/C prerequisites. Hosted migration state was not verified; the repository includes migrations through `20261218000100_staff_lookup_service_role_select.sql`.
 - Pre-existing uncommitted campaign-detail UI and style changes plus a progress note were present; they were preserved and checked. No deployment, hosted data change, remote migration, live message, campaign execution, commit, or push was performed. Live automated follow-up verification remains postponed pending Meta utility template approval and is not verified.
 
-## Phase 12B � final technical architecture (2026-12-18)
+## Phase 12B ï¿½ final technical architecture (2026-12-18)
 
 - Inspected current frontend/backend entry points, WhatsApp webhook and dispatch paths, engagement processing, worker behavior, SQL migrations, and existing feature, API, operations, deployment, and phase notes. Added `docs/TECHNICAL_ARCHITECTURE.md` as a cross-system map covering all requested areas with source/RPC references and Mermaid flows. Kept existing feature documents as detailed references rather than duplicating their endpoint and metric contracts.
 - Distinguished implemented safeguards and restricted hosted evidence from unverified production throughput and multi-worker contention. Documented commercial migration prerequisites for a client's own Meta Business Account. Discrepancy: older phase-specific `docs/database.md` and `docs/PHASE_11A_DEPLOYMENT_READINESS.md` still describe then-future or then-unverified work; their historical scope is identified in the new architecture document. Live automated follow-up delivery remains unverified pending Meta utility-template approval.
@@ -626,3 +670,76 @@ Implemented explicit recipient message shaping and frontend validation, campaign
 
 - The shared `.stage` backdrop filter creates a containing block for fixed descendants, so dialogs rendered inside the page were positioned against scrolled content and layered below the sticky workspace header. Portaled the Follow-ups, Leads, Knowledge, Campaigns, and Recurring Campaigns create/edit backdrops to `document.body`. Raised the backdrop above shell chrome and gave the Follow-ups form viewport-relative scrolling with sticky header and action controls. Existing body scroll locks, focus handling, validation, and mutations remain in place.
 - Verification: frontend typecheck, lint, 47 tests in 14 files, production build, and `git diff --check` passed. Authenticated visual testing at multiple viewport sizes and scroll positions was not available, so that behavior remains to be reviewed in-browser. No backend, SQL, hosted data, commit, push, or deployment change.
+## Phase 14B â€” AI conversational evaluation framework (2026-12-21)
+
+- Added 32 entirely synthetic scenarios and an evaluation runner around the existing `AiService` and `EngagementService`, including generated and fixed-response paths. In-memory repository doubles capture decisions without PostgreSQL, queues, WhatsApp clients, or hosted access.
+- Added weighted human quality scoring, separate deterministic safety screening, JSON/Markdown export, same-dataset comparison, and explicit opt-in synthetic Gemini CLI with request and time limits. Provider token usage is recorded as unavailable (`null`).
+- Captured `backend/eval/baselines/mock-fixture.json`: 32 mock fixture scenarios, no human quality scores, and expected-action mismatches for `continuity-price` and `followup-hinglish`. This is not a Gemini baseline. No paid or external Gemini request was made.
+- Verification: backend typecheck passed; backend build passed; full Vitest suite passed (24 files, 210 tests) before the final additional evaluation test; focused evaluation suite passed (4 tests) before that addition. Initial lint found one unused fixture variable, which was removed. Final checks are recorded below after rerun.
+- Final verification after fixes: backend typecheck, lint, all 211 tests in 24 files, build, and `git diff --check` passed. The 32-case offline fixture export completed. The first post-addition full test run timed out in the new all-scenarios test; caching the Git revision and setting a bounded test timeout resolved it. Live Gemini evaluation was not run.
+
+## Phase 14B.2 â€” Gemini baseline consolidation (2026-12-21)
+
+- Reviewed five existing raw synthetic Gemini result files without modifying them. Consolidated five selected attempts with explicit source paths and SHA-256 hashes, retaining the duplicate smoke attempt in the all-attempt manifest and the earlier Hindi `AI_UNAVAILABLE` result in a separate failure export. The raw JSON does not carry the reported HTTP 503 status, so that status is documented as external observed evidence rather than fabricated metadata.
+- Added typed content reporting: customer reply, internal decision or clarification, handoff summary, follow-up context, and provider failure. Human conversational quality scoring is allowed only for candidate customer-facing text; action and safety checks remain separate. Comparison now requires identical scenario IDs, dataset, mode, model, parameters, and rubric.
+- Baseline: model `gemini-3.5-flash-lite`, temperature 0.1, 2,000 output-token limit, 30,000 ms timeout, run revision `5bbe266`. Of five selected attempts, three have candidate customer replies; the two English pricing replies are identical. `continuity-price` handed off for missing relevant knowledge; `followup-hinglish` selected follow_up. No human quality scores were assigned and no new Gemini request was made.
+- Verification: final local checks are recorded after rerun below. No production prompt, generation setting, retrieval, memory, engagement, policy, hosted record, WhatsApp message, deployment, commit, or push change.
+- Final verification: backend typecheck, lint, build, and 214 tests across 25 files passed; all five raw JSON files matched their recorded SHA-256 hashes; `git diff --check` passed. The consolidation and its tests made no Gemini request. The only later CLI change requires new output paths to protect source evidence and is covered by the final typecheck/lint/build rerun.
+
+## Phase 14B finalization before Git checkpoint (2026-12-21)
+
+- Added the already-captured `eval-gemini-repetition.json` and `eval-gemini-language-memory.json` to the consolidation source list without changing any of the seven raw files or the earlier five-result baseline. The versioned final report selects ten successful attempts, retains the unselected smoke duplicate, and exports both `AI_UNAVAILABLE` attempts separately. `memory-budget` was not selected because its attempt failed; provider HTTP status is unavailable in that JSON.
+- Recorded `continuity-repeat` as an expected-reply mismatch: the current engagement path chose a `SUPPORT_QUERY` handoff and stored a human-facing summary. The two fixed English greeting branches produced identical customer-facing text. Seven selected results contain candidate replies; no human quality scores were assigned.
+- Reviewed intended artifacts for credentials, `.env` files, email addresses, phone numbers, bearer tokens, private keys, external URLs, and unnecessary generated files. Final verification results are recorded below.
+- Final verification: backend typecheck, lint, all 215 tests across 25 files, and build passed. All seven raw source hashes match the final report, all evaluation JSON files parse, the selected attempts and both failure exports retain `qualityScores: null`, and `git diff --check` passed. The raw JSON files contain only the synthetic Orbit scenario and evaluation metadata. No additional Gemini call, hosted access, message, job, commit, push, or deployment occurred during finalization.
+## Phase 14F â€” natural fixed responses
+
+Implemented deterministic English, Devanagari Hindi, and Hinglish variants for safe greetings and unclear follow-up times. Recent eligible conversation messages inform initial versus continuing selection and avoid repeating an accepted fixed line when another variant fits. Disclosure prefixes remain on every autonomous fixed reply. Generated factual replies and decision semantics are unchanged. Historical synthetic-v1 and saved Gemini attempts remain intact.
+
+Verification from `backend/`: typecheck passed; lint passed; build passed; complete test suite passed (240 tests in 28 files); offline synthetic-v1 evaluation wrote 32 results to `eval-offline-14f.json`; `git diff --check` passed. This is local fixture and regression evidence only. No Gemini request, WhatsApp send, database mutation, deployment, commit, or push occurred.
+## Phase 14G.1 â€” AI observability (2026-12-21)
+
+- Instrumented provider attempts with SDK-reported scalar usage, sanitized status/category and generation parameters. Evaluation reports now separate summed provider duration from engagement wall time, preserve partial or unavailable usage, and include operation attempts, retries, corrections, and failure counts. Existing raw evidence was not overwritten.
+- Confirmed classifying and normally extracting before fixed responses, separate context reads, and conditional reply/summary/qualification work. These are flow findings, not measured Gemini bottlenecks. The existing 0.1 temperature, 2,000 output-token limit, 30-second attempt timeout, 90-second operation ceiling, 120-second engagement deadline, and retry behavior were retained.
+- Local verification: backend typecheck, lint, build, 243 tests in 29 files, 32-scenario offline synthetic evaluation (`backend/eval-offline-14g1.json`), and `git diff --check` passed. No live Gemini request or hosted action. Offline timings and null token usage do not establish Gemini performance. Phase 14F is locally verified; Gemini and hosted conversational improvements remain unverified.
+- Remaining limitations: provider failures without usage metadata have unknown consumption; SDK scalar fields do not determine billing rates; no live baseline has been collected. Phase 14G.2 should compare baseline reply temperature 0.1/max 2,000 with controlled reply-only temperature/output-budget variants on identical synthetic cases, keeping classification and safety gates fixed, and inspect human quality, safety, tokens, requests, and latency before considering changes.
+
+## Phase 14G.2 — controlled reply experiments (2026-12-21)
+
+- Added opt-in evaluator profiles: control 0.1/2,000, naturalness 0.4/2,000, and efficiency 0.1/1,000 for reply generation only. The production constructor and all non-reply operations retain the prior settings. Retry and correction attempts inherit their reply profile. No prompt, model, timeout, retry, context, routing, database, dispatch, or policy change.
+- New reports record selected profile, effective reply/non-reply settings, and a SHA-256 source snapshot. `compare --experimental` requires matched dataset, scenarios, model, mode, rubric, revision, snapshot, and non-reply configuration, and checks per-attempt settings. Strict same-configuration comparison and historical report reads remain supported. Fixed and internal paths are flagged as non-evidence for generated-reply quality.
+- Inspected both saved Phase 14G.1 Gemini files without modifying them. The three-case baseline had two generated replies (three requests each) and one fixed greeting (two requests); all three reported usage on every attempt. The contextual file has two handoffs after correction requests and one generated reply. These are observed synthetic attempts, not matched experimental runs or human quality ratings.
+- Verified backend typecheck, lint, build, all 247 tests in 30 files, and three separate 32-scenario offline profile exports. Both offline experimental comparisons passed. Offline fixture token usage stayed unavailable and human scores stayed null; no live Gemini experiment was run. `git diff --check` passed. Existing raw reports were preserved.
+- Remaining: run the documented small, opt-in matched Gemini experiment and human review before selecting a production reply setting. The 1,000-token ceiling might cause incomplete structured output, corrections, or handoffs; no live evidence yet resolves that risk. Source-level overhead from classification/extraction before fixed responses and repeated context reads remains, but no pipeline optimization was implemented.
+## Phase 14H � comprehensive evaluation and regression assessment (2026-12-21)
+
+- Preserved all saved Phase 14B�14G.2 raw reports. Added a dedicated comparison/release report, bounded opt-in final Gemini commands (18 scenarios, at most 72 logical requests), and a blinded human worksheet for the two currently eligible historical/control text pairs. No human scores were invented; all unreviewed scores remain null. The worksheet generator reads saved evidence without mutating it.
+- Reviewed Phase 14G.2 results: control 3/3 expected actions, 8 requests, 5,028 reported tokens, 0 corrections; naturalness 2/3, 9 requests, 5,892 tokens, 1 correction; efficiency 2/3, 9 requests, 6,100 tokens, 1 correction. User-observed `UNSUPPORTED_NUMBER` on original and correction replies in both experiments is application validation, with rejected text/correctness unknown. One attempt/profile cannot establish a parameter cause. Retain production control settings and optional experimental profiles.
+- Local verification passed: backend typecheck, lint, build, all 247 tests in 30 files, 32-scenario offline synthetic evaluation (`backend/eval-offline-14h.json`), and `git diff --check`. Offline: 31/32 expected-action matches; only `followup-hinglish` mismatches, reflected in its expected-action safety flag. No other offline safety flag failed; all quality scores remain null. This is deterministic local evidence, not a Gemini or hosted WhatsApp result.
+- Phase 14H remains **incomplete for final quality verification** until bounded Gemini batches and human scoring/safety review are completed. No production code, model, generation setting, prompt, retrieval, routing, SQL, policy, frontend, deployment, hosted record, actual message, commit, or push was changed. Phase 14I restricted WhatsApp deployment and message testing are separate.
+## Phase 14H.1 � reply validation reliability (2026-12-21)
+
+- Read the six preserved final batches: 18 scenarios, 10 expected-action matches. product-hinglish, continuity-repeat, greeting-one, and greeting-repeat failed at intent HTTP 429. price-monthly, continuity-price, price-hindi, and memory-budget reached original and corrective reply requests, all HTTP 200, then AI_UNAVAILABLE handoff. Historical reports do not contain the rejected text or validation code; only earlier 14G.2 terminal evidence establishes UNSUPPORTED_NUMBER for continuity-price in those separate experiments. Do not generalize that code to the four final failures.
+- Confirmed source defects: substring matching could accept 50 from verified 150 and reject equivalent 1,500/1500; unrestricted reuse of latest-customer numbers could allow an invented business price. Added complete-token numeric comparison, conservative grouping/Devanagari normalization, and explicit customer-budget attribution. Added focused regressions. The existing correction prompt provided only a code/path; it now gives bounded, grounding-preserving UNSUPPORTED_NUMBER guidance without changing attempts or generation parameters.
+- Synthetic evaluation now records sanitized reply rejection stage/code/path, original versus correction, provider-request success, rejected-proposal status, and selected verified article IDs. No rejected text is stored; historical files are unchanged. Production logs retain safe code/path/stage only. Citation membership still cannot prove semantic entailment, and unsupported claims without numbers remain a human-review concern.
+- Verification: backend typecheck, lint, build, and full suite (250 tests in 31 files) passed; 32-scenario offline evaluation wrote backend/eval-offline-14h1.json, with 31 expected-action matches and the pre-existing followup-hinglish fixture mismatch. Final rerun and git diff --check passed. No live Gemini request, WhatsApp send, hosted mutation, deployment, commit, or push.
+
+## Phase 14H.1 synthetic rejected-draft investigation (2026-12-21)
+
+- Inspected the numeric validator, structured reply schema, correction prompt, selected-article path, affected synthetic fixtures, saved sanitized events, and evaluation runner. Number validation reads parsed customer-facing reply.text, cited verified article bodies, and the latest customer body. It does not scan citation IDs or metadata. No remaining false rejection was reproducible from saved Gemini reports because rejected drafts were not preserved. Production numeric acceptance rules were left intact.
+- Added opt-in --diagnose-rejected-replies to synthetic evaluation. Rejected original/correction structured drafts are explicitly marked unauthorized and unsent; selected/cited synthetic facts, customer text, raw/normalized tokens, exact rejected value, and reason are stored only in a new JSON evaluation output. Ordinary evaluation and production logs retain sanitized diagnostics. A deterministic provider double produced unsupported 200/250 credit claims against a verified 100 credit article; local replay confirms both are rejected by the real validator. This does not establish what Gemini generated in historical runs.
+- Verification: backend typecheck, lint, build passed; full suite passed (251 tests in 31 files); 32-case offline control export backend/eval-offline-14h1-diagnostic-followup.json had 31 expected-action matches, with only the existing followup-hinglish mismatch; git diff --check passed. No Gemini request, WhatsApp send, hosted mutation, deployment, commit, or push.
+
+## Phase 14H.1 citation formatting reliability (2026-12-21)
+
+The preserved continuity-price synthetic Gemini diagnostic confirms that both rejected drafts put the selected verified article UUID in customer-facing `reply.text` while `citationIds` were valid. The numeric validator treated UUID components as unsupported numbers; the monthly and 100-credit content in these two drafts was supported. Reply and correction instructions now reserve identifiers for `citationIds`. After strict schema and selected-article citation validation, a narrow normalizer removes only exact bracketed UUID markers for selected, cited articles. Remaining UUIDs, malformed/reference markers, and empty results are rejected. Raw and final URLs are checked; numeric grounding checks final customer text. The disclosed final text and unchanged citation evidence feed existing version revalidation and dispatch gates.
+
+Exact local replay changed the original draft from `UNSUPPORTED_NUMBER` to `Automated assistant: Yes, the Orbit plan is billed monthly.` and the corrective draft from `UNSUPPORTED_NUMBER` to `Automated assistant: Yes, the fictional Orbit plan is 100 credits per month.` Both retain the internal citation ID. A 200-credit claim against the 100-credit article still fails. This local finding does not establish the cause of other historical failures or complete conversational reliability.
+
+Verification: backend typecheck, lint, build, and 272 tests in 32 files passed. The full 32-scenario offline evaluation produced 31 expected-action matches; only the pre-existing `followup-hinglish` fixture mismatch remains. No Gemini request, WhatsApp send, hosted mutation, deployment, commit, or push occurred.
+
+## Phase 14I.1 restricted live verification preparation (2026-12-21)
+
+- Finalized evidence for five targeted citation-fix synthetic Gemini results: 5/5 expected actions, 15 provider requests, 9,822 provider-reported total tokens, zero corrections, zero reply validation failures, zero observed provider availability failures, and 3,657 ms mean pipeline latency. Results share revision `8c58746` and snapshot `8f5272d24c2e3944cf80d509dad2e6ae6971805f3e38f8fd7de4e599c211e2bf`. Preserved all previous failed attempts; the original 18-case Phase 14H cohort remains 10/18.
+- Expanded the human worksheet with three eligible original/final reply pairs and separate action review for continuity-price and memory-budget. The synthetic budget is 120 credits per month and the verified price is 100; human scoring remains blank. Added source diff audit, exact candidate commit/push instructions, restricted candidate deployment, hosted knowledge/recipient/queue prerequisites, WhatsApp test checklist, and rollback plan. No production model settings, environment, frontend, migration, or dependency changed.
+- Verification in this phase: backend typecheck, lint, build, and full suite passed (272 tests in 32 files). Fresh full offline synthetic evaluation passed 31/32 expected actions; `followup-hinglish` remains the sole fixture mismatch. `git diff --check` passed. Frontend verification was not run because no frontend source changed. Candidate source scan found no `.env`, key file, or oversized generated artifact; broad credential-pattern matches in historical baseline JSON were source hashes, not credentials. Hosted article, job queue, campaign state, live config, and recipient eligibility were not inspected; these are Phase 14I.2 gates. No additional Gemini request, WhatsApp send, hosted mutation, environment change, deployment, commit, or push occurred.
