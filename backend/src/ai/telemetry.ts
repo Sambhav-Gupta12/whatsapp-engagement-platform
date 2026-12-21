@@ -24,6 +24,30 @@ export interface AiAttempt {
 }
 
 const collector = new AsyncLocalStorage<(attempt: AiAttempt) => void>();
+export interface AiValidationEvent {
+  operation: 'reply';
+  stage: 'schema' | 'language' | 'citation' | 'url' | 'number';
+  code: string;
+  path: string;
+  correction: boolean;
+  providerRequestSucceeded: boolean;
+  proposedReplyRejected: true;
+  evidenceArticleIds: string[];
+}
+const validationCollector = new AsyncLocalStorage<
+  (event: AiValidationEvent) => void
+>();
+
+export function withAiValidationTelemetry<T>(
+  record: (event: AiValidationEvent) => void,
+  operation: () => Promise<T>,
+): Promise<T> {
+  return validationCollector.run(record, operation);
+}
+
+export function recordAiValidation(event: AiValidationEvent): void {
+  validationCollector.getStore()?.(event);
+}
 
 export function withAiTelemetry<T>(
   record: (attempt: AiAttempt) => void,

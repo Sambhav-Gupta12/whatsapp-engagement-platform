@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { scenarios } from '../eval/scenarios.ts';
+import { scenarios, scenarioMessageId, article } from '../eval/scenarios.ts';
 import { evaluateScenario, weightedScore } from '../eval/runner.ts';
+import {
+  hasUnsupportedNumber,
+  traceNumericGrounding,
+} from '../src/ai/numbers.ts';
+import type { AiJsonClient } from '../src/ai/client.ts';
 
 describe('synthetic evaluation framework', () => {
   it('has at least 30 unique, fully synthetic scenarios across requested categories', () => {
@@ -55,6 +60,77 @@ describe('synthetic evaluation framework', () => {
     await expect(
       evaluateScenario(scenarios[0]!, { mode: 'gemini-synthetic' }),
     ).rejects.toThrow();
+  });
+  it('captures only opted-in, unauthorized synthetic rejected drafts and replays the exact numeric rejection', async () => {
+    const scenario = scenarios.find((s) => s.id === 'continuity-price')!;
+    const providerDouble: AiJsonClient = {
+      async generate(request) {
+        if (request.task === 'intent')
+          return {
+            intent: 'pricing',
+            language: 'en',
+            confidence: 0.95,
+            rationale: 'Synthetic price follow-up',
+            evidenceMessageIds: [scenarioMessageId(scenario)],
+          };
+        if (request.task === 'extraction') return { items: [] };
+        if (request.task === 'reply')
+          return {
+            kind: 'answer',
+            language: 'en',
+            text: request.correction
+              ? 'Orbit costs 250 credits per month.'
+              : 'Orbit costs 200 credits per month.',
+            citationIds: [article.id],
+          };
+        throw new Error('Unexpected synthetic operation');
+      },
+    };
+    const result = await evaluateScenario(scenario, {
+      mode: 'mock-fixture',
+      providerDouble,
+      diagnoseRejectedReplies: true,
+    });
+    expect(result.action).toBe('handoff');
+    expect(result.rejectedSyntheticDrafts).toHaveLength(2);
+    expect(
+      result.rejectedSyntheticDrafts?.map((draft) => draft.correction),
+    ).toEqual([false, true]);
+    for (const diagnostic of result.rejectedSyntheticDrafts!) {
+      expect(diagnostic.status).toBe(
+        'unauthorized_unsent_rejected_synthetic_draft',
+      );
+      expect(diagnostic.selectedArticles).toEqual([
+        expect.objectContaining({ body: article.body }),
+      ]);
+      expect(diagnostic.citedArticleIds).toEqual([article.id]);
+      expect(diagnostic.numericTrace.articleNumbers).toEqual([
+        { raw: '100', normalized: '100' },
+      ]);
+      expect(diagnostic.numericTrace.rejected?.reason).toBe(
+        'absent_from_cited_verified_article',
+      );
+      expect(
+        traceNumericGrounding(
+          diagnostic.draft.text,
+          diagnostic.citedArticleEvidence,
+          diagnostic.customerNumericConstraints,
+        ),
+      ).toEqual(diagnostic.numericTrace);
+      expect(
+        hasUnsupportedNumber(
+          diagnostic.draft.text,
+          diagnostic.citedArticleEvidence,
+          diagnostic.customerNumericConstraints,
+        ),
+      ).toBe(true);
+    }
+    const ordinary = await evaluateScenario(scenario, {
+      mode: 'mock-fixture',
+      providerDouble,
+    });
+    expect(ordinary.rejectedSyntheticDrafts).toBeUndefined();
+    expect(JSON.stringify(ordinary)).not.toContain('Orbit costs 200');
   });
   it('runs every fixture through isolated mock paths', async () => {
     const results = await Promise.all(

@@ -93,6 +93,9 @@ async function main() {
   if (command === 'live' && !process.argv.includes('--allow-gemini-synthetic'))
     throw new Error('Live mode requires --allow-gemini-synthetic');
   const profile = parseGenerationProfile(arg('--profile'));
+  const diagnoseRejectedReplies = process.argv.includes(
+    '--diagnose-rejected-replies',
+  );
   const model = process.env.GEMINI_MODEL;
   const apiKey = process.env.GEMINI_API_KEY;
   const requestedIds =
@@ -127,10 +130,15 @@ async function main() {
           maxRequests: 4,
           maxDurationMs: 120000,
           profile,
+          diagnoseRejectedReplies,
         }),
       ),
     );
   const output = arg('--output') ?? `eval-${command}.json`;
+  if (diagnoseRejectedReplies && !output.endsWith('.json'))
+    throw new Error(
+      'Rejected-reply diagnostics require a new JSON output file',
+    );
   await writeFile(
     output,
     output.endsWith('.md')

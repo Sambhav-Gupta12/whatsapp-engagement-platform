@@ -6,7 +6,7 @@ import { performance } from 'node:perf_hooks';
 import { ApiError } from '@google/genai';
 import { defaultGenerationParameters } from '../src/ai/client.ts';
 import { generationProfiles, type GenerationProfile } from './profiles.ts';
-import { AiService } from '../src/ai/service.ts';
+import { AiService, type RejectedReplyDiagnostic } from '../src/ai/service.ts';
 import {
   GeminiJsonClient,
   type AiJsonClient,
@@ -21,7 +21,9 @@ import { EngagementService } from '../src/engagement/service.ts';
 import {
   aggregateTokenUsage,
   withAiTelemetry,
+  withAiValidationTelemetry,
   type AiAttempt,
+  type AiValidationEvent,
   type TokenUsage,
 } from '../src/ai/telemetry.ts';
 import type {
@@ -65,6 +67,8 @@ export interface EvaluationResult {
   tokenUsage: TokenUsage | null;
   providerRequests: number;
   aiOperations?: AiAttempt[];
+  replyValidationFailures?: AiValidationEvent[];
+  rejectedSyntheticDrafts?: RejectedReplyDiagnostic[];
   providerLatencyMs?: number;
   tokenUsageCompleteness?: { reportedAttempts: number; totalAttempts: number };
   retryCount?: number;
@@ -121,6 +125,7 @@ export function implementationSnapshot(): string {
   for (const path of [
     '../src/ai/client.ts',
     '../src/ai/service.ts',
+    '../src/ai/numbers.ts',
     '../src/ai/telemetry.ts',
     '../src/ai/context-builder.ts',
     '../src/ai/retrieval.ts',
@@ -194,6 +199,8 @@ export interface RunOptions {
   maxRequests?: number;
   maxDurationMs?: number;
   profile?: GenerationProfile;
+  diagnoseRejectedReplies?: boolean;
+  providerDouble?: AiJsonClient;
 }
 export async function evaluateScenario(
   scenario: Scenario,
@@ -211,10 +218,13 @@ export async function evaluateScenario(
   const started = performance.now();
   let requests = 0;
   const attempts: AiAttempt[] = [];
+  const replyValidationFailures: AiValidationEvent[] = [];
+  const rejectedSyntheticDrafts: RejectedReplyDiagnostic[] = [];
   let providerFailure: { category: string; httpStatus: number | null } | null =
     null;
   const base =
-    options.mode === 'gemini-synthetic'
+    options.providerDouble ??
+    (options.mode === 'gemini-synthetic'
       ? new GeminiJsonClient(
           options.model!,
           options.apiKey!,
@@ -223,7 +233,7 @@ export async function evaluateScenario(
           1,
           replyParameters,
         )
-      : mockClient(scenario);
+      : mockClient(scenario));
   const client: AiJsonClient = {
     async generate(request) {
       if (
@@ -303,7 +313,14 @@ export async function evaluateScenario(
     KnowledgeRepository,
     'verified'
   >;
-  const ai = new AiService(client, context, knowledge);
+  const ai = new AiService(
+    client,
+    context,
+    knowledge,
+    options.diagnoseRejectedReplies
+      ? (diagnostic) => rejectedSyntheticDrafts.push(diagnostic)
+      : undefined,
+  );
   const memory: EngagementSnapshot['memories'] = scenario.memory.map(
     (item, i) => ({
       id: `00000000-0000-4000-8000-${String(i + 7000).padStart(12, '0')}`,
@@ -373,14 +390,18 @@ export async function evaluateScenario(
   );
   let error: string | undefined;
   try {
-    await withAiTelemetry(
-      (attempt) => attempts.push(attempt),
+    await withAiValidationTelemetry(
+      (event) => replyValidationFailures.push(event),
       () =>
-        service.process(conversationId, {
-          jobId: 'synthetic-job',
-          leaseToken: 'synthetic-lease',
-          sourceMessageId: messageId,
-        }),
+        withAiTelemetry(
+          (attempt) => attempts.push(attempt),
+          () =>
+            service.process(conversationId, {
+              jobId: 'synthetic-job',
+              leaseToken: 'synthetic-lease',
+              sourceMessageId: messageId,
+            }),
+        ),
     );
   } catch (caught) {
     error = caught instanceof Error ? caught.message : 'Unknown error';
@@ -455,6 +476,8 @@ export async function evaluateScenario(
     tokenUsage: aggregateTokenUsage(attempts),
     providerRequests: attempts.length,
     aiOperations: attempts,
+    replyValidationFailures,
+    ...(options.diagnoseRejectedReplies ? { rejectedSyntheticDrafts } : {}),
     providerLatencyMs: attempts.reduce(
       (sum, attempt) => sum + attempt.latencyMs,
       0,

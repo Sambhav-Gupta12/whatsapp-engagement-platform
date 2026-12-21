@@ -14,6 +14,10 @@ import { AiService } from '../src/ai/service.ts';
 import type { AiJsonClient } from '../src/ai/client.ts';
 import type { KnowledgeRepository } from '../src/knowledge/repository.ts';
 import type { VerifiedArticle } from '../src/knowledge/validation.ts';
+import {
+  withAiValidationTelemetry,
+  type AiValidationEvent,
+} from '../src/ai/telemetry.ts';
 
 const conversationId = '30000000-0000-4000-8000-000000000061';
 const customerId = '10000000-0000-4000-8000-000000000061';
@@ -224,16 +228,43 @@ describe('grounded AI service', () => {
   });
 
   it('rejects repeated invalid structured output after one correction', async () => {
+    const failures: AiValidationEvent[] = [];
     client.generate.mockResolvedValue({
       kind: 'answer',
       language: 'en',
       text: 'Unsupported price 999.',
       citationIds: [articleId],
     });
-    await expect(service.draftReply(conversationId)).rejects.toMatchObject({
+    await expect(
+      withAiValidationTelemetry(
+        (event) => failures.push(event),
+        () => service.draftReply(conversationId),
+      ),
+    ).rejects.toMatchObject({
       code: 'AI_MALFORMED_RESPONSE',
     });
     expect(client.generate).toHaveBeenCalledTimes(2);
+    expect(failures).toEqual([
+      expect.objectContaining({
+        stage: 'number',
+        code: 'UNSUPPORTED_NUMBER',
+        correction: false,
+        providerRequestSucceeded: true,
+        proposedReplyRejected: true,
+        evidenceArticleIds: [articleId],
+      }),
+      expect.objectContaining({
+        stage: 'number',
+        code: 'UNSUPPORTED_NUMBER',
+        correction: true,
+        providerRequestSucceeded: true,
+        proposedReplyRejected: true,
+        evidenceArticleIds: [articleId],
+      }),
+    ]);
+    expect(client.generate.mock.calls[1]![0].systemInstruction).toContain(
+      'remove or replace unsupported numeric claims',
+    );
   });
   it('hands conflicting verified facts to a person before generating a draft', async () => {
     knowledge.verified.mockResolvedValue([
