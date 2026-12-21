@@ -10,6 +10,8 @@ import type {
   ConversationAiContext,
   LeadAiContext,
 } from '../src/ai/context.ts';
+import { EngagementService } from '../src/engagement/service.ts';
+import type { EngagementRepository, EngagementSnapshot } from '../src/engagement/repository.ts';
 import { AiService } from '../src/ai/service.ts';
 import { subscriptionArticles, subscriptionHistory } from '../eval/subscription-context.ts';
 import type { AiJsonClient } from '../src/ai/client.ts';
@@ -92,6 +94,138 @@ describe('grounded AI service', () => {
     knowledge.verified.mockResolvedValue(subscriptionArticles);
   }
 
+  it.each([
+    ['What was my monthly budget again?', '600', 'Basic'],
+    ['What is my current monthly budget?', '1200', 'Premium'],
+    ['Why do you think it is suitable for me?', '600', 'Basic'],
+  ])(
+    'handles a source-backed subscription journey: %s',
+    async (question, amount, plan) => {
+      const updated = amount === '1200';
+      const requirement = updated
+        ? 'advanced analytics and automated reports'
+        : 'basic reporting and email support';
+      const turns = [
+        'My monthly budget is 600 rupees.',
+        'I mainly need basic reporting and email support.',
+        ...(updated
+          ? [
+              'Actually, my budget is now 1200 rupees per month.',
+              'I also need advanced analytics and automated reports.',
+            ]
+          : []),
+        'Which plan would you recommend for me?',
+        'I recommend the ' + plan + ' plan for you.',
+        question,
+      ];
+      const messages = turns.map((body, i) => ({
+        id:
+          i === turns.length - 1
+            ? messageId
+            : '60000000-0000-4000-8000-' + String(i).padStart(12, '0'),
+        body,
+        createdAt: new Date(Date.parse(time) + i * 1000).toISOString(),
+        direction:
+          i === turns.length - 2 ? ('outbound' as const) : ('inbound' as const),
+        submissionOutcome: i === turns.length - 2 ? 'accepted' : null,
+      }));
+      const memories = [
+        ['budget', 'monthly', 'INR ' + amount],
+        ['requirement', 'reporting', requirement],
+      ].map(([kind, subject, value], i) => ({
+        kind,
+        subject,
+        value,
+        polarity: 'positive',
+        id: messages[i]!.id,
+        memory_key: String(i),
+        source_message_id: messages[(updated ? 2 : 0) + i]!.id,
+        observed_at: time,
+        source: {
+          conversation_id: conversationId,
+          customer_id: customerId,
+          direction: 'inbound',
+          body: turns[(updated ? 2 : 0) + i],
+        },
+      }));
+      context.conversation.mockResolvedValue({ ...baseConversation, messages });
+      knowledge.verified.mockResolvedValue(subscriptionArticles);
+      const explanation = question.startsWith('Why');
+      client.generate.mockResolvedValue({
+        kind: 'answer',
+        language: 'en',
+        text: explanation
+          ? 'Your stated monthly budget is INR 600. Basic includes basic reporting and email support for INR 499 per month, within your budget.'
+          : 'Your monthly budget is ' + amount + ' rupees.',
+        citationIds: explanation
+          ? subscriptionArticles.slice(0, 2).map((a) => a.id)
+          : [subscriptionArticles[0]!.id],
+      });
+      const repo = {
+        snapshot: async () =>
+          ({
+            conversationId,
+            customerId,
+            latest: { ...messages.at(-1), messageType: 'text' },
+            memories,
+            automationMode: 'auto',
+            conversationStatus: 'open',
+            customerStatus: 'active',
+            isTest: true,
+            consent: 'granted',
+          }) as unknown as EngagementSnapshot,
+        apply: async (input: unknown) => input,
+      };
+      const engagement = new EngagementService(
+        repo as unknown as EngagementRepository,
+        {
+          classify: vi
+            .fn()
+            .mockResolvedValue({
+              intent: 'pricing',
+              language: 'en',
+              evidenceMessageIds: [messageId],
+              confidence: 1,
+            }),
+          extract: vi.fn().mockResolvedValue({ items: [] }),
+          draftReply: service.draftReply.bind(service),
+          summarize: vi.fn(),
+          qualify: vi.fn(),
+        },
+        { mode: 'mock', cooldownHours: 0, dailyLimit: 3, liveEnabled: false },
+      );
+      const decision = await engagement.process(conversationId);
+      expect(decision).toMatchObject({
+        action: 'reply',
+        proposedText: expect.stringContaining(explanation ? '499' : amount),
+      });
+      if (explanation) {
+        expect(
+          client.generate.mock.calls[0]![0].input.customerMemory.map(
+            (m: { value: string }) => m.value,
+          ),
+        ).toContain(requirement);
+      } else expect(client.generate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    'Premium costs INR 499.',
+    'Premium costs INR 1200.',
+    'Your stated monthly budget is INR 1200. Premium costs INR 1200.',
+    'You qualify for a 1200 rupee discount.',
+  ])('rejects customer budget used for a business claim: %s', async (text) => {
+    subscriptionConversation();
+    client.generate.mockResolvedValue({
+      kind: 'answer',
+      language: 'en',
+      text,
+      citationIds: [subscriptionArticles[0]!.id],
+    });
+    await expect(
+      service.draftReply(conversationId, [], undefined, '1200'),
+    ).rejects.toMatchObject({ code: 'AI_MALFORMED_RESPONSE' });
+  });
   it('drafts a grounded pricing explanation with complementary verified citations', async () => {
     subscriptionConversation();
     const ids = [subscriptionArticles[0]!.id, subscriptionArticles[1]!.id];

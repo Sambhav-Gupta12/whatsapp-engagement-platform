@@ -161,3 +161,40 @@ it('uses verified Hindi knowledge for Roman Hindi and preserves English fallback
   expect(selectRelevantArticles([hindi], 'Kaun se plans hain?', 'hinglish')).toEqual([hindi]);
   expect(selectRelevantArticles(subscriptionArticles, 'नमस्ते, कौन से प्लान हैं?', 'hi')).toContain(subscriptionArticles[1]);
 });
+
+it.each([
+  'Why did you recommend that?',
+  'Why should I choose it?',
+  'Ye mere liye sahi kyun hai?',
+])('grounds the preceding recommendation: %s', (query) => {
+  const history = subscriptionHistory(false);
+  const last = history.at(-1)!;
+  last.body = 'I recommend the Basic plan for its reporting and email support.';
+  const selected = () =>
+    selectRelevantArticles(subscriptionArticles, query, 'en', history);
+  expect(selected()).toEqual(
+    expect.arrayContaining(subscriptionArticles.slice(0, 2)),
+  );
+  last.body = 'I recommend Basic or Premium.';
+  expect(selected()).toEqual([]);
+  last.body = 'I recommend the Basic plan.';
+  last.status = 'failed';
+  expect(selected()).toEqual([]);
+});
+
+it('requires verified details for the recommended plan', () => {
+  const history = subscriptionHistory(false);
+  history[1]!.body = 'I recommend the Basic plan.';
+  const overview = {
+    ...subscriptionArticles[0]!,
+    body: 'The Basic Plan is available.',
+  };
+  expect(
+    selectRelevantArticles(
+      [overview],
+      'Why should I choose it?',
+      'en',
+      history,
+    ),
+  ).toEqual([]);
+});

@@ -90,4 +90,24 @@ begin
   raise exception 'cross customer source accepted';
  exception when sqlstate 'P0001' then null; end;
 end $$;
+-- Exact monthly-budget update from the personalization regression.
+insert into public.messages(id,conversation_id,customer_id,direction,sender_type,
+  message_type,status,provider_message_id,provider_occurred_at,created_at,body)
+select id::uuid,'bb000000-0000-4000-8000-0000000000d1','aa000000-0000-4000-8000-0000000000d1',
+  'inbound','customer','text','received','recall-' || id,stamp,stamp,body from (values
+  ('cc000000-0000-4000-8000-0000000000d6',now()-interval '2 minutes','My monthly budget is 600 rupees.'),
+  ('cc000000-0000-4000-8000-0000000000d7',now()-interval '1 minute','Actually, my budget is now 1200 rupees per month.')
+) as fixture(id,stamp,body);
+do $$ declare old_id uuid; current_id uuid;
+begin
+  old_id := public.resolve_customer_memory('aa000000-0000-4000-8000-0000000000d1',
+    'cc000000-0000-4000-8000-0000000000d6','budget','monthly','INR 600','positive','recall-600');
+  current_id := public.resolve_customer_memory('aa000000-0000-4000-8000-0000000000d1',
+    'cc000000-0000-4000-8000-0000000000d7','budget','monthly','INR 1200','positive','recall-1200');
+  if not exists(select 1 from public.customer_memories where id=old_id and status='superseded'
+      and superseded_by=current_id) or not exists(select 1 from public.customer_memories where
+      id=current_id and status='active' and value #>> '{}'='INR 1200') then
+    raise exception 'updated monthly budget not authoritative';
+  end if;
+end $$;
 rollback;

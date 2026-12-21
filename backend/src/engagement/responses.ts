@@ -12,7 +12,7 @@ export function standaloneAcknowledgement(body: string): 'en' | 'hi' | 'hinglish
 export function acknowledgementResponse(language: Language): string {
   return disclosure[language] + (language === 'hi' ? 'आपका स्वागत है!' : language === 'hinglish' ? 'Koi baat nahi! Khushi hui madad karke.' : "You're welcome! Happy to help.");
 }
-const disclosure: Record<Language, string> = {
+export const disclosure: Record<Language, string> = {
   en: 'Automated assistant: ',
   hi: 'स्वचालित सहायक: ',
   hinglish: 'AI assistant: ',
