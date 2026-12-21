@@ -70,3 +70,23 @@ it('is deterministic and ignores unverified entries', () => {
     ),
   ).toEqual([article.id]);
 });
+
+it('resolves a short follow-up from the immediately preceding verified topic', () => {
+  expect(selectRelevantArticles([article], 'Can you explain it briefly?', 'en', [{ id: '1', direction: 'inbound', body: 'Tell me about Orbit', createdAt: '2026-12-20T09:00:00Z' }]).map((item) => item.id)).toEqual([article.id]);
+});
+
+it('does not use failed outbound text or guess between two named topics', () => {
+  const other = { ...article, id: '00000000-0000-4000-8000-000000008003', article_key: 'nova_plan', title: 'Nova plan facts' };
+  expect(selectRelevantArticles([article], 'Tell me more.', 'en', [{ id: '1', direction: 'outbound', body: 'Orbit plan facts', createdAt: '2026-12-20T09:00:00Z', status: 'failed' }])).toEqual([]);
+  expect(selectRelevantArticles([article, other], 'Tell me more.', 'en', [{ id: '1', direction: 'inbound', body: 'Compare Orbit and Nova', createdAt: '2026-12-20T09:00:00Z' }])).toEqual([]);
+});
+
+it('matches broad enquiries only to relevant verified overview facts', () => {
+  const overview = { ...article, article_key: 'business_services', title: 'Our services and offerings', body: 'We offer verified support services.' };
+  const specific = { ...article, id: '00000000-0000-4000-8000-000000008005', article_key: 'email_service', title: 'Email service', body: 'We offer an email service.' };
+  expect(selectRelevantArticles([specific, overview], 'What services do you offer?', 'en')[0]?.id).toBe(overview.id);
+  for (const question of ['What services do you offer?', 'Aapki seva kya hai?', 'आपकी सेवा क्या है?']) {
+    expect(selectRelevantArticles([overview], question, 'en').map((item) => item.id)).toEqual([overview.id]);
+  }
+  expect(selectRelevantArticles([article], 'What services do you offer?', 'en')).toEqual([]);
+});

@@ -241,6 +241,10 @@ export class AiService {
       relevantMemory,
     );
     if (!facts.length) return fallback(language);
+    // Availability alone cannot substantiate a description of operation.
+    if (/\bhow (?:does|do) (?:it|that|this|[\w ]{1,40}) work\b|\bkaise kaam karta\b|कैसे काम करता/u.test(latest.body.toLowerCase()) &&
+      facts.every((article) => !/\b(by|through|using|via|works|process|step|automatically)\b|के माध्यम से|कैसे/u.test(article.body.toLowerCase())))
+      return fallback(language);
     if (
       facts.some((article, index) =>
         facts.some(

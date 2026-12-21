@@ -2,6 +2,16 @@ import type { EngagementSnapshot } from './repository.ts';
 
 type Language = 'en' | 'hi' | 'hinglish';
 type Kind = 'greeting' | 'follow_up_time';
+export function standaloneAcknowledgement(body: string): 'en' | 'hi' | 'hinglish' | null {
+  const normalized = body.trim().toLocaleLowerCase().replace(/[.!?।\s]+$/u, '').trim();
+  if (/^(thanks|thank you|thanks a lot|okay|ok|got it|understood)$/u.test(normalized)) return 'en';
+  if (/^(धन्यवाद|शुक्रिया|ठीक है)$/u.test(normalized)) return 'hi';
+  if (/^(dhanyavaad|shukriya|theek hai)$/u.test(normalized)) return 'hinglish';
+  return null;
+}
+export function acknowledgementResponse(language: Language): string {
+  return disclosure[language] + (language === 'hi' ? 'आपका स्वागत है!' : language === 'hinglish' ? 'Koi baat nahi! Khushi hui madad karke.' : "You're welcome! Happy to help.");
+}
 const disclosure: Record<Language, string> = {
   en: 'Automated assistant: ',
   hi: 'स्वचालित सहायक: ',

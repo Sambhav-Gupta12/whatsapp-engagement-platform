@@ -201,3 +201,9 @@ Verification: backend typecheck, lint, build, and 272 tests in 32 files passed. 
 ## Phase 14I.1 evidence status
 
 The three final citation-fix reports contain five targeted synthetic Gemini replies: 5/5 expected actions, 15 provider requests, 9,822 provider-reported total tokens, zero corrections, zero reply validation failures, zero observed availability failures, and approximately 3.66 seconds mean pipeline latency. All share revision `8c58746` and source snapshot `8f5272d24c2e3944cf80d509dad2e6ae6971805f3e38f8fd7de4e599c211e2bf`. Preserve the earlier failed attempts and the original 18-case Phase 14H cohort (10/18 expected-action matches). Human quality scores are still null. The complete interpretation and release limits are in `PHASE_14_EVALUATION_REPORT.md`; restricted deployment and WhatsApp testing remain pending per `PHASE_14I_1_RELEASE_READINESS.md`.
+
+## Phase 14I.4 conversational extension
+
+`backend/eval/conversational-extension.ts` is a separate deterministic fixture set and does not alter synthetic-v1. Run `npx vitest run test/conversational-extension.test.ts` from `backend/`. The original cohort remains `node --experimental-strip-types eval/cli.ts offline --output eval-offline-14i4.json`. Fixture results do not establish Gemini semantic entailment or live WhatsApp behavior.
+
+Local results: conversational extension 9/9, original synthetic-v1 31/32 expected actions, backend 303 tests, frontend 49 tests. The sole offline mismatch is the known followup-hinglish fixture path. No live Gemini or hosted verification was performed.

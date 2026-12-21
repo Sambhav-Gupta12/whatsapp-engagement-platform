@@ -95,6 +95,30 @@ function harness(
 }
 
 describe('engagement journey', () => {
+  it.each(['Thanks!', 'Thank you', 'Thanks a lot', 'Okay', 'Got it', 'Understood', 'Dhanyavaad', 'Shukriya', 'Theek hai', 'धन्यवाद', 'शुक्रिया', 'ठीक है'])(
+    'closes a standalone acknowledgement without business knowledge: %s', async (body) => {
+      const state = snapshot(body);
+      state.recentMessages = [{ direction: 'outbound', body: 'Automated assistant: Here is the answer.', createdAt: '2026-12-13T09:59:00.000Z' }];
+      const h = harness(state);
+      const result = await h.service.process(conversationId);
+      expect(result).toMatchObject({ action: 'reply', reasonCodes: ['SAFE_ACKNOWLEDGEMENT'] });
+      expect(h.ai.classify).not.toHaveBeenCalled();
+      expect(h.ai.draftReply).not.toHaveBeenCalled();
+    },
+  );
+  it('does not repeat an acknowledgement response', async () => {
+    const state = snapshot('Thanks!');
+    state.recentMessages = [{ direction: 'outbound', body: "Automated assistant: You're welcome! Happy to help.", createdAt: '2026-12-13T09:59:00.000Z' }];
+    const h = harness(state);
+    expect(await h.service.process(conversationId)).toMatchObject({ action: 'none', reasonCodes: ['ACKNOWLEDGEMENT_CLOSING'] });
+  });
+  it.each(['Thanks, but I have a complaint.', 'Okay, stop messaging me.', 'Thanks, I want to speak to a person.', 'Got it, I would like to purchase.', 'Thanks, tell me more.'])(
+    'does not intercept mixed acknowledgement: %s', async (body) => {
+      const h = harness(snapshot(body));
+      const result = await h.service.process(conversationId);
+      expect(result.reasonCodes).not.toContain('SAFE_ACKNOWLEDGEMENT');
+    },
+  );
   it.each([
     ['What support is included?', true],
     ['Kya support milta hai?', true],

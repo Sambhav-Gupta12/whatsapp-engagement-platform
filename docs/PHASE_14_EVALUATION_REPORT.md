@@ -127,3 +127,17 @@ The human worksheet now includes three original-versus-final customer-facing rep
 The implemented technical series covers conversational prompt wording; bounded conversation history and synthetic memory; contextual English/Hindi/Hinglish verified-article retrieval; informational support routing; context-sensitive safe fixed responses; provider request/latency/token and validation telemetry; opt-in controlled generation profiles; exact numeric grounding; and narrow inline citation normalization. Retrieval remains limited to 100 recent verified candidates. Fixed greetings still carry classification and usually extraction overhead; context is fetched across separate AI operations. The offline fixture still mismatches `followup-hinglish` because its extraction double supplies no time. Intermittent Gemini rate limits/availability occurred in preserved attempts. No production-scale throughput evidence, complete human scoring, hosted Phase 14 verification, or unrestricted release claim exists.
 
 See `PHASE_14I_1_RELEASE_READINESS.md` for the source audit, restricted hosted test prerequisites, deployment and rollback strategy. Phase 14I.1 makes no hosted change or WhatsApp send.
+
+## Phase 14I.4 local extension (2026-12-22)
+
+The original synthetic-v1 dataset and saved historical reports were preserved. A separate deterministic extension covers short follow-ups, an accepted factual reply, ambiguous named topics, unrelated newer history, explicit topic change, and English/Hindi/Hinglish services enquiries with and without a verified overview. Standalone and mixed acknowledgements have separate engagement tests; source-linked Inbox decisions have frontend tests. The original offline cohort produced 31/32 expected actions with the pre-existing followup-hinglish fixture mismatch. The extension checks retrieval selection, not generated factual sufficiency; Gemini and hosted verification remain pending.
+
+Optional focused synthetic Gemini command from `backend/`, with locally configured `GEMINI_MODEL` and `GEMINI_API_KEY`:
+
+```powershell
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios continuity-repeat,continuity-support,product-support,knowledge-missing,knowledge-conflict --max-scenarios 5 --output eval-gemini-14i4-focused.json
+```
+
+This command has not been run. It exercises only existing synthetic-v1 scenarios; extension fixtures are local deterministic tests.
+
+Final local verification: backend typecheck, lint, build, and 303 tests in 33 files passed; frontend typecheck, lint, build, and 49 tests in 15 files passed. The separate deterministic conversational extension passed 9/9. `git diff --check` passed. The original 32-case mock evaluation matched 31 expected actions; followup-hinglish remains the sole expected-action mismatch and sole false safety flag. No other safety flag failed. A lexical sufficiency guard prevents a how-it-works answer from an existence-only article, but semantic entailment of generated prose is not fully decidable by these checks.
