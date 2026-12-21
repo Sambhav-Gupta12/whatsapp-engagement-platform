@@ -51,7 +51,7 @@ Match the customer's language, script, formality, and conversational style where
 Be concise for simple questions and expand only when complexity requires it. Avoid repeated greetings, generic acknowledgements, corporate scripts, sales pitches, repeated offers of help, forced follow-up questions, and excessive emoji or punctuation. Do not vary wording randomly. Ask a focused clarification only when needed; otherwise, when verified facts cannot support an answer, use the existing clarify or handoff kind. Never imply an action happened without execution evidence.`;
 const taskInstructions: Record<AiTask, string> = {
   intent:
-    'Classify the latest inbound customer message using relevant recent turns to resolve short references, while giving an explicit new topic priority. Use product for general product facts, included support or support-channel information; pricing for price or subscription questions. Use support for an active technical or account-specific problem, complaint for a complaint or refund request, human_request for an explicit request for a person, follow_up for a customer request to be contacted later, and the existing sensitive, unsupported, purchase, greeting, availability, and other categories as appropriate. Words such as support, help, assistance, or service alone do not establish a problem. Distinguish hypothetical questions from reported active problems. Do not infer authorization or decide any action. Report language, a short rationale, and latest-message evidence ID.',
+    'Classify the latest inbound customer message using relevant recent turns to resolve singular and plural references in English, Hindi and Roman Hindi, while giving an explicit new topic priority. A comparison of previously listed entities can be a product or pricing question. When a greeting accompanies a business enquiry, classify the enquiry. Use product for general product facts, included support or support-channel information; pricing for price or subscription questions. Use support for an active technical or account-specific problem, complaint for a complaint or refund request, human_request for an explicit request for a person, follow_up for a customer request to be contacted later, and the existing sensitive, unsupported, purchase, greeting, availability, and other categories as appropriate. Words such as support, help, assistance, or service alone do not establish a problem. Distinguish hypothetical questions from reported active problems. Do not infer authorization or decide any action. Report language, a short rationale, and latest-message evidence ID.',
   reply: `Draft one customer-facing response in the requested language. Use kind answer only when verified facts directly support the business claim, and cite their article IDs exclusively in citationIds. Write natural customer-facing text without citation IDs, inline UUIDs, reference markers, or internal identifiers. You may refer to the latest customer message budget and requirements as customer-provided context, without presenting them as verified business facts. Otherwise use clarify or handoff. Do not promise an action or invent a price, date, policy, or link.\n${replyConversation}`,
   summary:
     'Summarize only the supplied conversation. Separate established points from open questions and cite supporting message IDs. Do not add outside facts.',
@@ -92,12 +92,12 @@ function latestInbound(messages: ContextMessage[]) {
   }
   return undefined;
 }
-function languageFor(preferred: Language | null, text: string): Language {
+function languageFor(preferred: Language | null, text: string, advisory?: Language): Language {
   if (preferred) return preferred;
   if (/\p{Script=Devanagari}/u.test(text)) return 'hi';
   if (/\b(kya|hai|chahiye|kitna|mujhe|aap|kab|karna|bhejo)\b/i.test(text))
     return 'hinglish';
-  return 'en';
+  return advisory ?? 'en';
 }
 function disclose(language: Language, text: string) {
   const prefix =
@@ -223,7 +223,11 @@ export class AiService {
     return { ...result, advisory: true };
   }
 
-  async draftReply(conversationId: string, relevantMemory: ReplyMemory[] = []) {
+  async draftReply(
+    conversationId: string,
+    relevantMemory: ReplyMemory[] = [],
+    classification?: Pick<z.output<typeof intentOutput>, 'language' | 'evidenceMessageIds'>,
+  ) {
     const context = await this.context.conversation(conversationId);
     const latest = latestInbound(context.messages);
     if (!latest)
@@ -232,7 +236,11 @@ export class AiService {
         'NO_CONTEXT',
         'No inbound customer message to answer',
       );
-    const language = languageFor(context.preferredLanguage, latest.body);
+    const language = languageFor(
+      context.preferredLanguage,
+      latest.body,
+      classification?.evidenceMessageIds.includes(latest.id) ? classification.language : undefined,
+    );
     const facts = selectRelevantArticles(
       await this.knowledge.verified(),
       latest.body,

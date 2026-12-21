@@ -101,15 +101,44 @@ describe('grounded AI service', () => {
     expect(client.generate.mock.calls[0]![0].input.verifiedFacts.map((fact: VerifiedArticle) => fact.id)).toEqual(expect.arrayContaining(ids));
   });
 
-  it.each(['Can you explain it briefly?', 'Tell me more.'])('allows clarification when feature details are absent (%s)', async (question) => {
+  it.each([
+    ['What is the difference between them?', 'en', 'Basic costs INR 499 and Premium costs INR 999 per month. Premium includes advanced analytics.'],
+    ['Dono mein kya difference hai?', 'hinglish', 'Basic INR 499 aur Premium INR 999 per month hai. Premium mein advanced analytics hai.'],
+    ['दोनों में क्या अंतर है?', 'hi', 'Basic का मासिक मूल्य INR 499 और Premium का INR 999 है। Premium में advanced analytics शामिल है।'],
+  ] as const)('drafts a cited contextual comparison (%s)', async (question, language, text) => {
+    context.conversation.mockResolvedValue({ ...baseConversation, messages: [
+      { id: 'prior', direction: 'inbound', body: 'Aap kaun se subscription plans offer karte ho?', createdAt: time },
+      { id: 'answer', direction: 'outbound', body: 'Basic Plan costs INR 499 and Premium Plan costs INR 999 per month.', createdAt: time, submissionOutcome: 'accepted' },
+      { id: messageId, direction: 'inbound', body: question, createdAt: time },
+    ] });
+    knowledge.verified.mockResolvedValue(subscriptionArticles);
+    const ids = [subscriptionArticles[0]!.id, subscriptionArticles[1]!.id];
+    client.generate.mockResolvedValue({ kind: 'answer', language, text, citationIds: ids });
+    expect(await service.draftReply(conversationId)).toMatchObject({ kind: 'answer', citationIds: ids });
+    expect(client.generate).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['Can you explain it briefly?', 'Tell me more.', 'Isme kya milega?', 'इसके बारे में और बताइए।'])('allows clarification when feature details are absent (%s)', async (question) => {
     subscriptionConversation(true, question);
-    client.generate.mockResolvedValue({ kind: 'clarify', language: 'en', text: 'Which aspect of advanced analytics would you like to know about?', citationIds: [] });
+    const language = question === 'Isme kya milega?' ? 'hinglish' : question === 'इसके बारे में और बताइए।' ? 'hi' : 'en';
+    client.generate.mockResolvedValue({ kind: 'clarify', language, text: 'Which aspect of advanced analytics would you like to know about?', citationIds: [] });
     expect(await service.draftReply(conversationId)).toMatchObject({ kind: 'clarify' });
     expect(client.generate.mock.calls[0]![0].input.verifiedFacts[0].id).toBe(subscriptionArticles[1]!.id);
   });
 
-  it('hands off conflicting contextual pricing articles', async () => {
-    subscriptionConversation();
+  it.each([true, false])('uses only a current classification language hint (%s)', async (current) => {
+    subscriptionConversation(false, 'Iske baare mein aur bataiye.');
+    const language = current ? 'hinglish' : 'en';
+    client.generate.mockResolvedValue({ kind: 'answer', language, text: 'Premium costs INR 999 per month.', citationIds: [subscriptionArticles[0]!.id] });
+    expect(await service.draftReply(conversationId, [], {
+      language: 'hinglish',
+      evidenceMessageIds: [current ? messageId : 'prior'],
+    })).toMatchObject({ kind: 'answer', language });
+    expect(client.generate).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['Can you explain it briefly?', 'इसके बारे में और बताइए।', 'Isme kya milega?'])('hands off conflicting contextual pricing articles (%s)', async (question) => {
+    subscriptionConversation(false, question);
     knowledge.verified.mockResolvedValue([...subscriptionArticles, { ...subscriptionArticles[0]!, id: articleId, article_key: 'subscription_pricing_alt', body: 'The Premium Plan costs INR 1999 per month.' }]);
     expect(await service.draftReply(conversationId)).toMatchObject({ kind: 'handoff', knowledgeStatus: 'conflicting_verified_knowledge' });
     expect(client.generate).not.toHaveBeenCalled();

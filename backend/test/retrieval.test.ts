@@ -114,3 +114,50 @@ it('keeps a named topic change and rejects ambiguity across distinct topics', ()
 it.each(['Basic or Premium?', 'Basic and Premium?'])('rejects a choice between plans covered by the same articles (%s)', (body) => {
   expect(selectRelevantArticles(subscriptionArticles, 'Tell me more.', 'en', [{ id: 'prior', direction: 'inbound', body, createdAt: '2026-12-20T09:00:00Z' }])).toEqual([]);
 });
+const listedPlans = [
+  { id: 'prior', direction: 'inbound' as const, body: 'Aap kaun se subscription plans offer karte ho?', createdAt: '2026-12-20T09:00:00Z' },
+  { id: 'answer', direction: 'outbound' as const, body: 'AI assistant: Hum do subscription plans offer karte hain: Basic Plan, jo INR 499 per month ka hai, aur Premium Plan, jo INR 999 per month ka hai.', createdAt: '2026-12-20T09:01:00Z', submissionOutcome: 'accepted' as const },
+];
+
+it.each([
+  ['What is the difference between them?', 'en'],
+  ['Dono mein kya difference hai?', 'hinglish'],
+  ['दोनों में क्या अंतर है?', 'hi'],
+] as const)('retrieves complementary facts for contextual comparison (%s)', (question, language) => {
+  const keys = selectRelevantArticles(subscriptionArticles, question, language, listedPlans).map(item => item.article_key);
+  expect(keys).toContain('subscription_plans');
+  expect(keys).toContain('subscription_pricing');
+});
+
+it.each([
+  ['Isme kya milega?', 'hinglish'],
+  ['इसके बारे में और बताइए।', 'hi'],
+] as const)('resolves singular references (%s)', (question, language) => {
+  expect(selectRelevantArticles(subscriptionArticles, question, language, subscriptionHistory(false)).map(item => item.article_key)).toContain('subscription_plans');
+});
+
+it('retrieves plans in a mixed greeting and enquiry', () => {
+  expect(selectRelevantArticles(subscriptionArticles, 'Namaste, aap kaun kaun se plans offer karte ho?', 'hinglish').map(item => item.article_key)).toContain('subscription_plans');
+});
+
+it.each(['Tell me more.', 'Isme kya milega?', 'इसके बारे में और बताइए।'] as const)('does not choose one plan from an unresolved list (%s)', (question) => {
+  expect(selectRelevantArticles(subscriptionArticles, question, 'hinglish', listedPlans)).toEqual([]);
+});
+
+it('combines distinct verified articles for an explicitly requested comparison', () => {
+  const basic = { ...article, article_key: 'basic_plan', title: 'Basic plan', body: 'Basic includes email support.' };
+  const premium = { ...article, id: subscriptionArticles[0]!.id, article_key: 'premium_plan', title: 'Premium plan', body: 'Premium includes advanced analytics.' };
+  expect(selectRelevantArticles([basic, premium], 'दोनों में क्या अंतर है?', 'hi', listedPlans)).toEqual(expect.arrayContaining([basic, premium]));
+});
+
+it('does not revive an earlier topic after an unrelated inbound request', () => {
+  const history = [...listedPlans, { id: 'new', direction: 'inbound' as const, body: 'What about refunds?', createdAt: '2026-12-20T09:02:00Z' }];
+  expect(selectRelevantArticles(subscriptionArticles, 'इसके बारे में और बताइए।', 'hi', history)).toEqual([]);
+  expect(selectRelevantArticles(subscriptionArticles, 'Dono mein kya difference hai?', 'hinglish')).toEqual([]);
+});
+
+it('uses verified Hindi knowledge for Roman Hindi and preserves English fallback', () => {
+  const hindi = { ...article, language: 'hi' as const, article_key: 'subscription_plans', title: 'सदस्यता योजनाएं', body: 'Basic और Premium योजनाएं उपलब्ध हैं।' };
+  expect(selectRelevantArticles([hindi], 'Kaun se plans hain?', 'hinglish')).toEqual([hindi]);
+  expect(selectRelevantArticles(subscriptionArticles, 'नमस्ते, कौन से प्लान हैं?', 'hi')).toContain(subscriptionArticles[1]);
+});

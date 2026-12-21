@@ -627,6 +627,7 @@ export class EngagementService {
       const draft = await this.ai.draftReply(
         conversationId,
         relevantMemory(snapshot),
+        classification,
       );
       if (
         draft.kind === 'handoff' ||
