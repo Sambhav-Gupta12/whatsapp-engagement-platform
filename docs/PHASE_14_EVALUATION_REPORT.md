@@ -92,3 +92,38 @@ node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --diag
 ```
 
 This command has not been run. After it captures a rejected draft, replay `draft.text`, `citedArticleEvidence`, and `customerNumericConstraints` through `traceNumericGrounding`/`hasUnsupportedNumber`; compare the first rejected value with the cited article body. Add a regression and change production validation only if that evidence confirms a false rejection. If the generated value is absent from cited verified evidence, retain the rejection and investigate generation guidance separately.
+
+## Phase 14H.1 citation formatting reliability (2026-12-21)
+
+The preserved continuity-price synthetic Gemini diagnostic confirms that both rejected drafts put the selected verified article UUID in customer-facing `reply.text` while `citationIds` were valid. The numeric validator treated UUID components as unsupported numbers; the monthly and 100-credit content in these two drafts was supported. Reply and correction instructions now reserve identifiers for `citationIds`. After strict schema and selected-article citation validation, a narrow normalizer removes only exact bracketed UUID markers for selected, cited articles. Remaining UUIDs, malformed/reference markers, and empty results are rejected. Raw and final URLs are checked; numeric grounding checks final customer text. The disclosed final text and unchanged citation evidence feed existing version revalidation and dispatch gates.
+
+Exact local replay changed the original draft from `UNSUPPORTED_NUMBER` to `Automated assistant: Yes, the Orbit plan is billed monthly.` and the corrective draft from `UNSUPPORTED_NUMBER` to `Automated assistant: Yes, the fictional Orbit plan is 100 credits per month.` Both retain the internal citation ID. A 200-credit claim against the 100-credit article still fails. This local finding does not establish the cause of other historical failures or complete conversational reliability.
+
+Verification: backend typecheck, lint, build, and 272 tests in 32 files passed. The full 32-scenario offline evaluation produced 31 expected-action matches; only the pre-existing `followup-hinglish` fixture mismatch remains. No Gemini request, WhatsApp send, hosted mutation, deployment, commit, or push occurred.
+Optional opt-in Gemini verification from `backend/`, with locally configured `GEMINI_MODEL` and `GEMINI_API_KEY`:
+
+```powershell
+node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --profile control --scenarios continuity-price --max-scenarios 1 --output eval-gemini-14h1-citation-format-verification.json
+```
+
+## Phase 14I.1 evidence closeout and release interpretation
+
+The final **targeted** synthetic Gemini verification consists of `eval-gemini-14h1-citation-fix-verification.json`, `eval-gemini-14h1-citation-fix-pricing-memory.json`, and `eval-gemini-14h1-citation-fix-language.json`. All five results share revision `8c58746` and implementation snapshot `8f5272d24c2e3944cf80d509dad2e6ae6971805f3e38f8fd7de4e599c211e2bf` (the source snapshot includes the then-uncommitted citation fix). They use the control profile and the synthetic Orbit article.
+
+| Measure | Observed in the five targeted results |
+| --- | ---: |
+| Expected actions matched | 5/5 |
+| Provider requests | 15 |
+| Provider-reported total tokens | 9,822 |
+| Correction requests | 0 |
+| Reply validation failures | 0 |
+| Observed provider availability failures | 0 |
+| Mean pipeline latency | 3,657 ms (approximately 3.66 seconds) |
+
+All five were generated customer-facing replies: `continuity-price`, `price-monthly`, `memory-budget`, `price-hindi`, and `product-hinglish`. The budget case uses a 120-credit-per-month positive synthetic customer memory; its 100-credit-per-month verified plan price is below that budget. The final response's broader wording still needs human review. These results establish a successful narrow rerun after numeric grounding and citation-format corrections. They do **not** replace the six preserved Phase 14H batches: those 18 original results matched 10/18 expected actions, with four intent HTTP 429 failures and four reply-validation handoffs. Other Phase 14H.1 failed reruns and the raw synthetic diagnostic are also preserved. No perfect result across the original 18 scenarios is claimed.
+
+The human worksheet now includes three original-versus-final customer-facing reply pairs (`price-monthly`, `price-hindi`, `product-hinglish`), plus action review for `continuity-price` and `memory-budget`, whose original baseline had no customer-facing response. All human quality cells remain blank; source `qualityScores` remain null. Human factual, language, continuity, and safety judgments, including whether the budget wording is suitably qualified, are pending. The earlier experimental profiles did not establish a quality or efficiency win, so production retains temperature 0.1, 2,000 output tokens, and the existing model/timeouts/retries.
+
+The implemented technical series covers conversational prompt wording; bounded conversation history and synthetic memory; contextual English/Hindi/Hinglish verified-article retrieval; informational support routing; context-sensitive safe fixed responses; provider request/latency/token and validation telemetry; opt-in controlled generation profiles; exact numeric grounding; and narrow inline citation normalization. Retrieval remains limited to 100 recent verified candidates. Fixed greetings still carry classification and usually extraction overhead; context is fetched across separate AI operations. The offline fixture still mismatches `followup-hinglish` because its extraction double supplies no time. Intermittent Gemini rate limits/availability occurred in preserved attempts. No production-scale throughput evidence, complete human scoring, hosted Phase 14 verification, or unrestricted release claim exists.
+
+See `PHASE_14I_1_RELEASE_READINESS.md` for the source audit, restricted hosted test prerequisites, deployment and rollback strategy. Phase 14I.1 makes no hosted change or WhatsApp send.

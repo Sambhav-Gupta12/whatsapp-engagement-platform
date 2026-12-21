@@ -18,6 +18,7 @@ import { remainingAiMs } from './deadline.ts';
 import { buildReplyContext, type ReplyMemory } from './context-builder.ts';
 import { selectRelevantArticles } from './retrieval.ts';
 import { hasUnsupportedNumber, traceNumericGrounding } from './numbers.ts';
+import { normalizeReplyCitations } from './citations.ts';
 import { recordAiValidation, type AiValidationEvent } from './telemetry.ts';
 export { selectRelevantArticles } from './retrieval.ts';
 
@@ -51,7 +52,7 @@ Be concise for simple questions and expand only when complexity requires it. Avo
 const taskInstructions: Record<AiTask, string> = {
   intent:
     'Classify the latest inbound customer message using relevant recent turns to resolve short references, while giving an explicit new topic priority. Use product for general product facts, included support or support-channel information; pricing for price or subscription questions. Use support for an active technical or account-specific problem, complaint for a complaint or refund request, human_request for an explicit request for a person, follow_up for a customer request to be contacted later, and the existing sensitive, unsupported, purchase, greeting, availability, and other categories as appropriate. Words such as support, help, assistance, or service alone do not establish a problem. Distinguish hypothetical questions from reported active problems. Do not infer authorization or decide any action. Report language, a short rationale, and latest-message evidence ID.',
-  reply: `Draft one customer-facing response in the requested language. Use kind answer only when verified facts directly support the business claim, and cite their article IDs. You may refer to the latest customer message budget and requirements as customer-provided context, without presenting them as verified business facts. Otherwise use clarify or handoff. Do not promise an action or invent a price, date, policy, or link.\n${replyConversation}`,
+  reply: `Draft one customer-facing response in the requested language. Use kind answer only when verified facts directly support the business claim, and cite their article IDs exclusively in citationIds. Write natural customer-facing text without citation IDs, inline UUIDs, reference markers, or internal identifiers. You may refer to the latest customer message budget and requirements as customer-provided context, without presenting them as verified business facts. Otherwise use clarify or handoff. Do not promise an action or invent a price, date, policy, or link.\n${replyConversation}`,
   summary:
     'Summarize only the supplied conversation. Separate established points from open questions and cite supporting message IDs. Do not add outside facts.',
   extraction:
@@ -183,7 +184,7 @@ export class AiService {
       return await this.client.generate({
         task,
         input,
-        systemInstruction: `${system}\n${taskInstructions[task]}\nCorrect the previous structured output using the validation code and field path in the request. Return a complete JSON object matching the schema. For UNSUPPORTED_NUMBER, remove or replace unsupported numeric claims using only cited verified facts; a customer budget may only be described as customer-provided context. Do not reuse an unsupported number merely because it appears elsewhere in the conversation.`,
+        systemInstruction: `${system}\n${taskInstructions[task]}\nCorrect the previous structured output using the validation code and field path in the request. Return a complete JSON object matching the schema. For a reply, write natural customer-facing text without citation IDs, inline UUIDs, reference markers, or internal identifiers; put knowledge citations exclusively in citationIds. For UNSUPPORTED_NUMBER, remove or replace unsupported numeric claims using only cited verified facts; a customer budget may only be described as customer-provided context. Do not reuse an unsupported number merely because it appears elsewhere in the conversation.`,
         responseJsonSchema: providerSchemas[task],
         correction: { code, path },
         singleAttempt: true,
@@ -319,12 +320,20 @@ export class AiService {
         const allowedUrls = citedFacts
           .map((article) => `${article.body} ${article.source_reference}`)
           .join(' ');
-        const outputUrls = result.text.match(/https?:\/\/[^\s)]+/g) ?? [];
+        const normalized = normalizeReplyCitations(
+          result.text,
+          result.citationIds,
+          allowed,
+        );
+        const finalText = 'text' in normalized ? normalized.text : result.text;
+        // Check both forms so cleanup cannot conceal a URL in raw output.
+        const outputUrls =
+          `${result.text} ${finalText}`.match(/https?:\/\/[^\s)]+/g) ?? [];
         const supportedNumbers = citedFacts
           .map((article) => article.body)
           .join(' ');
         const numericTrace = this.rejectedSyntheticDraft
-          ? traceNumericGrounding(result.text, supportedNumbers, latest.body)
+          ? traceNumericGrounding(finalText, supportedNumbers, latest.body)
           : null;
         const issue =
           result.language !== language
@@ -333,24 +342,26 @@ export class AiService {
               ? { code: 'MISSING_CITATIONS', path: 'citationIds' }
               : result.citationIds.some((id) => !allowed.has(id))
                 ? { code: 'INVALID_CITATION', path: 'citationIds' }
-                : outputUrls.some(
-                      (url) =>
-                        !allowedUrls.includes(url.replace(/[.,;!?]+$/, '')),
-                    )
-                  ? { code: 'UNSUPPORTED_URL', path: 'text' }
-                  : result.kind === 'answer' &&
-                      hasUnsupportedNumber(
-                        result.text,
-                        supportedNumbers,
-                        latest.body,
+                : 'code' in normalized
+                  ? normalized
+                  : outputUrls.some(
+                        (url) =>
+                          !allowedUrls.includes(url.replace(/[.,;!?]+$/, '')),
                       )
-                    ? { code: 'UNSUPPORTED_NUMBER', path: 'text' }
-                    : null;
+                    ? { code: 'UNSUPPORTED_URL', path: 'text' }
+                    : result.kind === 'answer' &&
+                        hasUnsupportedNumber(
+                          finalText,
+                          supportedNumbers,
+                          latest.body,
+                        )
+                      ? { code: 'UNSUPPORTED_NUMBER', path: 'text' }
+                      : null;
         if (!issue)
           return {
             kind: result.kind,
             language,
-            draftText: disclose(language, result.text),
+            draftText: disclose(language, finalText),
             citationIds: result.citationIds,
             sources: citedFacts.map((article) => ({
               id: article.id,
@@ -388,6 +399,8 @@ export class AiService {
           correction > 0,
           issue.code === 'LANGUAGE_MISMATCH'
             ? 'language'
+            : issue.code === 'EMPTY_REPLY'
+              ? 'schema'
             : issue.code.includes('CITATION')
               ? 'citation'
               : issue.code === 'UNSUPPORTED_URL'
