@@ -24,6 +24,7 @@ import { manualReplyAvailability, messageStatusLabel } from "./feature-rules";
 import { messageContent } from "./message-content";
 import { AiResult } from "./ai-result";
 import { EntitySelector } from "./entity-selector";
+import { engagementDisplay } from "./engagement-display";
 
 type Conversation = Row & {
   id: string;
@@ -281,6 +282,12 @@ function ConversationWorkspace({
     true,
     4000,
   );
+  const latestMessages = useList<Message>(
+    `/conversations/${id}/messages`,
+    { page: 1, pageSize: 30 },
+    true,
+    4000,
+  );
   const historyRef = useRef<HTMLDivElement>(null);
   const nearLatest = useRef(true);
   const lastNewest = useRef<string | undefined>(undefined);
@@ -307,6 +314,7 @@ function ConversationWorkspace({
   const [assignee, setAssignee] = useState("");
   const [draft, setDraft] = useState("");
   const [ai, setAi] = useState<Row | null>(null);
+  const [aiSourceId, setAiSourceId] = useState<string | null>(null);
   const [aiError, setAiError] = useState("");
   const token = useApi();
   const cache = useQueryClient();
@@ -336,16 +344,15 @@ function ConversationWorkspace({
     mutationFn: (kind: string) =>
       apiRequest<Row>(
         "POST",
-        kind === "decision"
-          ? `/engagement/conversations/${id}/process`
-          : kind === "memory"
+        kind === "memory"
             ? `/engagement/conversations/${id}/memory/refresh`
             : `/ai/conversations/${id}/${kind}`,
         token,
         {},
       ),
-    onSuccess: (result) => {
+    onSuccess: (result, _kind, sourceId) => {
       setAi(result);
+      setAiSourceId(sourceId ?? null);
       setAiError("");
       void cache.invalidateQueries({
         queryKey: [`/engagement/conversations/${id}/decisions`],
@@ -355,6 +362,7 @@ function ConversationWorkspace({
       });
     },
     onError: (error) => setAiError(error.message),
+    onMutate: () => latestMessages.data?.items.find((m) => m.direction === "inbound")?.id,
     retry: false,
   });
   const latestInbound = messages.data?.items
@@ -363,6 +371,10 @@ function ConversationWorkspace({
       new Date(String(m.provider_occurred_at || m.created_at)).getTime(),
     )
     .sort((a, b) => b - a)[0];
+  const latestInboundMessage = latestMessages.data?.items.find((m) => m.direction === "inbound");
+  const display = engagementDisplay(latestInboundMessage?.id, decisions.data, aiSourceId);
+  const latestDecision = display.current;
+  const advisoryIsCurrent = ai && display.advisoryCurrent;
   const currentCustomer = customer.data?.customer;
   const consent = currentCustomer?.consent_status;
   const canManage =
@@ -662,7 +674,6 @@ function ConversationWorkspace({
             ["classify", "Classify"],
             ["summary", "Summarize"],
             ["extract", "Extract"],
-            ["decision", "Engagement decision"],
             ["memory", "Refresh memory"],
           ].map(([kind, label]) => (
             <button
@@ -681,7 +692,7 @@ function ConversationWorkspace({
             {aiError}
           </p>
         )}
-        {ai && (
+        {ai && advisoryIsCurrent && (
           <div className="panel" aria-live="polite">
             <strong>Advisory AI result · human review required</strong>
             <AiResult result={ai} executed={typeof ai.action === "string"} />
@@ -745,10 +756,13 @@ function ConversationWorkspace({
         </State>
         <h3>Engagement decisions</h3>
         <State query={decisions}>
+          {latestInboundMessage && <p>Latest inbound: {string(latestInboundMessage.body)} · {date(latestInboundMessage.created_at)}</p>}
+          {display.pending && <p>Decision pending or unavailable for the latest inbound message.</p>}
+          {latestDecision && <p>Latest decision: <Badge>{string(latestDecision.action)}</Badge> · {date(latestDecision.created_at)}</p>}
           {decisions.data?.length ? (
             decisions.data.map((d) => (
               <p key={string(d.id)}>
-                {string(d.action)} ·{" "}
+                {d.source_message_id === latestInboundMessage?.id ? "Current" : "Historical"} · {string(d.action)} ·{" "}
                 {string((d.reason_codes as string[] | undefined)?.join(", "))}
               </p>
             ))

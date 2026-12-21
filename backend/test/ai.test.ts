@@ -83,6 +83,16 @@ beforeEach(() => {
 });
 
 describe('grounded AI service', () => {
+  it('does not ask the model to invent operation details from an existence-only article', async () => {
+    context.conversation.mockResolvedValue({ ...baseConversation, messages: [
+      { id: 'prior', direction: 'inbound', body: 'Tell me about Orbit', createdAt: '2026-12-13T07:59:00Z' },
+      { id: messageId, direction: 'inbound', body: 'How does it work?', createdAt: time },
+    ] });
+    knowledge.verified.mockResolvedValue([{ ...article, article_key: 'orbit_feature', title: 'Orbit feature', body: 'Orbit includes an automated scheduling feature.' }]);
+    const result = await service.draftReply(conversationId);
+    expect(result.kind).toBe('clarify');
+    expect(client.generate).not.toHaveBeenCalled();
+  });
   it('composes reply conversation guidance with shared security without changing other tasks', async () => {
     client.generate.mockResolvedValueOnce({
       kind: 'answer',

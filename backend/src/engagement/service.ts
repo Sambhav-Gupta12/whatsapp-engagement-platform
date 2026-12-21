@@ -9,7 +9,7 @@ import type {
   EngagementSnapshot,
 } from './repository.ts';
 import { classifyCommunicationRestriction } from '../whatsapp/opt-out.ts';
-import { fixedResponse } from './responses.ts';
+import { acknowledgementResponse, fixedResponse, standaloneAcknowledgement } from './responses.ts';
 import {
   parseCalendarFollowUpTime,
   parseRelativeFollowUpTime,
@@ -449,6 +449,14 @@ export class EngagementService {
   private async advise(snapshot: EngagementSnapshot): Promise<EngagementPlan> {
     const conversationId = snapshot.conversationId;
     const latest = snapshot.latest!;
+    const acknowledgementLanguage = standaloneAcknowledgement(latest.body);
+    if (acknowledgementLanguage) {
+      const prior = (snapshot.recentMessages ?? []).filter((row) => row.createdAt < latest.createdAt).slice(-4);
+      const last = prior.at(-1);
+      if (last?.direction !== 'outbound' || prior.some((row) => row.direction === 'outbound' && row.body === acknowledgementResponse(acknowledgementLanguage)))
+        return { action: 'none', reasonCodes: ['ACKNOWLEDGEMENT_CLOSING'] };
+      return { action: 'reply', reasonCodes: ['SAFE_ACKNOWLEDGEMENT'], proposedText: acknowledgementResponse(acknowledgementLanguage), autoCategory: 'greeting' };
+    }
     let operation = 'classification';
     const started = Date.now();
     try {

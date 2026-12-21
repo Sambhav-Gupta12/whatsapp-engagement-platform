@@ -197,3 +197,9 @@ The preserved continuity-price synthetic Gemini diagnostic confirms that both re
 Exact local replay changed the original draft from `UNSUPPORTED_NUMBER` to `Automated assistant: Yes, the Orbit plan is billed monthly.` and the corrective draft from `UNSUPPORTED_NUMBER` to `Automated assistant: Yes, the fictional Orbit plan is 100 credits per month.` Both retain the internal citation ID. A 200-credit claim against the 100-credit article still fails. This local finding does not establish the cause of other historical failures or complete conversational reliability.
 
 Verification: backend typecheck, lint, build, and 272 tests in 32 files passed. The full 32-scenario offline evaluation produced 31 expected-action matches; only the pre-existing `followup-hinglish` fixture mismatch remains. No Gemini request, WhatsApp send, hosted mutation, deployment, commit, or push occurred.
+
+## Phase 14I.4 local conversational refinement (2026-12-22)
+
+The working branch adds bounded contextual article lookup for recognizable follow-ups, broad term normalization without treating product, service, plan, subscription, offering, and feature as equivalent, and standalone acknowledgements after the existing communication gate. Article selection remains a hint to grounded drafting; verified citations and reply validation remain mandatory. The Inbox links the latest persisted engagement decision to its source inbound ID and marks older decisions historical. These changes are local only; Gemini wording and WhatsApp behavior remain unverified.
+
+Final local verification for this phase passed: backend typecheck, lint, build and 303 tests; frontend typecheck, lint, build and 49 tests; nine separate conversational fixtures; original 32-case offline evaluation 31/32 expected actions, with the known followup-hinglish mismatch only. No hosted or live Gemini verification was performed.
