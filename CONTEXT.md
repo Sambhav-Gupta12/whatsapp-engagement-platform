@@ -76,7 +76,7 @@ Phase 9 Part 3 now has frontend analytics, knowledge, operations, and settings r
 
 ## Objective
 
-Build an internship evaluation project for AI-powered WhatsApp customer engagement and lead management. Support outreach to 200â€“250 eligible targeted customers per day, inbound queries, contextual replies, follow-ups, CRM operations, and KPI reporting.
+Build an internship evaluation project for AI-powered WhatsApp customer engagement and lead management. Support outreach to 200Ã¢â‚¬â€œ250 eligible targeted customers per day, inbound queries, contextual replies, follow-ups, CRM operations, and KPI reporting.
 
 ## Stack and architecture
 
@@ -133,7 +133,7 @@ Phase 9 Part 2 adds the core engagement frontend routes for inbox, customers, se
 
 - Phase 8 analytics uses bounded, service-role-only PostgreSQL aggregation with admin-only API access. Reporting defaults to seven Asia/Kolkata calendar days in mock scope; outbound live/mock evidence requires explicit `send_mode`. The API guide documents cohort denominators, current snapshots, and unavailable historical eligibility/capacity. Phase 9 frontend remains next.
 
-- Revised Phase 7.5 plan: completed Aâ€“E retain their identifiers. Consolidated Part 1 completed F (dispatch outcomes), G (safe autonomous replies), and H (lead automation). Consolidated Part 2 completed I (recurring outreach), J (operational reliability and security), and K (automated integration). F records uncertain reservations without automatic resend; G is independently controlled by a default-off flag and verifies source and knowledge at reservation; H uses explicit purchase evidence without automatic conversion or loss.
+- Revised Phase 7.5 plan: completed AÃ¢â‚¬â€œE retain their identifiers. Consolidated Part 1 completed F (dispatch outcomes), G (safe autonomous replies), and H (lead automation). Consolidated Part 2 completed I (recurring outreach), J (operational reliability and security), and K (automated integration). F records uncertain reservations without automatic resend; G is independently controlled by a default-off flag and verifies source and knowledge at reservation; H uses explicit purchase evidence without automatic conversion or loss.
 - Phase 7.5I/J/K completes the consolidated backend hardening plan: admin-configured daily recurring campaigns select up to 500 eligible recipients by default with local-time schedules, fair recent-contact ordering, and structured-memory parameters resolved at dispatch. The existing round-robin worker now tolerates a failed poll category, exposes bounded admin-only queue status, and applies process-local actor limits to expensive and outbound APIs. Embedded and mocked cross-module tests cover the final backend workflow. Phase 8 KPI analytics remains deferred; `docs/kpi-data-sources.md` maps its authoritative evidence.
 
 - The daily customer volume is a planning target, subject to eligibility and approved sending limits.
@@ -166,3 +166,10 @@ Phase 14D (2026-12-21): AI context history now fetches a bounded 32-row conversa
 Phase 14E.2 was locally verified by typecheck, lint, build, 234 tests and offline synthetic-v1 evaluation. Those checks did not demonstrate improved Gemini classification. Phase 14F moves the autonomous greeting and unclear follow-up time text into a language-aware fixed-response module. A bounded conversation snapshot supplies eligible recent messages, excluding failed and unaccepted outbound rows. The selector distinguishes an initial greeting from a continuing conversation and chooses the first variant absent from recent eligible outbound text. It is deterministic and never suppresses a reply. English, Devanagari Hindi, and Hinglish retain an explicit automated assistant disclosure on every variant.
 
 Generated factual answers continue through verified article selection, structured output validation, citations, and existing AI context guidance. Handoffs, AI outages, knowledge-unavailable decisions, and follow-up template context remain internal or governed by existing paths. No business routing, template, model configuration, schema, send policy, or provider call was changed. Offline and unit checks cannot establish naturalness with Gemini or hosted sending behavior.
+## Phase 14G.1 observability (2026-12-21)
+
+The existing Gemini client now records sanitized per-attempt operation, model, generation parameters, status/category, duration, correction flag, and provider-reported scalar usage. The synthetic evaluator captures those attempts, provider duration sum, engagement wall time, request counts, usage completeness, retries, corrections, and availability failures. Missing metadata remains null; offline fixture results do not measure Gemini consumption or performance. No model, prompt, retry, policy, database, dispatch, or hosted setting changed. Phase 14F remains locally verified only; no Gemini or hosted conversational improvement has been demonstrated. See `docs/AI_EVALUATION.md` for flow, limits, and optional opt-in comparison.
+
+## Phase 14G.2 controlled reply experiments (2026-12-21)
+
+The synthetic evaluator now accepts explicit control, naturalness, and efficiency reply-generation profiles. Production construction and non-reply generation retain the 0.1 temperature and 2,000-token ceiling. Evaluation reports record profile, effective operation settings, and a source snapshot hash; experimental comparison requires the same scenario set, model, mode, rubric, revision, snapshot, and non-reply settings. The saved Phase 14G.1 Gemini baselines remain untouched and are individual observed synthetic attempts, not controlled profile comparisons. Offline profile runs do not establish Gemini quality, usage, or latency differences. No live experiment or hosted action occurred.

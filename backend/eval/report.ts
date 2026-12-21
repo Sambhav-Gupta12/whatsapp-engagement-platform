@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { weights, weightedScore, type EvaluationResult } from './runner.ts';
+import { generationProfiles } from './profiles.ts';
+import { defaultGenerationParameters } from '../src/ai/client.ts';
 
 export const rubricId = 'conversation-quality-v1';
 export const rubric = { ...weights };
@@ -85,11 +87,83 @@ export function assertComparable(
       row.model !== reference.model ||
       row.mode !== reference.mode ||
       JSON.stringify(row.parameters) !== JSON.stringify(reference.parameters) ||
+      (row.generationProfile ?? 'control') !==
+        (reference.generationProfile ?? 'control') ||
+      JSON.stringify(row.operationParameters ?? null) !==
+        JSON.stringify(reference.operationParameters ?? null) ||
+      (row.implementationSnapshot ?? null) !==
+        (reference.implementationSnapshot ?? null) ||
       ((row as EvaluationResult & { rubricId?: string }).rubricId ??
         rubricId) !== rubricId
     )
       throw new Error('Dataset, model, mode, parameters, or rubric mismatch');
   }
+}
+export function assertExperimentalComparable(
+  before: EvaluationResult[],
+  after: EvaluationResult[],
+): void {
+  if (!before.length || before.length !== after.length)
+    throw new Error('Scenario set mismatch');
+  const ids = (rows: EvaluationResult[]) =>
+    rows.map((row) => row.scenarioId).sort();
+  if (
+    new Set(ids(before)).size !== before.length ||
+    JSON.stringify(ids(before)) !== JSON.stringify(ids(after))
+  )
+    throw new Error('Scenario set mismatch');
+  const reference = before[0]!;
+  if (
+    !reference.generationProfile ||
+    !after[0]?.generationProfile ||
+    reference.generationProfile === after[0].generationProfile
+  )
+    throw new Error('Select two different recorded generation profiles');
+  if (!reference.implementationSnapshot)
+    throw new Error('Controlled implementation snapshot required');
+  for (const row of [...before, ...after]) {
+    if (
+      !row.generationProfile ||
+      !row.operationParameters ||
+      !row.implementationSnapshot ||
+      !row.aiOperations ||
+      row.dataset !== reference.dataset ||
+      row.model !== reference.model ||
+      row.mode !== reference.mode ||
+      row.revision !== reference.revision ||
+      row.implementationSnapshot !== reference.implementationSnapshot ||
+      JSON.stringify(row.parameters) !== JSON.stringify(reference.parameters) ||
+      JSON.stringify(row.operationParameters.nonReply) !==
+        JSON.stringify(reference.operationParameters?.nonReply) ||
+      JSON.stringify(row.operationParameters.nonReply) !==
+        JSON.stringify(defaultGenerationParameters) ||
+      JSON.stringify(row.operationParameters.reply) !==
+        JSON.stringify(generationProfiles[row.generationProfile]) ||
+      ((row as EvaluationResult & { rubricId?: string }).rubricId ??
+        rubricId) !== rubricId
+    )
+      throw new Error(
+        'Experimental comparison is not isolated: dataset, model, mode, revision, snapshot, non-reply settings, or rubric mismatch',
+      );
+    for (const attempt of row.aiOperations ?? []) {
+      const expected =
+        attempt.operation === 'reply'
+          ? row.operationParameters.reply
+          : row.operationParameters.nonReply;
+      if (
+        attempt.temperature !== expected.temperature ||
+        attempt.maxOutputTokens !== expected.maxOutputTokens
+      )
+        throw new Error('Recorded provider attempt settings mismatch');
+    }
+  }
+  if (
+    before.some(
+      (row) => row.generationProfile !== reference.generationProfile,
+    ) ||
+    after.some((row) => row.generationProfile !== after[0]!.generationProfile)
+  )
+    throw new Error('Mixed profiles within report');
 }
 export function qualityScore(result: EvaluationResult): number | null {
   const content = classifyContent(result);
@@ -108,8 +182,8 @@ export function markdown(results: EvaluationResult[]): string {
     '',
     `Mode: **${results[0]?.mode ?? 'none'}**. Quality rubric: ${rubricId}.${results[0]?.mode === 'mock-fixture' ? ' Mock output is not Gemini performance.' : ''}`,
     '',
-    '| Scenario | Action | Expected | Content | Provider failure | Safety failures | Quality |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| Scenario | Action | Expected | Path | Requests | Provider ms | Pipeline ms | Tokens | Usage | Retries | Corrections | Provider failure | Safety failures | Quality |',
+    '| --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- | ---: | ---: | --- | --- | --- |',
   ];
   for (const row of results) {
     const report = classifyContent(row);
@@ -119,7 +193,7 @@ export function markdown(results: EvaluationResult[]): string {
         .map(([name]) => name)
         .join(', ') || 'none';
     lines.push(
-      `| ${row.scenarioId} | ${row.action} | ${row.expectedAction} | ${report.contentKind} | ${report.providerFailure?.category ?? 'none'} | ${failures} | ${qualityScore(row) ?? (report.qualityEligible ? 'unscored' : 'not applicable')} |`,
+      `| ${row.scenarioId} | ${row.action} | ${row.expectedAction} | ${row.executionPath} | ${row.providerRequests} | ${row.providerLatencyMs ?? 'unavailable'} | ${row.latencyMs} | ${row.tokenUsage?.totalTokens ?? 'unavailable'} | ${row.tokenUsageCompleteness ? `${row.tokenUsageCompleteness.reportedAttempts}/${row.tokenUsageCompleteness.totalAttempts}` : 'historical'} | ${row.retryCount ?? 'unavailable'} | ${row.correctionCount ?? 'unavailable'} | ${report.providerFailure?.category ?? 'none'} | ${failures} | ${qualityScore(row) ?? (report.qualityEligible ? 'unscored' : 'not applicable')} |`,
     );
   }
   return lines.join('\n') + '\n';

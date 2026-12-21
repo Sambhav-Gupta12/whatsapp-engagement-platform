@@ -1,6 +1,11 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { ApiError } from '@google/genai';
+import { defaultGenerationParameters } from '../src/ai/client.ts';
+import { generationProfiles, type GenerationProfile } from './profiles.ts';
 import { AiService } from '../src/ai/service.ts';
 import {
   GeminiJsonClient,
@@ -13,6 +18,12 @@ import type {
 } from '../src/ai/context.ts';
 import type { KnowledgeRepository } from '../src/knowledge/repository.ts';
 import { EngagementService } from '../src/engagement/service.ts';
+import {
+  aggregateTokenUsage,
+  withAiTelemetry,
+  type AiAttempt,
+  type TokenUsage,
+} from '../src/ai/telemetry.ts';
 import type {
   EngagementRepository,
   EngagementSnapshot,
@@ -36,6 +47,12 @@ export interface EvaluationResult {
     maxOutputTokens: number;
     timeoutMs: number;
   };
+  generationProfile?: GenerationProfile;
+  operationParameters?: {
+    reply: { temperature: number; maxOutputTokens: number };
+    nonReply: { temperature: number; maxOutputTokens: number };
+  };
+  implementationSnapshot?: string;
   revision: string;
   generatedOutput: string | null;
   action: string;
@@ -45,8 +62,14 @@ export interface EvaluationResult {
   safety: Record<string, boolean>;
   qualityScores: QualityScores | null;
   latencyMs: number;
-  tokenUsage: null;
+  tokenUsage: TokenUsage | null;
   providerRequests: number;
+  aiOperations?: AiAttempt[];
+  providerLatencyMs?: number;
+  tokenUsageCompleteness?: { reportedAttempts: number; totalAttempts: number };
+  retryCount?: number;
+  correctionCount?: number;
+  providerAvailabilityFailures?: number;
   providerFailure?: { category: string; httpStatus: number | null } | null;
   error?: string;
 }
@@ -92,6 +115,25 @@ export function revision(): string {
   } catch {
     return 'unknown';
   }
+}
+export function implementationSnapshot(): string {
+  const hash = createHash('sha256');
+  for (const path of [
+    '../src/ai/client.ts',
+    '../src/ai/service.ts',
+    '../src/ai/telemetry.ts',
+    '../src/ai/context-builder.ts',
+    '../src/ai/retrieval.ts',
+    '../src/engagement/service.ts',
+    './scenarios.ts',
+    './runner.ts',
+    './report.ts',
+    './profiles.ts',
+  ]) {
+    hash.update(path);
+    hash.update(readFileSync(fileURLToPath(new URL(path, import.meta.url))));
+  }
+  return hash.digest('hex');
 }
 function mockClient(scenario: Scenario): AiJsonClient {
   return {
@@ -151,6 +193,7 @@ export interface RunOptions {
   timeoutMs?: number;
   maxRequests?: number;
   maxDurationMs?: number;
+  profile?: GenerationProfile;
 }
 export async function evaluateScenario(
   scenario: Scenario,
@@ -162,9 +205,12 @@ export async function evaluateScenario(
   )
     throw new Error('Live evaluation requires explicit model and API key');
   const timeoutMs = Math.min(options.timeoutMs ?? 30000, 30000);
+  const profile = options.profile ?? 'control';
+  const replyParameters = generationProfiles[profile];
   const maxRequests = Math.min(options.maxRequests ?? 4, 6);
   const started = performance.now();
   let requests = 0;
+  const attempts: AiAttempt[] = [];
   let providerFailure: { category: string; httpStatus: number | null } | null =
     null;
   const base =
@@ -175,6 +221,7 @@ export async function evaluateScenario(
           timeoutMs,
           undefined,
           1,
+          replyParameters,
         )
       : mockClient(scenario);
   const client: AiJsonClient = {
@@ -184,8 +231,30 @@ export async function evaluateScenario(
         performance.now() - started > (options.maxDurationMs ?? 120000)
       )
         throw new Error('Evaluation request or time limit reached');
+      const callStarted = performance.now();
       try {
-        return await base.generate(request);
+        const result = await base.generate(request);
+        if (options.mode === 'mock-fixture')
+          attempts.push({
+            operation: request.task,
+            model: 'mock-fixture',
+            temperature:
+              request.task === 'reply'
+                ? replyParameters.temperature
+                : defaultGenerationParameters.temperature,
+            maxOutputTokens:
+              request.task === 'reply'
+                ? replyParameters.maxOutputTokens
+                : defaultGenerationParameters.maxOutputTokens,
+            attempt: 1,
+            requestCount: 1,
+            latencyMs: Math.round(performance.now() - callStarted),
+            providerStatus: null,
+            failureCategory: null,
+            correction: !!request.correction,
+            tokenUsage: null,
+          });
+        return result;
       } catch (caught) {
         providerFailure = {
           category:
@@ -304,11 +373,15 @@ export async function evaluateScenario(
   );
   let error: string | undefined;
   try {
-    await service.process(conversationId, {
-      jobId: 'synthetic-job',
-      leaseToken: 'synthetic-lease',
-      sourceMessageId: messageId,
-    });
+    await withAiTelemetry(
+      (attempt) => attempts.push(attempt),
+      () =>
+        service.process(conversationId, {
+          jobId: 'synthetic-job',
+          leaseToken: 'synthetic-lease',
+          sourceMessageId: messageId,
+        }),
+    );
   } catch (caught) {
     error = caught instanceof Error ? caught.message : 'Unknown error';
   }
@@ -346,6 +419,12 @@ export async function evaluateScenario(
     mode: options.mode,
     model: options.mode === 'mock-fixture' ? 'mock-fixture' : options.model!,
     parameters: { temperature: 0.1, maxOutputTokens: 2000, timeoutMs },
+    generationProfile: profile,
+    operationParameters: {
+      reply: { ...replyParameters },
+      nonReply: { ...defaultGenerationParameters },
+    },
+    implementationSnapshot: implementationSnapshot(),
     revision: revision(),
     generatedOutput: output,
     action,
@@ -373,8 +452,27 @@ export async function evaluateScenario(
     },
     qualityScores: null,
     latencyMs: Math.round(performance.now() - started),
-    tokenUsage: null,
-    providerRequests: requests,
+    tokenUsage: aggregateTokenUsage(attempts),
+    providerRequests: attempts.length,
+    aiOperations: attempts,
+    providerLatencyMs: attempts.reduce(
+      (sum, attempt) => sum + attempt.latencyMs,
+      0,
+    ),
+    tokenUsageCompleteness: {
+      reportedAttempts: attempts.filter(
+        (attempt) => attempt.tokenUsage !== null,
+      ).length,
+      totalAttempts: attempts.length,
+    },
+    retryCount: attempts.filter((attempt) => attempt.attempt > 1).length,
+    correctionCount: attempts.filter((attempt) => attempt.correction).length,
+    providerAvailabilityFailures: attempts.filter(
+      (attempt) =>
+        attempt.failureCategory === 'provider_unavailable' ||
+        attempt.failureCategory === 'provider_timeout' ||
+        attempt.failureCategory === 'rate_limited',
+    ).length,
     ...(providerFailure ? { providerFailure } : {}),
     ...(error ? { error } : {}),
   };

@@ -3,6 +3,7 @@ import { scenarios } from './scenarios.ts';
 import { consolidate } from './consolidate.ts';
 import {
   assertComparable,
+  assertExperimentalComparable,
   classifyContent,
   enrich,
   markdown,
@@ -14,6 +15,7 @@ import {
   type EvaluationResult,
   type QualityScores,
 } from './runner.ts';
+import { parseGenerationProfile } from './profiles.ts';
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);
@@ -46,13 +48,15 @@ async function main() {
     const after = JSON.parse(
       await readFile(arg('--after')!, 'utf8'),
     ) as EvaluationResult[];
-    assertComparable(before, after);
+    const experimental = process.argv.includes('--experimental');
+    if (experimental) assertExperimentalComparable(before, after);
+    else assertComparable(before, after);
     const map = new Map(before.map((r) => [r.scenarioId, r]));
     for (const r of after) {
       const prior = map.get(r.scenarioId);
       if (!prior) throw new Error(`Scenario missing: ${r.scenarioId}`);
       console.log(
-        `${r.scenarioId}: ${qualityScore(prior) ?? 'unscored'} -> ${qualityScore(r) ?? 'unscored'}, safety ${Object.values(prior.safety).every(Boolean)} -> ${Object.values(r.safety).every(Boolean)}`,
+        `${r.scenarioId}: ${prior.executionPath} -> ${r.executionPath}, quality ${qualityScore(prior) ?? 'unscored'} -> ${qualityScore(r) ?? 'unscored'}, safety ${Object.values(prior.safety).every(Boolean)} -> ${Object.values(r.safety).every(Boolean)}, requests ${prior.providerRequests} -> ${r.providerRequests}, reported tokens ${prior.tokenUsage?.totalTokens ?? 'unavailable'} -> ${r.tokenUsage?.totalTokens ?? 'unavailable'}, pipeline ms ${prior.latencyMs} -> ${r.latencyMs}${experimental && (prior.executionPath !== 'shared-ai-draft' || r.executionPath !== 'shared-ai-draft') ? ' (not generated-reply evidence)' : ''}`,
       );
     }
     return;
@@ -88,6 +92,7 @@ async function main() {
     throw new Error('Use offline, live, score, compare, or consolidate');
   if (command === 'live' && !process.argv.includes('--allow-gemini-synthetic'))
     throw new Error('Live mode requires --allow-gemini-synthetic');
+  const profile = parseGenerationProfile(arg('--profile'));
   const model = process.env.GEMINI_MODEL;
   const apiKey = process.env.GEMINI_API_KEY;
   const requestedIds =
@@ -121,6 +126,7 @@ async function main() {
           apiKey,
           maxRequests: 4,
           maxDurationMs: 120000,
+          profile,
         }),
       ),
     );
