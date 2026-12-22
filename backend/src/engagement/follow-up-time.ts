@@ -104,6 +104,10 @@ export function parseCalendarFollowUpTime(
   body = body
     .normalize('NFKC')
     .toLowerCase()
+    .replace(
+      /\bat\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm))\s+(today|tomorrow)\b/g,
+      '$2 at $1',
+    )
     .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966))
     .replace(/आज|\baaj\b/g, 'today')
     .replace(/कल|\bkal\b/g, 'tomorrow')

@@ -1,7 +1,7 @@
 import type { EngagementSnapshot } from './repository.ts';
 
 type Language = 'en' | 'hi' | 'hinglish';
-type Kind = 'greeting' | 'follow_up_time';
+type Kind = 'greeting' | 'follow_up_time' | 'follow_up_intent';
 export function standaloneAcknowledgement(body: string): 'en' | 'hi' | 'hinglish' | null {
   const normalized = body.trim().toLocaleLowerCase().replace(/[.!?।\s]+$/u, '').trim();
   if (/^(thanks|thank you|thanks a lot|okay|ok|got it|understood)$/u.test(normalized)) return 'en';
@@ -44,6 +44,22 @@ const wording: Record<
       continuing: [
         'Namaste! Ab aap kya poochna chahenge?',
         'Hi! Ab kis baare mein madad karoon?',
+      ],
+    },
+  },
+  follow_up_intent: {
+    en: {
+      initial: ['Would you like us to contact you later?'],
+      continuing: ['Would you like us to contact you later?'],
+    },
+    hi: {
+      initial: ['क्या आप चाहते हैं कि हम आपसे बाद में संपर्क करें?'],
+      continuing: ['क्या आप चाहते हैं कि हम आपसे बाद में संपर्क करें?'],
+    },
+    hinglish: {
+      initial: ['Kya aap chahte hain ki hum aapse baad mein contact karein?'],
+      continuing: [
+        'Kya aap chahte hain ki hum aapse baad mein contact karein?',
       ],
     },
   },
