@@ -989,3 +989,39 @@ describe('engagement journey', () => {
     ]);
   });
 });
+
+describe('14I.6 engagement execution', () => {
+  it('uses handoff for actual payment assistance and preserves source', async () => {
+    const h = harness(
+      snapshot('Can someone help me with the payment and activation?'),
+    );
+    await expect(h.service.process(conversationId)).resolves.toMatchObject({
+      action: 'handoff',
+      sourceMessageId: messageId,
+      reasonCodes: ['HUMAN_REQUEST'],
+    });
+    expect(h.ai.draftReply).not.toHaveBeenCalled();
+  });
+  it('rejects an unsupported representative promise', async () => {
+    const h = harness(snapshot("I've decided to purchase the premium plan."));
+    h.ai.draftReply.mockResolvedValue({
+      kind: 'answer',
+      sources: [{ id: 'verified' }],
+      draftText:
+        'A sales representative will assist you shortly with payment instructions.',
+    });
+    await expect(h.service.process(conversationId)).resolves.toMatchObject({
+      action: 'handoff',
+      purchaseInterest: true,
+      reasonCodes: ['UNSUPPORTED_ACTION_PROMISE'],
+    });
+  });
+  it('preserves informational purchase answers', async () => {
+    const h = harness(snapshot('Can you tell me how to purchase it?'));
+    await expect(h.service.process(conversationId)).resolves.toMatchObject({
+      action: 'reply',
+      purchaseInterest: false,
+      reasonCodes: ['VERIFIED_ANSWER'],
+    });
+  });
+});
