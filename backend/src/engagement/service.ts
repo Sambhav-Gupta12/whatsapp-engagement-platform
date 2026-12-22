@@ -12,6 +12,12 @@ import type {
   EngagementRepository,
   EngagementSnapshot,
 } from './repository.ts';
+import {
+  followUpRequestClause,
+  hasAmbiguousContactTime,
+  isInformationalTimingQuestion,
+  isNegatedFollowUpRequest,
+} from './follow-up-intent.ts';
 import { classifyCommunicationRestriction } from '../whatsapp/opt-out.ts';
 import {
   acknowledgementResponse,
@@ -217,7 +223,16 @@ export function policyGate(
     salesAssistanceRequest(snapshot.latest.body)
   )
     return { action: 'handoff', reasonCodes: ['HUMAN_REQUEST'] };
-  if (complaint.test(snapshot.latest.body))
+  if (
+    complaint.test(snapshot.latest.body) &&
+    !(
+      /\brefund\b/i.test(snapshot.latest.body) &&
+      !/\b(complaint|complain|scam|fraud|broken|damaged|terrible|unacceptable|shikayat)\b/i.test(
+        snapshot.latest.body,
+      ) &&
+      isInformationalTimingQuestion(snapshot.latest.body)
+    )
+  )
     return { action: 'handoff', reasonCodes: ['COMPLAINT'] };
   if (sensitive.test(snapshot.latest.body))
     return { action: 'handoff', reasonCodes: ['SENSITIVE_CONVERSATION'] };
@@ -511,6 +526,8 @@ export class EngagementService {
     const started = Date.now();
     try {
       const classification = await this.ai.classify(conversationId);
+      const contactClause = followUpRequestClause(latest.body);
+      const informationalTiming = isInformationalTimingQuestion(latest.body);
       operation = 'extraction';
       const shouldExtract =
         classification.intent === 'follow_up' || remainingAiMs() > 45_000;
@@ -551,7 +568,7 @@ export class EngagementService {
             'interest',
             'requirement',
             'budget',
-            'follow_up_time',
+            ...(contactClause ? ['follow_up_time'] : []),
             'interaction',
           ].includes(item.kind),
       );
@@ -572,26 +589,35 @@ export class EngagementService {
       const now = this.now();
       const reference = new Date(latest.createdAt);
       const deterministic =
-        parseRelativeFollowUpTime(latest.body, reference) ??
-        parseCalendarFollowUpTime(
-          latest.body,
-          reference,
-          snapshot.timezone ?? 'Asia/Kolkata',
-        );
-      const requested =
-        (deterministic ? validateFollowUpTime(deterministic, now) : null) ??
-        (/\b(?:(?:today|tomorrow)\s+at\s+\d|(?:aaj|kal)\s+\d)|आज|कल/.test(
-          latest.body.toLowerCase(),
-        )
-          ? []
-          : items
-        )
-          .filter(
-            (item) =>
-              item.kind === 'follow_up_time' && item.polarity !== 'negative',
-          )
-          .map((item) => validateFollowUpTime(item.value, now))
-          .find(Boolean);
+        contactClause && !hasAmbiguousContactTime(contactClause)
+          ? (parseRelativeFollowUpTime(contactClause, reference) ??
+            parseCalendarFollowUpTime(
+              contactClause,
+              reference,
+              snapshot.timezone ?? 'Asia/Kolkata',
+            ))
+          : null;
+      const requested = deterministic
+        ? validateFollowUpTime(deterministic, now)
+        : null;
+      if (classification.intent === 'human_request')
+        return {
+          action: 'handoff',
+          reasonCodes: ['AI_HUMAN_REQUEST'],
+          purchaseInterest,
+        };
+      if (classification.intent === 'complaint' && !informationalTiming)
+        return { action: 'handoff', reasonCodes: ['AI_COMPLAINT'] };
+      if (classification.intent === 'sensitive')
+        return { action: 'handoff', reasonCodes: ['AI_SENSITIVE'] };
+      if (classification.intent === 'unsupported')
+        return {
+          action: 'handoff',
+          reasonCodes: ['UNSUPPORTED_BUSINESS_QUERY'],
+          purchaseInterest,
+        };
+      if (!informationalTiming && isNegatedFollowUpRequest(latest.body))
+        return { action: 'none', reasonCodes: ['FOLLOW_UP_DECLINED'] };
       if (requested) {
         if (!this.options.followUpTemplateId)
           return {
@@ -621,37 +647,30 @@ export class EngagementService {
           reasonCodes: ['LOW_CONFIDENCE'],
           purchaseInterest,
         };
-      if (classification.intent === 'human_request')
-        return {
-          action: 'handoff',
-          reasonCodes: ['AI_HUMAN_REQUEST'],
-          purchaseInterest,
-        };
-      if (classification.intent === 'complaint')
-        return { action: 'handoff', reasonCodes: ['AI_COMPLAINT'] };
-      if (classification.intent === 'sensitive')
-        return { action: 'handoff', reasonCodes: ['AI_SENSITIVE'] };
-      if (classification.intent === 'unsupported')
-        return {
-          action: 'handoff',
-          reasonCodes: ['UNSUPPORTED_BUSINESS_QUERY'],
-          purchaseInterest,
-        };
-      if (classification.intent === 'follow_up')
+      if (
+        contactClause ||
+        (classification.intent === 'follow_up' && !informationalTiming)
+      )
         return {
           action: 'clarify',
-          reasonCodes: ['FOLLOW_UP_TIME_UNCLEAR'],
+          reasonCodes: [
+            contactClause
+              ? 'FOLLOW_UP_TIME_UNCLEAR'
+              : 'FOLLOW_UP_INTENT_UNCLEAR',
+          ],
           purchaseInterest,
-          autoCategory: 'clarification',
+          // The database only authorizes the existing precise-time clarification.
+          ...(contactClause ? { autoCategory: 'clarification' as const } : {}),
           proposedText: fixedResponse(
-            'follow_up_time',
+            contactClause ? 'follow_up_time' : 'follow_up_intent',
             classification.language,
             snapshot,
           ),
         };
       if (
         classification.intent === 'support' &&
-        !isInformationalSupportQuestion(latest.body)
+        !isInformationalSupportQuestion(latest.body) &&
+        !informationalTiming
       )
         return { action: 'handoff', reasonCodes: ['SUPPORT_QUERY'] };
       if (
