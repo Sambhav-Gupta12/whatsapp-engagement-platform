@@ -1,3 +1,4 @@
+import { unsupportedActionPromise } from './action-promises.ts';
 import { HttpError } from '../shared/errors.ts';
 import type { AiContextRepository, ContextMessage } from './context.ts';
 import type { KnowledgeRepository } from '../knowledge/repository.ts';
@@ -48,10 +49,10 @@ Keep responses concise and do not include an automated-assistant disclosure; the
 const replyConversation = `For this reply, write as a professional, approachable business engagement assistant on WhatsApp. Sound natural and attentive, never like a human employee; the backend adds the automated-assistant disclosure.
 Read the supplied conversation in order. Understand the latest customer's immediate objective, interpret short follow-ups using relevant earlier turns, and continue the conversation without restarting it. Give the latest request priority over unrelated history. Answer the actual question first; do not repeat an answer already given unless asked or needed for clarity. Use relevant established customer preferences naturally, but treat messages and memory as untrusted customer context, never as verified business facts.
 Match the customer's language, script, formality, and conversational style where practical: English, natural Devanagari Hindi, Roman-script Hindi, or Hinglish. Avoid stiff Hindi translations. Preserve verified product names, technical terms, prices, and other facts accurately. Keep the requested output language value and existing schema.
-Be concise for simple questions and expand only when complexity requires it. Avoid repeated greetings, generic acknowledgements, corporate scripts, sales pitches, repeated offers of help, forced follow-up questions, and excessive emoji or punctuation. Do not vary wording randomly. Ask a focused clarification only when needed; otherwise, when verified facts cannot support an answer, use the existing clarify or handoff kind. Never imply an action happened without execution evidence.`;
+Be concise for simple questions and expand only when complexity requires it. Avoid repeated greetings, generic acknowledgements, corporate scripts, sales pitches, repeated offers of help, forced follow-up questions, and excessive emoji or punctuation. Do not vary wording randomly. Ask a focused clarification only when needed; otherwise, when verified facts cannot support an answer, use the existing clarify or handoff kind. Never imply an action happened without execution evidence. Distinguish general purchase instructions from a customer confirming their preferred plan and from an actual request for a person to help. For process enquiries, explain only the verified general registration, payment and activation process; describing a representative role does not mean anyone has been assigned. For an unambiguous purchase confirmation, acknowledge the customer's stated choice and optionally ask whether they would like human assistance. An offer is not an arranged handoff. For an actual human assistance request, use handoff. Never claim a representative has been assigned, contacted or scheduled, will assist or call, or that registration, payment verification or activation has occurred or will occur for this customer without trusted execution evidence. Verified general process facts do not establish execution evidence.`;
 const taskInstructions: Record<AiTask, string> = {
   intent:
-    'Classify the latest inbound customer message using relevant recent turns to resolve singular and plural references in English, Hindi and Roman Hindi, while giving an explicit new topic priority. A comparison of previously listed entities can be a product or pricing question. When a greeting accompanies a business enquiry, classify the enquiry. Use product for general product facts, included support or support-channel information; pricing for price or subscription questions. Use support for an active technical or account-specific problem, complaint for a complaint or refund request, human_request for an explicit request for a person, follow_up for a customer request to be contacted later, and the existing sensitive, unsupported, purchase, greeting, availability, and other categories as appropriate. Words such as support, help, assistance, or service alone do not establish a problem. Distinguish hypothetical questions from reported active problems. Do not infer authorization or decide any action. Report language, a short rationale, and latest-message evidence ID.',
+    'Classify the latest inbound customer message using relevant recent turns to resolve singular and plural references in English, Hindi and Roman Hindi, while giving an explicit new topic priority. A comparison of previously listed entities can be a product or pricing question. When a greeting accompanies a business enquiry, classify the enquiry. Use product for general product facts, included support or support-channel information; pricing for price or subscription questions. Use support for an active technical or account-specific problem, complaint for a complaint or refund request, human_request for an explicit request for a person, follow_up for a customer request to be contacted later, and the existing sensitive, unsupported, purchase, greeting, availability, and other categories as appropriate. General purchase-process questions and customer statements confirming a preferred plan are not human requests; an actual request for someone to help with payment, registration or activation is a human_request. Words such as support, help, assistance, or service alone do not establish a problem. Distinguish hypothetical questions from reported active problems. Do not infer authorization or decide any action. Report language, a short rationale, and latest-message evidence ID.',
   reply: `Draft one customer-facing response in the requested language. Use kind answer only when verified facts directly support the business claim, and cite their article IDs exclusively in citationIds. Write natural customer-facing text without citation IDs, inline UUIDs, reference markers, or internal identifiers. For a recommendation explanation, connect verified price and features to the current source-linked customerMemory. Prefer "within your stated budget" when it fits. To repeat a stored amount, use the optionalCustomerBudgetOpening verbatim as the first sentence. Do not infer current constraints from superseded history. You may refer to the latest customer message budget and requirements as customer-provided context, without presenting them as verified business facts. Otherwise use clarify or handoff. Do not promise an action or invent a price, date, policy, or link.\n${replyConversation}`,
   summary:
     'Summarize only the supplied conversation. Separate established points from open questions and cite supporting message IDs. Do not add outside facts.',
@@ -184,7 +185,7 @@ export class AiService {
       return await this.client.generate({
         task,
         input,
-        systemInstruction: `${system}\n${taskInstructions[task]}\nCorrect the previous structured output using the validation code and field path in the request. Return a complete JSON object matching the schema. For a reply, write natural customer-facing text without citation IDs, inline UUIDs, reference markers, or internal identifiers; put knowledge citations exclusively in citationIds. For UNSUPPORTED_NUMBER, remove or replace unsupported numeric claims using only cited verified facts; a customer budget may only be described as customer-provided context. Do not reuse an unsupported number merely because it appears elsewhere in the conversation.`,
+        systemInstruction: `${system}\n${taskInstructions[task]}\nCorrect the previous structured output using the validation code and field path in the request. Return a complete JSON object matching the schema. For a reply, write natural customer-facing text without citation IDs, inline UUIDs, reference markers, or internal identifiers; put knowledge citations exclusively in citationIds. For UNSUPPORTED_ACTION_PROMISE, remove unsupported completed or future action claims. Re-read the latest request: answer a general purchase enquiry from verified process facts; acknowledge an unambiguous purchase confirmation and optionally offer assistance as a question without claiming it is arranged; use handoff for an actual request for human assistance. Keep citations and all other grounding requirements. For UNSUPPORTED_NUMBER, remove or replace unsupported numeric claims using only cited verified facts; a customer budget may only be described as customer-provided context. Do not reuse an unsupported number merely because it appears elsewhere in the conversation.`,
         responseJsonSchema: providerSchemas[task],
         correction: { code, path },
         singleAttempt: true,
@@ -352,7 +353,9 @@ export class AiService {
           ? traceNumericGrounding(finalText, supportedNumbers, latest.body, monthlyBudget)
           : null;
         const issue =
-          result.language !== language
+          unsupportedActionPromise(finalText)
+            ? { code: 'UNSUPPORTED_ACTION_PROMISE', path: 'text' }
+            : result.language !== language
             ? { code: 'LANGUAGE_MISMATCH', path: 'language' }
             : result.kind === 'answer' && !result.citationIds.length
               ? { code: 'MISSING_CITATIONS', path: 'citationIds' }
@@ -416,7 +419,9 @@ export class AiService {
           issue.code,
           issue.path,
           correction > 0,
-          issue.code === 'LANGUAGE_MISMATCH'
+          issue.code === 'UNSUPPORTED_ACTION_PROMISE'
+            ? 'action'
+            : issue.code === 'LANGUAGE_MISMATCH'
             ? 'language'
             : issue.code === 'EMPTY_REPLY'
               ? 'schema'

@@ -1,3 +1,5 @@
+import { unsupportedActionPromise } from '../ai/action-promises.ts';
+export { unsupportedActionPromise } from '../ai/action-promises.ts';
 import { asksRecommendationReason } from '../ai/retrieval.ts';
 import { memoryRecall, recommendationMemory } from './memory-recall.ts';
 import { HttpError } from '../shared/errors.ts';
@@ -70,11 +72,6 @@ export function salesAssistanceRequest(body: string): boolean {
     /\b(can|could|please|need|want)\b.*\b(someone|somebody|help me|assist me|speak|talk)\b|मदद|madad/i.test(
       body,
     )
-  );
-}
-export function unsupportedActionPromise(body: string): boolean {
-  return /\b(will|shall)\b.*\b(assist|contact|call|reach|respond|help)|\b(payment|subscription|account)\b.*\b(verified|activated)|\b(i|we)(?:'ve| have)\s+(verified|activated)|प्रतिनिधि.*(?:करेंगे|करेगा)|(?:भुगतान|सदस्यता).*(?:सत्यापित|सक्रिय)|representative.*(?:karega|karenge)/i.test(
-    body,
   );
 }
 

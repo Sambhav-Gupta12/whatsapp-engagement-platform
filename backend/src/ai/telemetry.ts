@@ -26,7 +26,7 @@ export interface AiAttempt {
 const collector = new AsyncLocalStorage<(attempt: AiAttempt) => void>();
 export interface AiValidationEvent {
   operation: 'reply';
-  stage: 'schema' | 'language' | 'citation' | 'url' | 'number';
+  stage: 'schema' | 'language' | 'citation' | 'url' | 'number' | 'action';
   code: string;
   path: string;
   correction: boolean;
