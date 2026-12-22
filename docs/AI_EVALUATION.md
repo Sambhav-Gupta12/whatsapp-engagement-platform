@@ -236,3 +236,10 @@ The dispatch schema currently authorizes verified business answers, greetings an
 ### Autonomous recall extension
 
 The earlier staff-review restriction is refined by the new customer_memory dispatch category. The deterministic renderer must agree with the database renderer at enqueue and reservation. The SQL and worker tests exercise eligibility and suppression without live provider calls. The focused recall worker suite passed 29 cases, and all three original synthetic profiles preserved 31/32 expected actions with the prior followup-hinglish mismatch. Unknown intervening statements can still require staff review.
+
+
+## Phase 14I.6 local reliability evaluation
+
+Before edits, the explicit decided-purchase and today-IST regressions both failed; both pass now. Focused mocked service tests cover human sales assistance, unsupported representative promises and informational purchase replies. Parser tests cover multilingual periods, number-word durations, explicit dates, timezone overrides, UTC conversion, midnight boundaries, past/invalid dates and ambiguity. Frontend tests cover contract fields, missing/unknown types and suppression of arbitrary JSON. Embedded SQL tests exercise recorder persistence, multilingual creation/reuse and deduplication while preserving staff-managed lead fields.
+
+Run offline from backend: `node --experimental-strip-types eval/cli.ts offline --output <temporary-report.json>`. The final 32-case cohort matched 31 expected actions. The sole mismatch is followup-hinglish: Kal 3 baje supplies no AM/PM, so clarification is intentional. Kal 3 baje afternoon resolves deterministically. Expected results and historical reports were not edited. The nine-case conversational extension passes in the backend suite. Full verification: backend typecheck/lint/build and 411 tests, frontend typecheck/lint/build and 54 tests, plus embedded Phase 7, 7.5D, reactive policy and 7.5F/G/H with Phase 14I.6 SQL. These mocked/local results establish neither live model quality nor delivery. See PROGRESS.md for migration requirements and bounded language/time handling limitations.

@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { LeadActivity } from "./lead-activity";
 import {
   useEffect,
   useRef,
@@ -474,7 +475,10 @@ export function LeadPage() {
             <State query={evidence}>
               {evidence.data?.sources.length ? (
                 evidence.data.sources.map((source) => (
-                  <div key={string(source.id)}>
+                  <div
+                    key={string(source.id)}
+                    id={`purchase-evidence-${string(source.id)}`}
+                  >
                     <p>
                       Customer message ? {date(source.created_at)}:{" "}
                       {string(source.body)}
@@ -521,10 +525,7 @@ export function LeadPage() {
             )}
             <State query={activity}>
               {activity.data?.items.map((a) => (
-                <p key={string(a.id)}>
-                  {string(a.activity_type)} · {date(a.created_at)} ·{" "}
-                  {string(a.note || a.details)}
-                </p>
+                <LeadActivity key={string(a.id)} activity={a} />
               ))}
             </State>
           </section>

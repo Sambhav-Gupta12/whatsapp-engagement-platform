@@ -11,7 +11,11 @@ import type {
   EngagementSnapshot,
 } from './repository.ts';
 import { classifyCommunicationRestriction } from '../whatsapp/opt-out.ts';
-import { acknowledgementResponse, fixedResponse, standaloneAcknowledgement } from './responses.ts';
+import {
+  acknowledgementResponse,
+  fixedResponse,
+  standaloneAcknowledgement,
+} from './responses.ts';
 import {
   parseCalendarFollowUpTime,
   parseRelativeFollowUpTime,
@@ -29,33 +33,47 @@ export interface EngagementPlan {
   proposedText?: string;
   requestedAt?: string;
   templateId?: string;
-  autoCategory?: 'verified_answer' | 'greeting' | 'clarification' | 'customer_memory';
+  autoCategory?:
+    'verified_answer' | 'greeting' | 'clarification' | 'customer_memory';
   citations?: Array<{ id: string; version: number }>;
   purchaseInterest?: boolean;
 }
 
 // The database independently verifies purchase evidence before writing a lead.
 export function explicitPurchaseInterest(body: string): boolean {
-  const text = body.trim().toLowerCase();
-  if (
-    !/\b(buy|buying|purchase|purchasing|order|ordering|book|booking|subscribe|subscribing|subscription)\b|\bkharid\w*|खरीद/u.test(
+  const text = body.normalize('NFKC').toLowerCase().replace(/’/g, "'");
+  if (disqualifiesPurchaseInterest(text)) return false;
+  return (
+    /\b(i (am interested in|want to|would like to|want|need|am ready to|will)\s+(purchasing|buying|ordering|booking|subscribing|purchase|buy|order|book|subscribe|a subscription)|i(?:'ve| have) decided to (purchase|buy|subscribe)|please\s+(help me\s+)?(purchase|buy|order|book|subscribe)|sign me up)\b/.test(
+      text,
+    ) ||
+    /(?:main|maine|mujhe) .*(?:kharidna|kharidne|subscribe|purchase).*(?:chahta|chahti|chahata|chahati|hai|hoon|hun|liya)/.test(
+      text,
+    ) ||
+    /(?:मैं|मैंने|मुझे).*(?:खरीदना चाहता|खरीदना चाहती|खरीदने का फैसला|खरीदूंगा|खरीदूँगा|खरीदूंगी|खरीदूँगी)/.test(
       text,
     )
-  )
-    return false;
-  if (
-    /\b(not|never|don't|do not|no longer|cancel|refund|complaint|maybe|perhaps|considering|thinking about|if|would(?!\s+like\s+to\b)|could|might|hypothetical)\b|\b(do i|should i)\b|\bcan i\s+(buy|purchase|order|subscribe|book)\b/u.test(
-      text,
-    )
-  )
-    return false;
-  return /\b(i (am interested in|want to|would like to|want|need|am ready to|will)\s+(purchasing|buying|ordering|booking|subscribing|purchase|buy|order|book|subscribe|a subscription)|please\s+(help me\s+)?(purchase|buy|order|book|subscribe)|sign me up\b)/u.test(
-    text,
   );
 }
 
 function disqualifiesPurchaseInterest(body: string): boolean {
-  return /\b(not|never|don't|do not|no longer|cancel|refund|complaint|maybe|perhaps|considering|thinking about|if|would(?!\s+like\s+to\b)|could|might|hypothetical)\b|\b(do i|should i)\b|\bcan i\s+(buy|purchase|order|subscribe|book)\b/i.test(
+  return /["“”]|(?:^|\s)'|\b(not|never|don't|do not|no longer|cancel|refund|complaint|maybe|perhaps|considering|thinking about|if|would(?!\s+like\s+to\b)|could|might|hypothetical|said|says|quoted|nahi|nahin|agar|shayad)\b|नहीं|नही|अगर|शायद|कहा|\b(do i|should i)\b|\bcan i\s+(buy|purchase|order|subscribe|book)\b/i.test(
+    body,
+  );
+}
+
+export function salesAssistanceRequest(body: string): boolean {
+  return (
+    /\b(payment|registration|activation|register|activate)\b|भुगतान|पंजीकरण|एक्टिवेशन/i.test(
+      body,
+    ) &&
+    /\b(can|could|please|need|want)\b.*\b(someone|somebody|help me|assist me|speak|talk)\b|मदद|madad/i.test(
+      body,
+    )
+  );
+}
+export function unsupportedActionPromise(body: string): boolean {
+  return /\b(will|shall)\b.*\b(assist|contact|call|reach|respond|help)|\b(payment|subscription|account)\b.*\b(verified|activated)|\b(i|we)(?:'ve| have)\s+(verified|activated)|प्रतिनिधि.*(?:करेंगे|करेगा)|(?:भुगतान|सदस्यता).*(?:सत्यापित|सक्रिय)|representative.*(?:karega|karenge)/i.test(
     body,
   );
 }
@@ -197,7 +215,10 @@ export function policyGate(
     return { action: 'handoff', reasonCodes: ['MARKETING_RESTRICTION_REVIEW'] };
   if (snapshot.openComplaint)
     return { action: 'handoff', reasonCodes: ['UNRESOLVED_COMPLAINT'] };
-  if (humanRequest.test(snapshot.latest.body))
+  if (
+    humanRequest.test(snapshot.latest.body) ||
+    salesAssistanceRequest(snapshot.latest.body)
+  )
     return { action: 'handoff', reasonCodes: ['HUMAN_REQUEST'] };
   if (complaint.test(snapshot.latest.body))
     return { action: 'handoff', reasonCodes: ['COMPLAINT'] };
@@ -331,8 +352,10 @@ export class EngagementService {
       throw new HttpError(409, 'STATE_CONFLICT', 'Engagement state changed');
     if (execution?.signal?.aborted)
       throw new HttpError(409, 'LEASE_LOST', 'Engagement lease lost');
-    if (plan.reasonCodes.some(code => code.startsWith('CUSTOMER_MEMORY_')) &&
-        memoryRecall(current, this.now())?.proposedText !== plan.proposedText)
+    if (
+      plan.reasonCodes.some((code) => code.startsWith('CUSTOMER_MEMORY_')) &&
+      memoryRecall(current, this.now())?.proposedText !== plan.proposedText
+    )
       throw new HttpError(409, 'STATE_CONFLICT', 'Customer memory changed');
     const decision = await this.repository.apply({
       conversationId,
@@ -346,7 +369,10 @@ export class EngagementService {
       mode: this.options.mode,
       businessAccountId: this.options.businessAccountId,
       execution,
-      autoEnabled: this.options.autoReplyEnabled === true && !!execution && !!plan.autoCategory,
+      autoEnabled:
+        this.options.autoReplyEnabled === true &&
+        !!execution &&
+        !!plan.autoCategory,
       autoCategory: plan.autoCategory,
       citations: plan.citations,
       purchaseInterest: plan.purchaseInterest,
@@ -455,14 +481,34 @@ export class EngagementService {
     const conversationId = snapshot.conversationId;
     const latest = snapshot.latest!;
     const recall = memoryRecall(snapshot, this.now());
-    if (recall) return { ...recall, ...(recall.action === 'reply' ? { autoCategory: 'customer_memory' as const } : {}) };
+    if (recall)
+      return {
+        ...recall,
+        ...(recall.action === 'reply'
+          ? { autoCategory: 'customer_memory' as const }
+          : {}),
+      };
     const acknowledgementLanguage = standaloneAcknowledgement(latest.body);
     if (acknowledgementLanguage) {
-      const prior = (snapshot.recentMessages ?? []).filter((row) => row.createdAt < latest.createdAt).slice(-4);
+      const prior = (snapshot.recentMessages ?? [])
+        .filter((row) => row.createdAt < latest.createdAt)
+        .slice(-4);
       const last = prior.at(-1);
-      if (last?.direction !== 'outbound' || prior.some((row) => row.direction === 'outbound' && row.body === acknowledgementResponse(acknowledgementLanguage)))
+      if (
+        last?.direction !== 'outbound' ||
+        prior.some(
+          (row) =>
+            row.direction === 'outbound' &&
+            row.body === acknowledgementResponse(acknowledgementLanguage),
+        )
+      )
         return { action: 'none', reasonCodes: ['ACKNOWLEDGEMENT_CLOSING'] };
-      return { action: 'reply', reasonCodes: ['SAFE_ACKNOWLEDGEMENT'], proposedText: acknowledgementResponse(acknowledgementLanguage), autoCategory: 'greeting' };
+      return {
+        action: 'reply',
+        reasonCodes: ['SAFE_ACKNOWLEDGEMENT'],
+        proposedText: acknowledgementResponse(acknowledgementLanguage),
+        autoCategory: 'greeting',
+      };
     }
     let operation = 'classification';
     const started = Date.now();
@@ -478,7 +524,7 @@ export class EngagementService {
                 (classification.intent === 'follow_up' ? 20_000 : 10_000),
               () =>
                 this.ai.extract(conversationId, {
-                  referenceTimestamp: this.now().toISOString(),
+                  referenceTimestamp: latest.createdAt,
                   timezone: snapshot.timezone,
                 }),
             )
@@ -512,19 +558,10 @@ export class EngagementService {
             'interaction',
           ].includes(item.kind),
       );
-      const extractedPurchaseInterest = items.some(
-        (item) =>
-          item.kind === 'interest' &&
-          item.polarity === 'positive' &&
-          /\b(buy|purchase|order|kharid|book)\b|खरीद/i.test(latest.body),
-      );
-      const contradictoryInterest = items.some(
-        (item) => item.kind === 'interest' && item.polarity === 'negative',
-      );
       const purchaseInterest =
-        !contradictoryInterest &&
-        !disqualifiesPurchaseInterest(latest.body) &&
-        (extractedPurchaseInterest || explicitPurchaseInterest(latest.body));
+        !items.some(
+          (item) => item.kind === 'interest' && item.polarity === 'negative',
+        ) && explicitPurchaseInterest(latest.body);
       for (const item of items)
         await this.repository.saveMemory({
           customerId: snapshot.customerId,
@@ -536,16 +573,22 @@ export class EngagementService {
           polarity: item.polarity,
         });
       const now = this.now();
+      const reference = new Date(latest.createdAt);
       const deterministic =
-        parseRelativeFollowUpTime(latest.body, now) ??
+        parseRelativeFollowUpTime(latest.body, reference) ??
         parseCalendarFollowUpTime(
           latest.body,
-          now,
+          reference,
           snapshot.timezone ?? 'Asia/Kolkata',
         );
       const requested =
-        deterministic ??
-        items
+        (deterministic ? validateFollowUpTime(deterministic, now) : null) ??
+        (/\b(?:(?:today|tomorrow)\s+at\s+\d|(?:aaj|kal)\s+\d)|आज|कल/.test(
+          latest.body.toLowerCase(),
+        )
+          ? []
+          : items
+        )
           .filter(
             (item) =>
               item.kind === 'follow_up_time' && item.polarity !== 'negative',
@@ -656,6 +699,12 @@ export class EngagementService {
                   ? 'PROVIDER_GENERATED_HANDOFF'
                   : 'INSUFFICIENT_CITED_EVIDENCE',
           ],
+          purchaseInterest,
+        };
+      if (unsupportedActionPromise(draft.draftText))
+        return {
+          action: 'handoff',
+          reasonCodes: ['UNSUPPORTED_ACTION_PROMISE'],
           purchaseInterest,
         };
       if (draft.kind === 'answer' && draft.sources.length > 0)
