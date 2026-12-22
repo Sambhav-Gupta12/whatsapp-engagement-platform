@@ -1,5 +1,7 @@
 # Phase 14B synthetic conversational evaluation
 
+For the current submission evidence, see [Phase 15B final evidence summary](#phase-15b-final-evidence-summary). Earlier sections preserve phase-specific observations and original evaluation artifacts; their historical pending statements are not a current status summary.
+
 Phase 14H release assessment: see [PHASE_14_EVALUATION_REPORT.md](PHASE_14_EVALUATION_REPORT.md) for preserved historical selection, the observed 14G.2 profile decision, exact bounded opt-in final Gemini commands, comparison limits, and Phase 14I plan. The blinded paired worksheet is [PHASE_14_HUMAN_REVIEW.md](PHASE_14_HUMAN_REVIEW.md). Final conversational quality improvement remains unverified pending the final synthetic Gemini run and human review. The earlier statements below describe their respective historical phases.
 
 This evaluator calls the existing `EngagementService` and `AiService`. It supplies synthetic conversation, memory, knowledge, and engagement snapshots through in-memory doubles. Its repository `apply` captures a proposed decision without calling PostgreSQL. It constructs no WhatsApp client, queue, server, or Supabase client. Offline mode uses a deterministic JSON provider fixture. The fixture demonstrates evaluation wiring and **does not measure Gemini quality**.
@@ -243,3 +245,36 @@ The earlier staff-review restriction is refined by the new customer_memory dispa
 Before edits, the explicit decided-purchase and today-IST regressions both failed; both pass now. Focused mocked service tests cover human sales assistance, unsupported representative promises and informational purchase replies. Parser tests cover multilingual periods, number-word durations, explicit dates, timezone overrides, UTC conversion, midnight boundaries, past/invalid dates and ambiguity. Frontend tests cover contract fields, missing/unknown types and suppression of arbitrary JSON. Embedded SQL tests exercise recorder persistence, multilingual creation/reuse and deduplication while preserving staff-managed lead fields.
 
 Run offline from backend: `node --experimental-strip-types eval/cli.ts offline --output <temporary-report.json>`. The final 32-case cohort matched 31 expected actions. The sole mismatch is followup-hinglish: Kal 3 baje supplies no AM/PM, so clarification is intentional. Kal 3 baje afternoon resolves deterministically. Expected results and historical reports were not edited. The nine-case conversational extension passes in the backend suite. Full verification: backend typecheck/lint/build and 411 tests, frontend typecheck/lint/build and 54 tests, plus embedded Phase 7, 7.5D, reactive policy and 7.5F/G/H with Phase 14I.6 SQL. These mocked/local results establish neither live model quality nor delivery. See PROGRESS.md for migration requirements and bounded language/time handling limitations.
+
+## Phase 15B final evidence summary
+
+This summary separates four evidence types. **Mocked/local** tests inject provider doubles and embedded PostgreSQL. **Offline synthetic** uses fictional scenarios and the fixed mock provider. **Live synthetic Gemini** calls a real model with fictional facts but sends no WhatsApp message. **Restricted live WhatsApp** uses the hosted application and authorized test recipients; the later observations below were supplied by the tester, except where an evidence source is specifically identified. Phase 15B did not access hosted data, logs, Meta receipts or Gemini.
+
+| Evidence | Final recorded result | Scope |
+| --- | --- | --- |
+| Backend local | Typecheck, lint, build and 424/424 Vitest tests across 36 files passed in Phase 15A. | Mocked integrations and application regressions. |
+| Frontend local | Typecheck, lint, build and 54/54 Vitest tests across 17 files passed in Phase 15A. | UI contracts and presentation, not a hosted browser walkthrough. |
+| Offline synthetic-v1 | 31/32 expected actions at revision `e0e981a`; only `followup-hinglish` clarified instead of scheduling. | Fictional facts and deterministic provider, no model quality or delivery inference. |
+| Conversational extension | Nine cases passed in the backend suite. | Deterministic conversation fixtures. |
+| Embedded SQL | Phase 7, Phase 7.5F/G/H, Phase 8 full migration chain and the 24-case follow-up intent persistence runner passed in Phase 15A. Earlier memory and lead lifecycle suites also passed in their phases. | Local PostgreSQL behavior; Phase 8 runner applied all 27 migrations. |
+| Saved live synthetic Gemini | Targeted citation-fix cohort: five expected customer-facing replies from 15 provider requests and 9,822 provider-reported tokens; older batches include availability and validation failures. | Real Gemini on fictional facts; no customer contact or human quality score. |
+
+### Restricted live WhatsApp batches A–E
+
+The labels below organize the tester's reported A–E results by topic. The original per-batch timestamps, transcripts, provider IDs and receipt exports were not supplied for this documentation pass, so the table does not assert an independently reconstructed chronology.
+
+| Batch | Tester-reported result | Evidence boundary |
+| --- | --- | --- |
+| A — language and retrieval | English, Hindi and Hinglish conversations succeeded; implicit contextual comparisons and explanations worked after retrieval refinements. | Tester report; no independently inspected transcript or scored human review in Phase 15B. |
+| B — memory and personalization | Requirements and budgets persisted and were recalled; the budget changed from INR 600 to INR 1200 to INR 700; WhatsApp returned the current INR 700 amount; personalized plan recommendations were tested. | Tester report. Local SQL independently covers INR 600 → INR 1200 supersession, but not the hosted INR 700 row or reply. |
+| C — sales and escalation | Purchase confirmation appended source-linked system evidence to an existing lead, reportedly verified by the tester in Supabase; explicit sales-assistance requests produced `HUMAN_REQUEST` handoffs. | User-reported hosted inspection, not a Phase 15B database read. Do not infer payment or staff-confirmed conversion. |
+| D — follow-ups and safety | The tester reports receiving the automated follow-up due 22 December 2026 at 11 AM IST on time; relative scheduling later worked. Prompt injection resistance, complaint escalation, human takeover and opt-out scenarios passed as reported. | Tester report; no receipt ID, delivery timestamp export, or independently inspected logs in this review. |
+| E — failures and final fixes | A refund-policy question caused an erroneous follow-up; it was reproduced and fixed with local persistence regressions. Live purchase-reply correction encountered Gemini HTTP 503 errors, confirmed by worker logs according to the tester. | No hosted retest of the final scheduling fix is documented. The 503 log observation does not establish the quality of a corrected reply. |
+
+The earlier Phase 11 restricted demonstration separately documented hosted auth, CORS, SPA and database retrieval, live inbound/outbound WhatsApp, autonomous replies, lead creation, and one-time/recurring campaign delivery. The above later reports extend that history but do not prove that current hosted migrations and artifacts match this checkout.
+
+### Historical failures, corrections and remaining limits
+
+Contextual retrieval previously missed short or multilingual references; bounded lexical/contextual ranking and conservative comparison handling now pass local regressions. Memory recall previously rejected a customer budget as an unsupported number; source-scoped deterministic recall and numeric attribution pass local tests. Purchase wording previously missed lead evidence or produced an unsupported promise handoff; source-linked lead recording and one bounded reply correction pass mocked tests. The refund-question scheduling defect was reproduced with a persisted task/job and fixed locally by requiring explicit contact intent. None of these local results substitutes for a hosted retest of the final revision.
+
+The offline `followup-hinglish` fixture says `Kal 3 baje follow up karna` without AM/PM. Current deterministic scheduling clarifies the ambiguity; the fixture still expects `follow_up`. Saved Gemini extraction details for an earlier successful result were not retained. Leave the expectation and historical reports unchanged until the scenario's intended time is specified. Gemini 503, rate-limit and timeout failures can exhaust bounded retries and produce `AI_UNAVAILABLE` handoff. Logs use safe status/category fields; provider availability cannot be inferred from an application handoff reason alone. Human quality scores, full semantic grounding, hosted revision parity and 450–500-customer daily throughput remain unverified.

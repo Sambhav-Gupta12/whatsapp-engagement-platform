@@ -1,3 +1,13 @@
+# Project progress
+
+## Phase 15B final project documentation (2026-12-22)
+
+- Reconciled the Phase 15A audit with later tester-reported restricted live batches A-E. Recorded multilingual/contextual success, INR 600 to INR 1200 to INR 700 budget memory and WhatsApp recall, personalized recommendations, Supabase-inspected source-linked evidence on an existing lead, sales handoffs, on-time and relative follow-ups, and reported safety cases. These results were not independently inspected in Phase 15B. The tester reports worker logs confirming Gemini HTTP 503 during live purchase-reply correction; the logs were not accessed here. The final refund-question scheduling fix remains locally verified without a documented hosted retest.
+- Updated the existing README, technical architecture, AI evaluation and operations documentation without redesigning the README or changing historical artifacts. Corrected 25-to-27 local migration count while retaining the older 25-migration hosted ledger result. Replaced the outdated blanket claim that no live automated follow-up had been received with the tester-reported on-time result and its receipt-evidence limit. Historical 500-customer preparation has three setup failures, but the zero-accepted cause remains unresolved.
+- Phase 15A verification carried forward: backend typecheck/lint/build and 424 tests in 36 files; frontend typecheck/lint/build and 54 tests in 17 files; offline synthetic-v1 31/32 expected actions with ambiguous followup-hinglish clarification; nine conversational-extension cases; Phase 7, Phase 7.5F/G/H, Phase 8 full 27-migration chain and 24-case follow-up persistence runner. Application checks were not rerun for documentation-only Phase 15B.
+- Remaining blockers for unrestricted readiness: current hosted migration/revision verification, human-scored naturalness, independent receipt/provider evidence for later tester reports, final safety-fix hosted retest, Meta account limits, and controlled 450-500-recipient throughput and multi-worker recovery testing. No application code, test, migration, production config, hosted data, live Gemini request, outbound message, commit, push, merge or deployment changed.
+- Phase 15B documentation verification: changed-file scope was exactly six Markdown files; relative links and code-fence balance passed; the local migration count was confirmed as 27; a scan of current README, architecture, operations and final evaluation found no stale blanket live-follow-up or 25-migration claims; git diff --check passed. Existing historical artifacts and application files were untouched.
+
 ## Phase 14E.2 intent and support routing (2026-12-21)
 
 The saved opt-in Gemini `continuity-repeat` attempt ended in `SUPPORT_QUERY` handoff, but its raw intent JSON was not persisted. The classification call already receives bounded recent messages and requires the latest inbound ID as evidence. The confirmed routing cause was unconditional handoff for the `support` category; the old prompt gave no distinction between an included-support feature question and an active support problem. The intent schema already has `product`, `support`, `complaint`, `human_request`, and other sufficient categories; no schema or migration change was needed.
@@ -29,8 +39,6 @@ Comparable opt-in Gemini command from `backend/` with locally configured `GEMINI
 ```powershell
 node --experimental-strip-types eval/cli.ts live --allow-gemini-synthetic --scenarios continuity-price,price-basic,price-devanagari,product-hinglish --max-scenarios 4 --output eval-gemini-14e1-comparison.json
 ```
-
-# Project progress
 
 ## Phase 14D conversation context and memory (2026-12-21)
 

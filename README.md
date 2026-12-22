@@ -62,8 +62,8 @@ Small teams handling WhatsApp enquiries and targeted outreach can lose customer 
 | Customers | Records, CSV import, tags and static segments, consent history, marketing restrictions, contact preferences, activity. |
 | Inbox | Signed WhatsApp inbound webhooks, message and receipt history, staff replies, assignment, unread state, handoff and human takeover. |
 | Outreach | Approved-template campaigns with eligibility preview, scheduling, pause/resume/cancel and recipient outcomes; daily recurring campaign generation. |
-| Intelligent engagement | Intent classification, verified-knowledge replies, structured memory, source-linked decisions, clarification, human handoff and eligible autonomous replies. |
-| CRM | Purchase-evidence leads, lifecycle and source evidence, scheduled follow-up tasks, separate dispatch/delivery evidence. |
+| Intelligent engagement | English, Hindi and Hinglish intent classification, contextual verified-knowledge replies, source-linked memory and decisions, clarification, human handoff and eligible autonomous replies. |
+| CRM | Purchase-evidence leads, lifecycle and source evidence, customer-requested follow-up tasks, separate dispatch/delivery evidence. |
 | Oversight | KPI analytics with mock/live scope, knowledge management, communication policy settings and protected job operations. |
 
 ## Technology stack
@@ -137,7 +137,7 @@ Outbound rules check effective consent and opt-outs, customer/test mode, approve
 
 ## Database and repository structure
 
-The **25 ordered SQL files** in [`supabase/migrations/`](supabase/migrations/) define staff profiles, customers and consent, segments, conversations/messages, templates/campaigns, leads/follow-ups, knowledge/memory, decisions, policy settings, analytics and durable job functions. Apply them in filename order. The hosted migration ledger matched all 25 repository migrations during Phase 11.
+The **27 ordered SQL files** in [`supabase/migrations/`](supabase/migrations/) define staff profiles, customers and consent, segments, conversations/messages, templates/campaigns, leads/follow-ups, knowledge/memory, decisions, policy settings, analytics and durable job functions. Apply them in filename order. The hosted ledger matched the then-current 25 migrations during Phase 11; verify the two later migrations and deployed revision before a new demonstration.
 
 ```text
 backend/src/         Express features, validation, services, repositories, API and worker
@@ -219,19 +219,21 @@ VITE_API_BASE_URL=http://127.0.0.1:3000
 
 ## Testing and verification
 
-**Automated local evidence (Phase 11A):** backend typecheck, lint, formatting and production build passed with **206 tests**; frontend typecheck, lint, formatting and production build passed with **46 tests**. All **15 embedded PostgreSQL test runners** passed. External integrations are mocked. Reproduce package checks using `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`, and `npm run build` in each package. See [`docs/PHASE_11A_DEPLOYMENT_READINESS.md`](docs/PHASE_11A_DEPLOYMENT_READINESS.md) and [`supabase/tests/`](supabase/tests/).
+**Latest local evidence (Phase 15A audit):** backend typecheck, lint, build and **424 tests** passed; frontend typecheck, lint, build and **54 tests** passed. The offline synthetic evaluator matched **31/32** expected actions; the ambiguous `followup-hinglish` case asks for clarification. The conversational extension and relevant embedded PostgreSQL lifecycle suites passed. External integrations were mocked or synthetic. Reproduce package checks using `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`, and `npm run build` in each package. See [final evaluation](docs/AI_EVALUATION.md#phase-15b-final-evidence-summary) and [`supabase/tests/`](supabase/tests/).
 
 **Manual hosted evidence (Phase 11 recruiter demonstration scope):** the migration ledger matched all 25 repository migrations. Authentication, CORS, SPA routing and database retrieval were verified. Restricted live WhatsApp inbound/outbound messaging, autonomous AI replies with high purchase intent classification and lead generation, and one-time and recurring campaign message delivery were verified manually. These checks do not establish production-scale reliability.
 
+**Later restricted live results reported by the tester:** English, Hindi and Hinglish conversations, contextual comparisons, customer budget recall and updates through INR 700, personalized recommendations, purchase evidence on an existing lead, sales-assistance handoff, relative scheduling, and safety scenarios were tested. The tester reports receiving the automated follow-up due 22 December 2026 at 11 AM IST on time. These reports were not independently replayed against hosted records in Phase 15B. See the [evidence breakdown](docs/AI_EVALUATION.md#phase-15b-final-evidence-summary).
+
 ## Known limitations and future improvements
 
-- AI response naturalness, personalization and diversity need improvement.
-- Minor frontend improvements remain.
-- Live automated follow-up delivery awaits Meta utility-template approval and has not been verified live.
-- Production-scale load testing and commercial infrastructure readiness have not been established.
+- Human-scored AI response naturalness, personalization and diversity remain unverified despite local refinements and tester-reported restricted live successes.
+- The final false-positive follow-up safety fix passed local persistence tests; its hosted retest is unverified.
+- The tester reports one on-time live automated follow-up; independent receipt and hosted revision evidence were not reviewed in Phase 15B.
+- 450–500-recipient daily throughput, account limits and multi-worker load remain unvalidated; KPI reporting does not autonomously optimize campaign targeting.
 - The current free-tier deployment is for restricted personal demonstration, not commercial operations.
 
-Phase 14 conversational improvements have passed local regression checks and a five-scenario targeted synthetic Gemini rerun. Human quality scoring and hosted verification of this candidate remain pending. See [Phase 14 evaluation](docs/PHASE_14_EVALUATION_REPORT.md), [human review worksheet](docs/PHASE_14_HUMAN_REVIEW.md), and [restricted release preparation](docs/PHASE_14I_1_RELEASE_READINESS.md). The prior restricted hosted demonstration does not establish Phase 14 production readiness.
+Phase 14 conversational improvements passed local regressions and targeted synthetic Gemini evaluation. Later restricted live observations are tester-reported; live purchase-reply correction also encountered Gemini HTTP 503 errors confirmed in worker logs. Human quality scoring, current hosted migration/revision parity and production-scale reliability remain open. See [final evaluation](docs/AI_EVALUATION.md#phase-15b-final-evidence-summary), [human review worksheet](docs/PHASE_14_HUMAN_REVIEW.md) and [operations](docs/operations.md).
 
 ## Author
 
